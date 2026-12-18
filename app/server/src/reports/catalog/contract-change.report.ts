@@ -8,8 +8,11 @@
 // - Khối lượng theo dòng BOQ: ban đầu (phiên bản gốc) – hiện hành (phiên bản hiệu lực) – chênh; thành tiền hiện hành và chênh.
 // - % tăng = (hiện hành − ban đầu) ÷ ban đầu theo phần vạn, làm tròn một lần nửa lên.
 // - Chỉ hợp đồng nhận thầu nên không có đơn giá giao thầu cần che; giá trị hợp đồng nhận thầu xem được với DU_AN_XEM như màn hình Hợp đồng.
+// - GD-25a (góp ý GY-0006): các cột tiền (thành tiền dòng BOQ suy ra từ đơn giá nhận thầu, giá trị phiên bản, thay đổi) che theo cùng
+//   quy tắc với BOQ (canSeeContractPriceTotals — CONTRACT_PRICE_PERMISSIONS): người không có quyền chỉ thấy cột khối lượng, % tăng.
 
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { canSeeContractPriceTotals, outputContextFor } from '../../access/redaction.js';
 import { can, canAnywhere, type UserContext } from '../../access/user-context.js';
 import { requirePermission } from '../../common/guards.js';
 import { parseInput, zDate, zUuid } from '../../common/validation.js';
@@ -65,6 +68,13 @@ const ALL_COLUMNS: readonly ReportColumnDef[] = [
   { ma: 'giaTriChenh', ten: 'Tăng (giảm)', kieu: 'tien', coNguon: true, doRong: 18 },
   { ma: 'tyLeTang', ten: '% tăng', kieu: 'phanVan', doRong: 10 },
 ];
+
+/** GD-25a: cột tiền theo đơn giá nhận thầu — che với người không có quyền xem đơn giá hợp đồng nhận thầu của dự án. */
+const MONEY_COLUMNS: ReadonlySet<string> = new Set(['giaTriDeNghi', 'giaTriChapThuan', 'giaTri', 'giaTriChenh']);
+
+function canSeeMainPrice(me: UserContext, projectId: string): boolean {
+  return canSeeContractPriceTotals(outputContextFor(me), { direction: 'NHAN_THAU', projectId });
+}
 
 // ---------------------------------------------------------------- Phần tính thuần (kiểm thử không cần CSDL)
 
@@ -343,14 +353,17 @@ export const contractChangeReport: ReportDefinition = {
     const { project, results } = await load(ctx, p);
     const atIso = p.at.toISOString().slice(0, 10);
     const params: Record<string, unknown> = { projectId: project.id, ...(p.hopDongId ? { hopDongId: p.hopDongId } : {}), denNgay: atIso };
+    const seePrice = canSeeMainPrice(ctx.me, project.id);
     const dong: ReportOutputRow[] = [];
     for (const r of results) {
       for (const row of r.built.rows) {
         const nguon: ReportOutputRow['nguon'] = {};
         for (const cot of Object.keys(row.nguon)) {
+          if (!seePrice && MONEY_COLUMNS.has(cot)) continue;
           if (row.nguon[cot]!.length) nguon[cot] = { dongKey: row.key, cot, duongDanApi: buildSourceApiPath(CONTRACT_CHANGE_REPORT_CODE, params, row.key, cot) };
         }
-        dong.push({ key: row.key, nhom: row.nhom, o: row.o, nguon });
+        const o = seePrice ? row.o : Object.fromEntries(Object.entries(row.o).filter(([k]) => !MONEY_COLUMNS.has(k)));
+        dong.push({ key: row.key, nhom: row.nhom, o, nguon });
       }
     }
     const ghiChu = [
@@ -358,6 +371,7 @@ export const contractChangeReport: ReportDefinition = {
       'Không gồm thay đổi nháp, thay đổi đã hủy, phụ lục đã hủy và thay đổi loại gia hạn (không có giá trị tiền).',
       ...results.filter((r) => !r.built.effective).map((r) => `Hợp đồng ${r.contract.number} chưa có phiên bản hiệu lực tại ngày ${formatVnDate(atIso)}.`),
       ...(results.length ? [] : ['Dự án chưa có hợp đồng nhận thầu.']),
+      ...(seePrice ? [] : ['Các cột giá trị, thành tiền đã được ẩn vì tài khoản không có quyền xem đơn giá hợp đồng nhận thầu của dự án.']),
     ];
     const contractLabel = p.hopDongId ? results[0]?.contract.number : null;
     return {
@@ -371,8 +385,8 @@ export const contractChangeReport: ReportDefinition = {
       projectId: project.id,
       chayLuc: new Date(),
       nguoiChay: { id: ctx.me.userId, tenDangNhap: ctx.me.username, hoTen: ctx.me.fullName },
-      cot: [...ALL_COLUMNS],
-      daCheCot: false,
+      cot: seePrice ? [...ALL_COLUMNS] : ALL_COLUMNS.filter((c) => !MONEY_COLUMNS.has(c.ma)),
+      daCheCot: !seePrice,
       quyenCotDaMo: [],
       dong,
       tong: {},
@@ -385,6 +399,9 @@ export const contractChangeReport: ReportDefinition = {
     const colDef = ALL_COLUMNS.find((c) => c.ma === cot && c.coNguon);
     if (!colDef) throw new BadRequestException(`Cột "${cot}" không tồn tại hoặc không có liên kết nguồn.`);
     const { project, results } = await load(ctx, p);
+    if (MONEY_COLUMNS.has(cot) && !canSeeMainPrice(ctx.me, project.id)) {
+      throw new ForbiddenException('Bạn không có quyền xem chứng từ nguồn của cột giá trị (cần quyền xem đơn giá hợp đồng nhận thầu của dự án).');
+    }
     let found: { row: ChangeReportRow; r: (typeof results)[number] } | null = null;
     for (const r of results) {
       const row = r.built.rows.find((x) => x.key === dongKey);

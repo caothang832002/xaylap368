@@ -10,6 +10,7 @@
 
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import type { Permission } from '../../access/permissions.js';
+import { canSeeContractPriceTotals, outputContextFor } from '../../access/redaction.js';
 import { can, canAnywhere, type UserContext } from '../../access/user-context.js';
 import { countsAsAccepted } from '../../acceptance/acceptance-calc.js';
 import { recordQuantities } from '../../acceptance/acceptance-queries.js';
@@ -140,6 +141,9 @@ const ALL_COLUMNS: readonly ReportColumnDef[] = [
     doRong: 20,
   },
 ];
+
+/** GD-25a: cột tiền theo đơn giá nhận thầu (che theo canSeeContractPriceTotals của hợp đồng nhận thầu). */
+const MAIN_PRICE_COLS: ReadonlySet<string> = new Set(['donGiaNhanThau', 'thanhTienThanhToanNhanThau']);
 
 const MAIN_SOURCE_COLS = new Set([
   'klThucHienNhanThau',
@@ -615,8 +619,10 @@ export const subcontractComparisonReport: ReportDefinition = {
     const { project, mainContracts, subContracts } = await resolveScope(ctx, params);
 
     const canSeeSubPrice = can(ctx.me, 'XEM_DON_GIA_GIAO_THAU', project.id);
-    const visibleColumns = ALL_COLUMNS.filter((c) => !c.quyenXem || canSeeSubPrice);
-    const daCheCot = !canSeeSubPrice;
+    // GD-25a (góp ý GY-0006): đơn giá, thành tiền nhận thầu che theo quyền xem đơn giá hợp đồng nhận thầu (như API BOQ).
+    const canSeeMainPrice = canSeeContractPriceTotals(outputContextFor(ctx.me), { direction: 'NHAN_THAU', projectId: project.id });
+    const visibleColumns = ALL_COLUMNS.filter((c) => (!c.quyenXem || canSeeSubPrice) && (canSeeMainPrice || !MAIN_PRICE_COLS.has(c.ma)));
+    const daCheCot = !canSeeSubPrice || !canSeeMainPrice;
     const quyenCotDaMo: Permission[] = canSeeSubPrice ? ['XEM_DON_GIA_GIAO_THAU'] : [];
 
     const [mainData, subData, mappingRows] = await Promise.all([
@@ -680,6 +686,7 @@ export const subcontractComparisonReport: ReportDefinition = {
         chenhLechKlThanhToan: formatQuantity(r.chenhLechKlThanhToan),
         thanhTienThanhToanNhanThau: r.thanhTienThanhToanNhanThau,
       };
+      if (!canSeeMainPrice) for (const k of MAIN_PRICE_COLS) delete o[k];
 
       if (canSeeSubPrice) {
         o.donGiaGiaoThau = r.donGiaGiaoThau;
@@ -711,9 +718,7 @@ export const subcontractComparisonReport: ReportDefinition = {
       };
     });
 
-    const tong: Record<string, string | number | bigint | null> = {
-      thanhTienThanhToanNhanThau: comparison.totals.thanhTienThanhToanNhanThau,
-    };
+    const tong: Record<string, string | number | bigint | null> = canSeeMainPrice ? { thanhTienThanhToanNhanThau: comparison.totals.thanhTienThanhToanNhanThau } : {};
     if (canSeeSubPrice) {
       tong.thanhTienThanhToanGiaoThau = comparison.totals.thanhTienThanhToanGiaoThau;
       tong.chenhLechThanhTienThanhToan = comparison.totals.chenhLechThanhTienThanhToan;
@@ -733,6 +738,9 @@ export const subcontractComparisonReport: ReportDefinition = {
     const ghiChu: string[] = [
       `Tổng hợp: ${comparison.counts.daGhep} cặp đã ghép, ${comparison.counts.chiNhanThau} dòng chỉ có ở nhận thầu, ${comparison.counts.chiGiaoThau} dòng chỉ có ở giao thầu.`,
     ];
+    if (!canSeeMainPrice) {
+      ghiChu.push('Các cột đơn giá nhận thầu, thành tiền thanh toán nhận thầu đã được ẩn vì tài khoản không có quyền xem đơn giá hợp đồng nhận thầu của dự án.');
+    }
     if (!canSeeSubPrice) {
       ghiChu.push(
         'Các cột đơn giá giao thầu, thành tiền thanh toán giao thầu và phần chênh lệch giá trị đã được ẩn vì tài khoản không có quyền xem đơn giá giao thầu (XEM_DON_GIA_GIAO_THAU).',
@@ -773,6 +781,9 @@ export const subcontractComparisonReport: ReportDefinition = {
       throw new BadRequestException(`Cột "${cot}" không tồn tại hoặc không có liên kết nguồn.`);
     }
 
+    if (MAIN_PRICE_COLS.has(cot) && !canSeeContractPriceTotals(outputContextFor(ctx.me), { direction: 'NHAN_THAU', projectId: project.id })) {
+      throw new ForbiddenException('Bạn không có quyền xem chứng từ nguồn của cột thành tiền nhận thầu (cần quyền xem đơn giá hợp đồng nhận thầu của dự án).');
+    }
     const canSeeSubPrice = can(ctx.me, 'XEM_DON_GIA_GIAO_THAU', project.id);
     if (colDef.quyenXem === 'XEM_DON_GIA_GIAO_THAU' && !canSeeSubPrice) {
       throw new ForbiddenException(
