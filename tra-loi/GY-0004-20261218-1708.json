@@ -1,0 +1,8 @@
+{
+  "ma": "GY-0004",
+  "maTraLoi": "GY-0004-20261218-1708",
+  "noiDung": "Các chỗ anh hẹn ở tin trước đã sửa xong:\n1. Tổng quan: bấm ô \"Phải thu đã quá hạn\" giờ ra bảng phải thu quá hạn theo từng dự án, bấm vào số thì mở sổ công nợ của dự án đó.\n2. Điều hành: bấm \"Mở\" một việc rồi bấm nút Quay lại của trình duyệt thì về đúng chỗ đang xem trong danh sách, không phải làm lại từ đầu.\n3. Giám đốc bấm bước \"Gán người theo vai trò dự án\" thì trang báo rõ là không có quyền dùng phần này. Gán người là việc của tài khoản quản trị.\n\nRiêng bước \"Mẫu nhật ký và thành phần ký nghiệm thu\" giữ như cũ: giám đốc bấm vào vẫn báo không có quyền, vì đây là việc của chỉ huy trưởng hoặc giám đốc dự án.\n\nBản demo cập nhật trong khoảng 30 phút, các em tải lại trang (F5) rồi thử lại giúp anh, nhớ dùng đúng tài khoản anh ghi ở tin trước.",
+  "noiBo": false,
+  "trangThai": "CHO_XAC_NHAN",
+  "phienBanSua": "3e0e3d1"
+}
