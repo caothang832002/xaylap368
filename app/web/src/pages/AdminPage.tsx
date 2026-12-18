@@ -14,7 +14,7 @@
 import { useState, type ReactNode } from 'react';
 import { api } from '../api';
 import {
-  accessLogQuery, ADMIN_TAB_LABELS, detailText, EMPTY_LOG_FILTERS, EXTERNAL_ROLE_CODES, formatDateTime, scopeText, visibleAdminTabs,
+  accessLogQuery, ADMIN_TAB_LABELS, deniedAdminTabText, detailText, EMPTY_LOG_FILTERS, EXTERNAL_ROLE_CODES, formatDateTime, scopeText, visibleAdminTabs,
   type AccessLogFilters, type AccessLogPage, type AccessLogRow, type AdminTab, type ExternalRoleOption, type ExternalUserRow, type ProjectOption, type ScopeSetting, type UserRow,
 } from '../admin/model';
 import { ActionButton, errorText, Status, useLoad, type Me } from '../components/common';
@@ -556,6 +556,7 @@ export function AdminPage({ tab }: { tab: AdminTab }) {
   const me = useLoad(() => api.get<Me & { id?: string }>('/toi'), []);
   const tabs = visibleAdminTabs(me.data);
   const active = tabs.includes(tab) ? tab : tabs[0];
+  const deniedText = me.data ? deniedAdminTabText(tab, tabs, typeof window === 'undefined' ? '' : window.location.hash) : null;
   // Chờ biết quyền rồi mới mở thẻ, để người không có quyền không gọi thừa danh sách người dùng. Không tải được thông tin
   // người dùng thì vẫn mở đủ thẻ: máy chủ sẽ từ chối nếu thiếu quyền.
   if (me.loading && !me.data) {
@@ -575,6 +576,11 @@ export function AdminPage({ tab }: { tab: AdminTab }) {
         </Notice>
       ) : (
         <>
+          {deniedText && (
+            <Notice tone="cho" passive>
+              {deniedText}
+            </Notice>
+          )}
           <Tabs label="Các phần của Quản trị" active={active} items={tabs.map((t) => ({ id: t, label: ADMIN_TAB_LABELS[t], href: href(`quan-tri/${t}`) }))} />
           {active === 'nguoi-dung' && <UsersTab me={me.data} />}
           {active === 'tai-khoan-ngoai' && <ExternalTab />}

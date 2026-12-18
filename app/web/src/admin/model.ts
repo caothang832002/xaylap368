@@ -217,3 +217,15 @@ export function detailText(detail: Record<string, unknown> | null): string {
   }
   return parts.join(' · ');
 }
+
+/**
+ * GD-25b (góp ý GY-0004): người mở thẳng một thẻ Quản trị mình không có quyền (ví dụ bước "Gán người theo vai trò dự án" ở khối Khởi tạo
+ * dự án mở #/quan-tri/nguoi-dung) trước đây bị chuyển lặng lẽ sang thẻ đầu tiên mình có (thường là Nhật ký truy cập), dễ hiểu nhầm.
+ * Trả về lời báo khi địa chỉ ghi rõ thẻ đó; mở mục Quản trị không ghi thẻ thì không báo. Chỉ để hiển thị; máy chủ vẫn quyết quyền.
+ */
+export function deniedAdminTabText(requested: AdminTab, tabs: readonly AdminTab[], hash: string): string | null {
+  if (tabs.includes(requested) || tabs.length === 0) return null;
+  const parts = hash.replace(/^#?\/?/, '').split(/[/?]/);
+  if (parts[0] !== 'quan-tri' || parts[1] !== requested) return null;
+  return `Bạn không có quyền dùng phần "${ADMIN_TAB_LABELS[requested]}" của Quản trị; phần này do người có quyền quản trị làm. Đang mở phần "${ADMIN_TAB_LABELS[tabs[0]!]}" mà bạn được xem.`;
+}
