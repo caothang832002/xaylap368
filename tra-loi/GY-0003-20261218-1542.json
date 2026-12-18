@@ -1,7 +1,0 @@
-{
-  "ma": "GY-0003",
-  "maTraLoi": "GY-0003-20261218-1542",
-  "noiDung": "Chỗ này không phải lỗi, do các em đăng nhập chưa đúng tài khoản của bài. Bài 2 dùng kt.na01.gialap (kỹ thuật hiện trường), còn ảnh các em gửi là tài khoản kế toán trưởng.\n\n- \"Nhật ký\" trong tài liệu là mục Nhật ký ở menu trái, nhóm Thi công.\n- Trang trống vì thẻ \"Của tôi\" chỉ hiện nhật ký do chính mình lập, kế toán trưởng thì không lập nhật ký. Muốn xem nhật ký các ngày trước thì bấm thẻ \"Lịch\".\n- Chỉ kỹ thuật hiện trường được lập nhật ký, nên kế toán trưởng mở trang lập sẽ báo không có quyền. Phần mềm chạy đúng.\n- ketoan.gialap chỉ được giao dự án GL-CAU-01 nên không thấy GLC-NA-01. Kế toán làm với GLC-NA-01 thì dùng ketoan.tonghop.gialap hoặc ketoan.na.gialap.\n\nCác em thử lại giúp anh:\n1. Đăng xuất, đăng nhập kt.na01.gialap.\n2. Ở ô dự án trên cùng chọn GLC-NA-01, bấm Nhật ký, rồi bấm thẻ \"Lịch\".\n3. Về thẻ \"Của tôi\", bấm \"Lập nhật ký hôm nay\", nhập xong bấm Lưu rồi gửi xác nhận.",
-  "noiBo": false,
-  "trangThai": "CHO_XAC_NHAN"
-}

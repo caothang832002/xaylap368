@@ -4,14 +4,14 @@
   "loai": "LOI",
   "tieuDe": "Sản lượng cần check không biết hiển thị ở mục nào?",
   "noiDung": "Mục 2.5: cht.na01.gialap - Sản lượng cần check không biết hiển thị ở mục nào?\r\nNhật ký cập nhập hiện trường, khối lượng ghi nhận không cập nhật, và hiện không được xem.",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "DA_DONG",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": "3b62d6e",
   "soLanMoLai": 0,
   "lyDoMoLai": null,
-  "haiLong": null,
+  "haiLong": 5,
   "nguoiGui": {
     "hoTen": "Pháp chế giả lập",
     "vaiTro": [

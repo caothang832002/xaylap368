@@ -1,11 +1,8 @@
 {
-  "xuatLuc": "2026-12-18T08:41:04.269Z",
+  "xuatLuc": "2026-12-18T08:56:05.085Z",
   "soPhieu": 15,
   "canTraLoi": [
-    "GY-0003",
-    "GY-0004",
     "GY-0005",
-    "GY-0006",
     "GY-0007"
   ],
   "phieu": [
@@ -23,13 +20,13 @@
     },
     {
       "ma": "GY-0003",
-      "trangThai": "MOI",
+      "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "Test 02 tài khoản kế toán trưởng"
     },
     {
       "ma": "GY-0004",
-      "trangThai": "MOI",
+      "trangThai": "DANG_XU_LY",
       "loai": "LOI",
       "tieuDe": "Test 1: Acc giám đốc"
     },
@@ -41,7 +38,7 @@
     },
     {
       "ma": "GY-0006",
-      "trangThai": "MOI",
+      "trangThai": "DANG_XU_LY",
       "loai": "LOI",
       "tieuDe": "[Lỗi bảo mật / Phân quyền API — Bài 3, bước 3]- Thủ kho bị lộ đơn giá hợp đồng"
     },
@@ -95,7 +92,7 @@
     },
     {
       "ma": "GY-0015",
-      "trangThai": "CHO_XAC_NHAN",
+      "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "Sản lượng cần check không biết hiển thị ở mục nào?"
     }
