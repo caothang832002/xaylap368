@@ -1,7 +1,7 @@
 {
   "ma": "GY-0013",
   "maTraLoi": "GY-0013-20261218-1505",
-  "noiDung": "Lỗi này anh/chị đã báo trên Zalo hôm 17/12 và bên em đã sửa xong. Bản sửa lên bản demo lúc 18:30 ngày 17/12. Ảnh kèm phiếu là ảnh chụp trước giờ đó. Nguyên nhân: bản nháp trong máy vẫn trỏ tới một nhật ký đã bị xóa trên máy chủ nên lưu, sửa đều báo \"Không tìm thấy nhật ký\". Bây giờ phần mềm tự nhận ra trường hợp này. Anh/chị làm giúp bên em:\n1. Đăng nhập kt.na01.gialap trên đúng máy đã lập nhật ký.\n2. Mở trang Nhật ký của GLC-NA-01: bản nháp ngày 17/12 hiện \"Máy chủ không còn nhật ký này\".\n3. Bấm \"Tạo lại từ nháp\" nếu muốn giữ nội dung, hoặc \"Bỏ nháp\" nếu không cần nữa.",
+  "noiDung": "Lỗi này các em đã báo trên Zalo hôm 17/12, anh đã cho sửa xong và bản sửa lên demo lúc 18:30 ngày 17/12. Ảnh các em gửi kèm là ảnh chụp trước giờ đó. Nguyên nhân: bản nháp trong máy vẫn trỏ tới một nhật ký đã bị xóa trên máy chủ nên lưu hay sửa đều báo \"Không tìm thấy nhật ký\". Giờ phần mềm tự nhận ra trường hợp này. Các em làm giúp anh:\n1. Đăng nhập kt.na01.gialap trên đúng máy đã lập nhật ký.\n2. Mở trang Nhật ký của GLC-NA-01, bản nháp ngày 17/12 sẽ hiện \"Máy chủ không còn nhật ký này\".\n3. Bấm \"Tạo lại từ nháp\" nếu muốn giữ nội dung, hoặc \"Bỏ nháp\" nếu không cần nữa.",
   "noiBo": false,
   "trangThai": "CHO_XAC_NHAN",
   "phienBanSua": "3b62d6e"
