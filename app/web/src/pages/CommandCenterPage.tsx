@@ -10,7 +10,7 @@
 // GD-11 (docs/60 mục 15.7): bốn ô số đầu trang là hàng chỉ số chính dùng chung (HeadlineRow); hai ô số việc vẫn chỉ hiện trên máy tính.
 // Mọi con số do máy chủ tính và che. Nút chỉ ẩn bớt; máy chủ vẫn quyết. Dùng bộ thành phần components/ui.
 import { CalendarX2, CircleAlert, TrendingUp, TriangleAlert } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { api } from '../api';
 import { ActionButton, Status, useLoad } from '../components/common';
 import {
@@ -26,6 +26,7 @@ import { sourcePath } from '../reminders/model';
 import { href } from '../router';
 import { AssistantButton } from '../assistant/AssistantShell';
 import { ExecutiveSummary } from '../command/ExecutiveSummary';
+import { readCommandFilters, rememberCommandScroll, syncCommandFilters, takeCommandScroll } from '../command/filter-url';
 
 interface ProjectOption {
   id: string;
@@ -97,10 +98,14 @@ function AttentionCard({ item, projectName, onChanged, onHide }: { item: Attenti
 /** Số việc hiện sẵn ở khối "Việc cần xử lý" (độ dài danh sách trên màn hình, không phải ngưỡng nghiệp vụ). */
 export const ATTENTION_FIRST = 10;
 
-function AttentionBlock({ list, projectName, reload }: { list: AttentionList; projectName: (id: string | null) => string; reload: () => void }) {
+function AttentionBlock({ list, projectName, reload, all, setAll }: { list: AttentionList; projectName: (id: string | null) => string; reload: () => void; all: boolean; setAll: (all: boolean) => void }) {
   const [hiding, setHiding] = useState<AttentionView | null>(null);
   // GD-18 (docs/60 mục 15.12): trang không kéo dài theo số việc — hiện ATTENTION_FIRST việc đầu bảng, bấm mới mở hết.
-  const [all, setAll] = useState(false);
+  // GD-25c: trạng thái "Xem thêm" do trang giữ (nằm trên địa chỉ) để Quay lại từ một việc vẫn hiện đủ danh sách.
+  // GD-25c: bấm một đường dẫn trong danh sách (Mở, Giao việc, Xem việc đã giao) thì nhớ vị trí cuộn để Quay lại về đúng chỗ.
+  const onListClick = (e: MouseEvent) => {
+    if ((e.target as HTMLElement).closest('a[href]')) rememberCommandScroll();
+  };
   const t = list.tongHop;
   const shown = all ? list.viec : list.viec.slice(0, ATTENTION_FIRST);
   return (
@@ -114,7 +119,7 @@ function AttentionBlock({ list, projectName, reload }: { list: AttentionList; pr
       {list.viec.length === 0 ? (
         <EmptyState title="Không có việc nào cần xử lý." hint="Hạn quá hoặc sắp đến, tiến độ và chi phí vượt, công nợ quá hạn, chứng từ chờ duyệt sẽ hiện ở đây." />
       ) : (
-        <ul className="ui-ds-the" aria-label="Việc cần xử lý">
+        <ul className="ui-ds-the" aria-label="Việc cần xử lý" onClickCapture={onListClick}>
           {shown.map((item) => (
             <AttentionCard key={item.khoa} item={item} projectName={projectName} onChanged={reload} onHide={() => setHiding(item)} />
           ))}
@@ -269,7 +274,11 @@ function TrendBlock({ duAnId }: { duAnId: string }) {
 }
 
 export function CommandCenterPage() {
-  const [duAnId, setDuAnId] = useState('');
+  // GD-25c: bộ lọc đọc từ địa chỉ khi mở, ghi lại lên địa chỉ khi đổi (command/filter-url.ts).
+  const [initial] = useState(() => readCommandFilters(typeof window === 'undefined' ? '' : window.location.hash));
+  const [duAnId, setDuAnId] = useState(initial.duAnId);
+  const [all, setAll] = useState(initial.all);
+  useEffect(() => syncCommandFilters({ duAnId, all }), [duAnId, all]);
   const query = projectQuery(duAnId);
   const projects = useLoad(() => api.get<ProjectOption[]>('/du-an'), []);
   const list = useLoad(() => api.get<AttentionList>(`/dieu-hanh/viec-can-xu-ly${query}`), [query]);
@@ -280,6 +289,15 @@ export function CommandCenterPage() {
     const p = projectList.find((x) => x.id === id);
     return p ? `${p.code} – ${p.name}` : (forecast.data?.duAn.find((d) => d.duAnId === id)?.tenDuAn ?? '');
   };
+  // GD-25c: quay lại từ một việc thì cuộn về chỗ cũ, một lần, khi danh sách đã tải xong (trước đó trang còn ngắn).
+  const restored = useRef(false);
+  const loaded = list.data !== undefined && list.data !== null;
+  useEffect(() => {
+    if (!loaded || restored.current) return;
+    restored.current = true;
+    const y = takeCommandScroll();
+    if (y !== null) window.scrollTo(0, y);
+  }, [loaded]);
   const t = list.data?.tongHop;
   const ft = forecast.data?.tongHop;
   const costTotal = ft ? (ft.chiPhiDo === null ? null : ft.chiPhiDo + (ft.chiPhiVang ?? 0)) : undefined;
@@ -311,7 +329,7 @@ export function CommandCenterPage() {
           note={costTotal === null ? HIDDEN : ft && ft.chiPhiDo !== null ? `${ft.chiPhiDo} đỏ, ${ft.chiPhiVang ?? 0} vàng` : undefined}
         />
       </HeadlineRow>
-      <Status state={list}>{(l) => <AttentionBlock list={l} projectName={projectName} reload={list.reload} />}</Status>
+      <Status state={list}>{(l) => <AttentionBlock list={l} projectName={projectName} reload={list.reload} all={all} setAll={setAll} />}</Status>
       <Status state={forecast}>
         {(f) => (
           <>

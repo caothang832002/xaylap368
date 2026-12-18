@@ -140,11 +140,17 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
   const countOf = (item: MenuItem) => (item.countKey === 'cho-toi-duyet' ? pendingApprovals : item.countKey === 'tin-nhan' ? unreadChat : null);
 
   // Dự án đang làm: theo trang đang mở nếu địa chỉ có mã dự án; không thì giữ lựa chọn trước; chưa có thì lấy dự án đầu tiên.
+  // GD-25c (góp ý GY-0007): đăng nhập tài khoản khác trên cùng trình duyệt, địa chỉ còn dự án của người trước. Đã có danh sách dự án mà
+  // dự án trên địa chỉ không nằm trong đó thì không nhận làm dự án đang làm (menu sẽ dẫn tới "Không tìm thấy dự án"); chưa có danh sách
+  // (đang tải, mất mạng) thì vẫn theo địa chỉ như cũ.
   const routeProject = projectOfRoute(route);
+  const listed = (id: string | null) => id !== null && projects.some((p) => p.id === id);
+  const routeUnlisted = routeProject !== null && projects.length > 0 && !listed(routeProject);
   useEffect(() => {
-    if (routeProject && routeProject !== projectId) setProjectId(routeProject);
-    else if (!routeProject && projects.length > 0 && !projects.some((p) => p.id === projectId)) setProjectId(projects[0].id);
-  }, [routeProject, projects, projectId]);
+    if (routeProject && routeProject !== projectId && !routeUnlisted) setProjectId(routeProject);
+    else if (projects.length > 0 && !listed(projectId)) setProjectId(routeProject && !routeUnlisted ? routeProject : projects[0].id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [routeProject, routeUnlisted, projects, projectId]);
   useEffect(() => remember(WORKING_PROJECT_KEY, projectId), [projectId]);
   useEffect(() => setDrawer(false), [route]);
   useEffect(() => {
@@ -286,8 +292,10 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
           </span>
           <label className="bo-cuc-chon-du-an">
             <span className="ui-an">Dự án đang làm</span>
+            {/* GD-25c: trang đang mở thuộc dự án không có trong danh sách: ô hiện "Chọn dự án" (không giả vờ đang ở dự án đầu danh sách),
+                để chọn bất kỳ dự án nào cũng chuyển trang. */}
             <select
-              value={projectId ?? ''}
+              value={routeUnlisted ? '' : (projectId ?? '')}
               onChange={(e) => {
                 const id = e.target.value || null;
                 setProjectId(id);
@@ -296,6 +304,7 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
               }}
             >
               {projects.length === 0 && <option value="">Chưa có dự án</option>}
+              {routeUnlisted && <option value="" disabled>Chọn dự án</option>}
               {projects.map((p) => {
                 // GD-15: ô chọn dạng danh sách thả xuống chỉ hiện được chữ — ký hiệu màu kèm chữ tình trạng.
                 const mau = lights.get(p.id)?.tong.mau;

@@ -11,7 +11,6 @@ import { Button, Card, DateInput, Dialog, EmptyState, Notice, SelectInput, Statu
 import { delayText, emptyMilestone, MILESTONE_KIND_LABELS, milestoneToForm, toContractSettingPayload, toMilestonePayload, todayInput, type Milestone, type MilestoneBoard, type MilestoneForm } from '../changes/model';
 import { formatDate } from '../format';
 import { href } from '../router';
-import { goTo } from './CreateForms';
 
 export function ContractMilestonesTab({ contractId, projectId }: { contractId: string; projectId: string }) {
   const [at, setAt] = useState('');
@@ -228,8 +227,10 @@ function ContractSetting({ contractId, board, canConfigure, reload }: { contract
 export function MilestoneRedirect({ id }: { id: string }) {
   const milestone = useLoad(() => api.get<Milestone>(`/moc/${id}`), [id]);
   const contractId = milestone.data?.hopDongId;
+  // GD-25c (góp ý GY-0004): THAY bước lịch sử của trang chuyển tiếp, không thêm bước. Thêm bước thì bấm Quay lại (về Điều hành,
+  // Nhắc hạn) rơi vào `moc/<mã>` và bị đẩy tới thẻ Mốc lần nữa — người dùng không quay lại được.
   useEffect(() => {
-    if (contractId) goTo(`hop-dong/${contractId}/moc`);
+    if (contractId) window.location.replace(href(`hop-dong/${contractId}/moc`));
   }, [contractId]);
   return (
     <section>

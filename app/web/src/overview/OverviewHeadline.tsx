@@ -5,6 +5,7 @@
 import { Banknote, ClipboardCheck, FileText, TriangleAlert } from 'lucide-react';
 import { formatCompactMoney, formatFullMoney, HeadlineRow, HeadlineStat, toBigIntValue, type KpiTrend } from '../components/ui';
 import { href } from '../router';
+import { OVERDUE_RECEIVABLES_PATH } from './filter-url';
 import { buildMonthlyCashTrend } from './dashboard-v2';
 import { partialNote, sameScope, scopedTotals, type OverviewKey, type TotalsInput } from './model';
 import type { CashMonthView } from './supplement-view';
@@ -69,6 +70,7 @@ export function OverviewHeadline({
   cash,
   singleProjectLink,
   openingProjects = 0,
+  overdueHref,
 }: {
   /** Dòng toàn công ty máy chủ trả (kèm `soDuAnKhongCong`); phạm vi từng số được tính ở đây (Issue #52 mục 01). */
   totals: TotalsInput;
@@ -79,6 +81,8 @@ export function OverviewHeadline({
   singleProjectLink?: (key: 'giaTriHopDong368' | 'daNghiemThu368' | 'daThu368' | 'phaiThuQuaHan368') => string;
   /** M32-16e: số dự án có số đầu kỳ đã cộng vào đã nghiệm thu, đã thu, còn phải thu — ghi nguồn "số đầu kỳ" ở chú thích. */
   openingProjects?: number;
+  /** GD-25c: đích của ô "Phải thu đã quá hạn" khi xem nhiều dự án (bảng phải thu quá hạn, kèm bộ lọc); mặc định bảng không lọc. */
+  overdueHref?: string;
 }) {
   const fromOpening = (note: string | undefined) => (openingProjects > 0 ? `${note ? `${note} · ` : ''}gồm số đầu kỳ của ${openingProjects} dự án` : note);
   // Issue #52 mục 01: số bị ẩn ở MỌI dự án thành null ("không được xem"); thiếu một phần thì ghi "Đã cộng x/y dự án".
@@ -134,7 +138,7 @@ export function OverviewHeadline({
         note={overheadNote(totals, projectCount)}
         icon={<TriangleAlert />}
         accent={hasOverdue ? 'do' : 'cam'}
-        href={link('phaiThuQuaHan368', 'nhac-han')}
+        href={singleProjectLink ? link('phaiThuQuaHan368', OVERDUE_RECEIVABLES_PATH) : (overdueHref ?? href(OVERDUE_RECEIVABLES_PATH))}
       />
     </HeadlineRow>
   );

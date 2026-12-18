@@ -34,11 +34,34 @@ export function overviewHref(tab: 'tien' | 'thi-cong' | 'vat-tu' | string, f: Ov
   return href(`tong-quan${tab && tab !== 'tien' ? `/${tab}` : ''}${overviewFilterQuery(f)}`);
 }
 
+/**
+ * GD-25c (góp ý GY-0004, 18/12/2026): bảng mở sẵn ở đầu Tổng quan qua tham số `bang`. Hiện có một bảng: phải thu quá hạn theo dự án,
+ * đích của ô "Phải thu đã quá hạn" toàn công ty (trước đây ô này dẫn tới Nhắc hạn, không ra bảng công nợ).
+ */
+export const OVERDUE_RECEIVABLES_TABLE = 'phai-thu-qua-han';
+export const OVERDUE_RECEIVABLES_PATH = `tong-quan?bang=${OVERDUE_RECEIVABLES_TABLE}`;
+export type OverviewTable = typeof OVERDUE_RECEIVABLES_TABLE;
+
+/** Bảng mở sẵn theo địa chỉ (giá trị lạ thì null). */
+export function readOverviewTable(hash: string): OverviewTable | null {
+  const query = hash.includes('?') ? hash.slice(hash.indexOf('?') + 1) : '';
+  return new URLSearchParams(query).get('bang') === OVERDUE_RECEIVABLES_TABLE ? OVERDUE_RECEIVABLES_TABLE : null;
+}
+
+/** Đường dẫn tới bảng phải thu quá hạn, giữ bộ lọc Giai đoạn, Khu vực, Đội. */
+export function overdueReceivablesHref(f?: OverviewFilters): string {
+  const query = f ? overviewFilterQuery(f) : '';
+  return href(`tong-quan${query ? `${query}&` : '?'}bang=${OVERDUE_RECEIVABLES_TABLE}`);
+}
+
 /** Ghi bộ lọc lên địa chỉ trang hiện tại mà không tạo thêm bước Quay lại và không phát sự kiện đổi trang. */
 export function syncOverviewFilters(f: OverviewFilters): void {
   if (typeof window === 'undefined') return;
   const hash = window.location.hash || '#/tong-quan';
   const base = hash.includes('?') ? hash.slice(0, hash.indexOf('?')) : hash;
-  const next = `${base}${overviewFilterQuery(f)}`;
+  // GD-25c: giữ tham số bảng đang mở (bảng phải thu quá hạn) để Quay lại từ sổ công nợ vẫn về bảng đó.
+  const query = overviewFilterQuery(f);
+  const table = readOverviewTable(hash);
+  const next = `${base}${query}${table ? `${query ? '&' : '?'}bang=${table}` : ''}`;
   if (next !== hash) window.history.replaceState(window.history.state, '', next);
 }
