@@ -1,5 +1,5 @@
 {
-  "xuatLuc": "2026-12-19T03:56:05.016Z",
+  "xuatLuc": "2026-12-19T04:11:04.588Z",
   "soPhieu": 19,
   "canTraLoi": [
     "GY-0004",
@@ -41,7 +41,7 @@
     },
     {
       "ma": "GY-0006",
-      "trangThai": "CHO_XAC_NHAN",
+      "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "[Lỗi bảo mật / Phân quyền API — Bài 3, bước 3]- Thủ kho bị lộ đơn giá hợp đồng"
     },

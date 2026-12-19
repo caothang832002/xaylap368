@@ -4,14 +4,14 @@
   "loai": "LOI",
   "tieuDe": "[Lỗi bảo mật / Phân quyền API — Bài 3, bước 3]- Thủ kho bị lộ đơn giá hợp đồng",
   "noiDung": "[Lỗi bảo mật / Phân quyền API — Bài 3, bước 3]- Thủ kho bị lộ đơn giá hợp đồng\r\n•\tTài khoản: thukho.na01.gialap (Đặng Minh Tùng — Thủ kho)\r\n•\tThao tác: Vào GLC-NA-01 → Vật tư, kho → Nhập, xuất (mở F12 → Network → lọc boq).\r\n•\tHiện trạng: Giao diện đã ẩn cột giá, nhưng API GET /api/hop-dong/56cbe091-61b9-4cda-ab88-49bb6bf77d68/boq vẫn trả về đầy đủ cả unitPrice (2560000) và amount (67906560) cho vai Thủ kho (như ảnh đính kèm).\r\n•\tĐề xuất: Lọc bỏ trường unitPrice và amount ở tầng backend đối với vai trò không có quyền xem giá.",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "DA_DONG",
   "mucUuTien": "P2",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": "3e0e3d1",
   "soLanMoLai": 0,
   "lyDoMoLai": null,
-  "haiLong": null,
+  "haiLong": 5,
   "nguoiGui": {
     "hoTen": "Pháp chế giả lập",
     "vaiTro": [
