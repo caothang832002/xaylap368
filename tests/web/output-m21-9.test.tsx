@@ -230,7 +230,7 @@ describe('M21-9: thẻ Kế hoạch', () => {
     fireEvent.change(screen.getByLabelText('Thêm dòng'), { target: { value: BOQ2 } });
     fireEvent.click(screen.getByRole('button', { name: /Thêm$/ }));
     fireEvent.change(await screen.findByLabelText('B.02 Rải cấp phối giả lập tháng 5'), { target: { value: '20,25' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Lưu lưới' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Lưu lưới' }));
     await waitFor(() => expect(s.calls.some((c) => c.method === 'PUT')).toBe(true));
     const body = JSON.parse(String(s.calls.find((c) => c.method === 'PUT')!.body)) as { dong: unknown[] };
     expect(body.dong).toEqual([
@@ -246,7 +246,7 @@ describe('M21-9: thẻ Kế hoạch', () => {
     render(<OutputProjectPage projectId="p1" tab="ke-hoach" />);
     fireEvent.click(await screen.findByRole('button', { name: 'Mở' }));
     fireEvent.change(await screen.findByLabelText('Chung toàn dự án tháng 3'), { target: { value: '5,5' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Lưu lưới' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Lưu lưới' }));
     expect(await screen.findByText(/Chung toàn dự án, tháng 3: "5,5": giá trị là số nguyên đồng\./)).toBeTruthy();
     expect(s.calls.some((c) => c.method === 'PUT')).toBe(false);
   });
