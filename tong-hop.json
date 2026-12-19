@@ -1,5 +1,5 @@
 {
-  "xuatLuc": "2026-12-19T12:41:03.462Z",
+  "xuatLuc": "2026-12-19T12:56:05.337Z",
   "soPhieu": 25,
   "canTraLoi": [],
   "phieu": [
@@ -131,19 +131,19 @@
     },
     {
       "ma": "GY-0022",
-      "trangThai": "DANG_XU_LY",
+      "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "Tạo tem QR ko quét đc"
     },
     {
       "ma": "GY-0023",
-      "trangThai": "DANG_XU_LY",
+      "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "Bài 9. Tem vị trí (mã QR)- mục 2, mục 3 lỗi"
     },
     {
       "ma": "GY-0024",
-      "trangThai": "DANG_XU_LY",
+      "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "Bài 9. Tem vị trí (mã QR) - mục 4 lỗi"
     },

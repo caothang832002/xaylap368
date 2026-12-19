@@ -1,8 +1,0 @@
-{
-  "ma": "GY-0023",
-  "maTraLoi": "GY-0023-20261219-1946",
-  "noiDung": "Anh đã sửa cả hai chỗ. Bản demo cập nhật trong khoảng 30 phút, sau đó các em tải lại trang rồi thử:\n\nGắn mục (mục 2):\n1. Vào \"Tem vị trí\", bấm tên tem trong \"Danh sách tem\", kéo xuống khung \"Gắn mục\".\n2. Ở ô \"Loại mục\", chọn \"Bản vẽ\" hoặc \"Ảnh hiện trường\".\n3. Ở ô \"Chọn mục cần gắn\", chọn trong danh sách rồi bấm \"Gắn\". Không phải gõ mã nữa.\n4. Với hồ sơ: chọn loại \"Hồ sơ\", gõ \"ban giao mat bang\", bấm \"Tìm hồ sơ\", chọn rồi bấm \"Gắn\".\n\nIn tem (mục 3): bấm \"In tem\", bản in ra một trang có mã QR to, tên vị trí, lý trình.\n\nRiêng biên bản lập ở mục \"Nghiệm thu\" hiện chưa gắn được vào tem, vì chưa có trong phần tìm hồ sơ (lỗi đang theo ở phiếu GY-0020). Bước đó các em tạm gắn một hồ sơ khác để thử nhé.",
-  "noiBo": false,
-  "trangThai": "CHO_XAC_NHAN",
-  "phienBanSua": "21f20e3"
-}

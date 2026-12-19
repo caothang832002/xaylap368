@@ -4,11 +4,11 @@
   "loai": "LOI",
   "tieuDe": "Bài 9. Tem vị trí (mã QR)- mục 2, mục 3 lỗi",
   "noiDung": "in tem thì nó ko ra tang in tem\r\nnó ra trang trắng\r\n\r\nMở tem → Gắn mục: gắn một\r\nảnh, một bản vẽ, một biên\r\nbản nghiệm thu -> không gán đc ảnh bản vẽ",
-  "trangThai": "DANG_XU_LY",
+  "trangThai": "CHO_XAC_NHAN",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
-  "phienBanSua": null,
+  "phienBanSua": "21f20e3",
   "soLanMoLai": 0,
   "lyDoMoLai": null,
   "haiLong": null,
@@ -49,6 +49,14 @@
       "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
       "noiBo": false,
       "noiDung": "Cả hai chỗ các em báo đều là lỗi phần mềm:\n1. In tem ra trang trắng: nội dung bị ẩn mất khi in.\n2. Gắn mục: ô \"Mã đối tượng\" đòi gõ một mã mà trên màn hình không hiện ở đâu, nên các em không gắn được ảnh, bản vẽ.\nAnh đã viết xong bản sửa cho cả hai và đang kiểm thử, bản sửa lên demo sẽ báo lại ở phiếu này. Hai bước đó các em tạm để là chưa đạt nhé.",
+      "tep": []
+    },
+    {
+      "luc": "2026-12-19T12:56:04.314Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Anh đã sửa cả hai chỗ. Bản demo cập nhật trong khoảng 30 phút, sau đó các em tải lại trang rồi thử:\n\nGắn mục (mục 2):\n1. Vào \"Tem vị trí\", bấm tên tem trong \"Danh sách tem\", kéo xuống khung \"Gắn mục\".\n2. Ở ô \"Loại mục\", chọn \"Bản vẽ\" hoặc \"Ảnh hiện trường\".\n3. Ở ô \"Chọn mục cần gắn\", chọn trong danh sách rồi bấm \"Gắn\". Không phải gõ mã nữa.\n4. Với hồ sơ: chọn loại \"Hồ sơ\", gõ \"ban giao mat bang\", bấm \"Tìm hồ sơ\", chọn rồi bấm \"Gắn\".\n\nIn tem (mục 3): bấm \"In tem\", bản in ra một trang có mã QR to, tên vị trí, lý trình.\n\nRiêng biên bản lập ở mục \"Nghiệm thu\" hiện chưa gắn được vào tem, vì chưa có trong phần tìm hồ sơ (lỗi đang theo ở phiếu GY-0020). Bước đó các em tạm gắn một hồ sơ khác để thử nhé.",
       "tep": []
     }
   ]
