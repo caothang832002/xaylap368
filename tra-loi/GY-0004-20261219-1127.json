@@ -1,8 +1,0 @@
-{
-  "ma": "GY-0004",
-  "maTraLoi": "GY-0004-20261219-1127",
-  "noiDung": "1. \"Xem theo dự án\" ở khối \"Công nợ phải thu theo chủ đầu tư\": các em báo đúng, nút này dẫn sai sang danh sách dự án. Đã sửa: giờ ra bảng \"Công nợ phải thu theo dự án\", ghi số còn phải thu và số quá hạn của từng dự án. Bấm tên dự án hoặc số tiền thì mở thẳng sổ công nợ của dự án đó.\n\n2. Ô \"Phải thu đã quá hạn\": bản sửa hôm qua đã cho ô này ra bảng công nợ. Máy các em vẫn ra Nhắc hạn, nhiều khả năng vì trang được mở từ trước lúc cập nhật nên còn chạy bản cũ. Lần này anh sửa thêm để trang tự cuộn tới bảng, vì bảng nằm ở đầu trang nên dễ bị bỏ sót.\n\nBản demo cập nhật trong khoảng 30 phút. Sau đó các em thử lại giúp anh:\n1. Đóng hết các thẻ 368 đang mở, mở lại 368.bonben.us rồi bấm F5 một lần.\n2. Đăng nhập tgd.cty.gialap, bấm \"Tổng quan\" ở menu trái (nếu chưa thấy thì bấm \"Tất cả chức năng\").\n3. Bấm ô \"Phải thu đã quá hạn\". Phải ra bảng \"Công nợ phải thu quá hạn theo dự án\".\n4. Kéo xuống khối \"Công nợ phải thu theo chủ đầu tư\", bấm \"Xem theo dự án\". Phải ra bảng \"Công nợ phải thu theo dự án\".\n5. Bấm một dự án trong bảng, phải ra sổ công nợ của dự án đó.\n\nNếu bước 3 vẫn ra Nhắc hạn, các em gửi ảnh cả màn hình (thấy được thanh địa chỉ) vào phiếu này nhé.",
-  "noiBo": false,
-  "trangThai": "CHO_XAC_NHAN",
-  "phienBanSua": "d306108"
-}

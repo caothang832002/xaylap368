@@ -1,14 +1,14 @@
 {
   "ma": "GY-0017",
-  "canTraLoi": true,
+  "canTraLoi": false,
   "loai": "LOI",
   "tieuDe": "đăng nhập để kiểm tra góp ý tự bật ra",
   "noiDung": "Phản hồi góp ý bằng tài khoản phapche.gialap nhưng hệ thống tự bật sang tài khoản khác.",
-  "trangThai": "MOI",
+  "trangThai": "CHO_XAC_NHAN",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
-  "phienBanSua": null,
+  "phienBanSua": "d306108",
   "soLanMoLai": 0,
   "lyDoMoLai": null,
   "haiLong": null,
@@ -29,5 +29,14 @@
   "hanTraLoi": "2026-12-21T03:11:00.000Z",
   "hanSua": "2026-12-31T03:11:00.000Z",
   "tep": [],
-  "tin": []
+  "tin": [
+    {
+      "luc": "2026-12-19T04:41:04.567Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Anh đã tìm ra một lỗi đúng với hiện tượng các em gặp. Khi mở 368 ở hai thẻ trình duyệt, đăng xuất tài khoản ở thẻ này thì thẻ kia đang dùng cùng tài khoản cũng bị đăng xuất theo. Lúc đó nếu tải lại trang, thẻ kia tự vào luôn tài khoản khác vừa đăng nhập trên máy.\n\nĐã sửa: thẻ nào bị đăng xuất thì ở lại màn hình đăng nhập, không tự vào tài khoản khác nữa.\n\nBản demo cập nhật trong khoảng 30 phút. Sau đó các em thử lại giúp anh:\n1. Đóng hết các thẻ 368 đang mở, mở lại 368.bonben.us rồi bấm F5 một lần.\n2. Đăng nhập phapche.gialap ở hai thẻ.\n3. Ở thẻ thứ hai, bấm \"Đăng xuất\" rồi đăng nhập tgd.cty.gialap.\n4. Quay lại thẻ thứ nhất, bấm F5. Thẻ này phải ở màn hình đăng nhập, không được vào tài khoản giám đốc.\n\nLưu ý: mở một thẻ mới thì phần mềm vẫn vào tài khoản đăng nhập gần nhất trên máy. Muốn dùng hai tài khoản cùng lúc cho khỏi lẫn, các em mở tài khoản thứ hai ở cửa sổ ẩn danh.",
+      "tep": []
+    }
+  ]
 }

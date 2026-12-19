@@ -1,10 +1,8 @@
 {
-  "xuatLuc": "2026-12-19T04:26:04.926Z",
+  "xuatLuc": "2026-12-19T04:41:05.605Z",
   "soPhieu": 19,
   "canTraLoi": [
-    "GY-0004",
-    "GY-0017",
-    "GY-0019"
+    "GY-0010"
   ],
   "phieu": [
     {
@@ -27,7 +25,7 @@
     },
     {
       "ma": "GY-0004",
-      "trangThai": "MO_LAI",
+      "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "Test 1: Acc giám đốc"
     },
@@ -63,7 +61,7 @@
     },
     {
       "ma": "GY-0010",
-      "trangThai": "CHO_XAC_NHAN",
+      "trangThai": "MO_LAI",
       "loai": "LOI",
       "tieuDe": "8a. Lỗi (mất sóng - vào lập nhật ký -> ko thấy có nút LƯU)"
     },
@@ -105,7 +103,7 @@
     },
     {
       "ma": "GY-0017",
-      "trangThai": "MOI",
+      "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "đăng nhập để kiểm tra góp ý tự bật ra"
     },
@@ -117,7 +115,7 @@
     },
     {
       "ma": "GY-0019",
-      "trangThai": "MOI",
+      "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "bài 6: phát sinh và gia hạn"
     }
