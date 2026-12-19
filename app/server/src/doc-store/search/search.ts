@@ -10,6 +10,8 @@
 // - M28-13 (docs/61 mục 4.8): khi tìm theo nghĩa đã bật và đã cài tiến trình mô hình, câu tìm được nhúng thành véc-tơ và so với chỉ mục
 //   đoạn (trang, ảnh, đoạn ghi âm, cảnh video) của CÙNG tập tài liệu đã lọc quyền; kết quả gộp với tìm toàn văn bằng xếp hạng lai
 //   (RRF). Tiến trình mô hình lỗi → chỉ tìm toàn văn, không báo lỗi cho người tìm.
+// - GY-0020: lọc theo loại vẫn nhận tài liệu CHƯA GẮN LOẠI có tên loại ở tên, trích yếu, tên tệp hoặc đầu trang 1; biên bản lập ở mục
+//   Nghiệm thu (M3) trả ở mục riêng `bienBanNghiemThu`, lọc quyền theo phân hệ gốc trong câu truy vấn.
 // - Thư mục tự gom (văn bản đến, nhân sự…) không phải tài liệu kho nên không nằm trong kết quả này (nội dung tự gom tìm ở phân hệ gốc).
 import { Prisma } from '../../generated/prisma/client.js';
 import { visibleProjects, type UserContext } from '../../access/user-context.js';
@@ -61,7 +63,30 @@ export interface SearchPage {
   nhaCungCapNghia?: string | null;
   /** M28-13d: ảnh hiện trường nhật ký M2 khớp nghĩa (chỉ trang 1, chỉ nhật ký người tìm được xem). Không tính vào `tong`. */
   anhNhatKy?: DiaryPhotoHit[];
+  /** GY-0020: biên bản lập ở mục Nghiệm thu khớp câu tìm (chỉ trang 1, chỉ dự án người tìm được xem). Không tính vào `tong`. */
+  bienBanNghiemThu?: { tong: number; muc: AcceptanceHit[] };
 }
+
+export interface AcceptanceHit {
+  id: string;
+  so: string;
+  phienBan: number;
+  /** Ngày biên bản YYYY-MM-DD. */
+  ngay: string;
+  loai: string;
+  trangThai: string;
+  ketLuan: string | null;
+  duAn: { id: string; ma: string; ten: string };
+  hangMuc: string | null;
+  viTri: string | null;
+}
+
+/** Mã loại hồ sơ ứng với biên bản của phân hệ Nghiệm thu. */
+const ACCEPTANCE_DOC_TYPE = 'BIEN_BAN_NGHIEM_THU';
+/** Số biên bản nghiệm thu tối đa mỗi lượt tìm. */
+const MAX_ACCEPTANCE = 20;
+/** Số chữ đầu trang 1 dùng để nhận ra loại của tài liệu chưa gắn loại (chỗ ghi tên văn bản, không lấy chỗ chỉ nhắc tới). */
+const TITLE_CHARS = 600;
 
 export interface DiaryPhotoHit {
   nhatKyId: string;
@@ -114,7 +139,8 @@ function vnDayStart(isoDate: string): Date {
 /** Điều kiện có cấu trúc (loại, dự án, đơn vị, chiều, thời gian). Thời gian: ngày văn bản; chưa có ngày văn bản thì ngày tải lên (giờ VN). */
 function structuredWhere(filters: ParsedFilters): Prisma.ProjectDocumentWhereInput[] {
   const and: Prisma.ProjectDocumentWhereInput[] = [];
-  if (filters.loai) and.push({ docTypeCode: filters.loai.ma });
+  // Tài liệu chưa gắn loại đi tiếp tới `keepUntypedOfType` (GY-0020).
+  if (filters.loai) and.push({ OR: [{ docTypeCode: filters.loai.ma }, { docTypeCode: null }] });
   if (filters.duAn) and.push({ projectId: filters.duAn.id });
   if (filters.donVi) and.push({ orgUnitId: filters.donVi.id });
   if (filters.chieu) and.push({ direction: filters.chieu });
@@ -130,6 +156,37 @@ function structuredWhere(filters: ParsedFilters): Prisma.ProjectDocumentWhereInp
     });
   }
   return and;
+}
+
+/**
+ * GY-0020: trong các tài liệu CHƯA GẮN LOẠI (đã lọc quyền), giữ tài liệu có tên loại hoặc từ khóa nhận biết của loại đứng liền nhau ở tên,
+ * trích yếu, tên tệp (phiên bản mới nhất) hoặc đầu trang 1. Từ khóa quá ngắn ("sổ", "qđ") dễ trùng từ thường nên không dùng.
+ */
+async function keepUntypedOfType(prisma: PrismaService, ids: string[], type: { ma: string; ten: string }): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  const def = (await docTypes(prisma)).find((item) => item.ma === type.ma);
+  const phrases = [type.ten, ...(def?.tuKhoa ?? [])].map(foldTokens).filter((tokens) => tokens.join('').length > 2);
+  if (phrases.length === 0) return new Set();
+  const query = [...new Set(phrases.map((tokens) => `(${tokens.join(' <-> ')})`))].join(' | ');
+  const rows = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT d."id"
+    FROM "ProjectDocument" d
+    LEFT JOIN LATERAL (
+      SELECT v."id" FROM "ProjectDocumentVersion" v WHERE v."documentId" = d."id" ORDER BY v."versionNumber" DESC LIMIT 1
+    ) lv ON true
+    WHERE d."id" = ANY(${ids}::uuid[]) AND (
+      to_tsvector('simple', xl_search_text(concat_ws(' . ', d."name", d."summary"))) @@ to_tsquery('simple', ${query}::text)
+      OR EXISTS (
+        SELECT 1 FROM "Attachment" a
+        LEFT JOIN "FileTextPage" p ON p."attachmentId" = a."id" AND p."pageNumber" = 1
+        WHERE a."entityType" = 'ProjectDocumentVersion' AND a."entityId" = lv."id" AND (
+          to_tsvector('simple', xl_search_text(a."fileName")) @@ to_tsquery('simple', ${query}::text)
+          OR to_tsvector('simple', xl_search_text(left(p."text", ${TITLE_CHARS}::int))) @@ to_tsquery('simple', ${query}::text)
+        )
+      )
+    )
+  `;
+  return new Set(rows.map((row) => row.id));
 }
 
 // ---------------------------------------------------------------- câu truy vấn chữ
@@ -319,9 +376,71 @@ export async function searchDocuments(
 ): Promise<SearchPage> {
   const result = await searchStoreDocuments(prisma, me, filters, page, pageSize, access);
   if (Math.max(1, page) !== 1) return result;
+  const acceptance = await searchAcceptanceRecords(prisma, me, filters);
+  const withRecords: SearchPage = acceptance ? { ...result, bienBanNghiemThu: acceptance } : result;
   const photos = await searchDiaryPhotos(prisma, me, filters);
-  if (photos === null) return result;
-  return { ...result, nhaCungCapNghia: result.nhaCungCapNghia ?? photos.provider, anhNhatKy: photos.hits };
+  if (photos === null) return withRecords;
+  return { ...withRecords, nhaCungCapNghia: result.nhaCungCapNghia ?? photos.provider, anhNhatKy: photos.hits };
+}
+
+// ---------------------------------------------------------------- biên bản nghiệm thu M3 (GY-0020)
+
+/**
+ * GY-0020 (docs/61 mục 4.11 "M3: biên bản nghiệm thu … tìm được"): biên bản lập ở mục Nghiệm thu khớp câu tìm. LỌC QUYỀN THEO PHÂN HỆ GỐC
+ * TRONG câu truy vấn: đúng các dự án người tìm được xem, như danh sách biên bản của dự án; người ngoài không nhận mục này. Bỏ biên bản đã
+ * hủy và bản đã có phiên bản sau được ký. Khớp trên số, loại, vị trí, hạng mục, tên – mã dự án, nội dung dòng khối lượng (không có tiền).
+ * Trả null khi câu tìm không nói tới biên bản nghiệm thu: lọc loại hồ sơ khác; lọc đơn vị, chiều, nơi gửi (chỉ có nghĩa với tài liệu kho);
+ * không có loại mà cũng không có từ khóa, hạng mục.
+ */
+export async function searchAcceptanceRecords(prisma: PrismaService, me: UserContext, filters: ParsedFilters): Promise<{ tong: number; muc: AcceptanceHit[] } | null> {
+  if (me.external) return null;
+  if (filters.donVi || filters.chieu || filters.noiGui) return null;
+  const { all } = buildTsQuery(filters);
+  if (filters.loai ? filters.loai.ma !== ACCEPTANCE_DOC_TYPE : !all) return null;
+  const allowed = scopeSqlProjectIds(visibleProjects(me));
+  if (allowed !== null && allowed.length === 0) return { tong: 0, muc: [] };
+  const rows = await prisma.$queryRaw<{
+    id: string; number: string; version: number; date: Date; type: string; status: string; conclusion: string | null; location: string | null;
+    projectId: string; projectCode: string; projectName: string; wbsName: string | null; total: bigint;
+  }[]>`
+    SELECT r."id", r."number", r."version", r."date", r."type"::text AS "type", r."status"::text AS "status", r."conclusion"::text AS "conclusion",
+      r."location", r."projectId", p."code" AS "projectCode", p."name" AS "projectName", w."name" AS "wbsName", count(*) OVER () AS "total"
+    FROM "AcceptanceRecord" r
+    JOIN "Project" p ON p."id" = r."projectId"
+    LEFT JOIN "WbsNode" w ON w."id" = r."wbsNodeId"
+    LEFT JOIN LATERAL (
+      SELECT string_agg(DISTINCT concat_ws(' ', b."code", b."description"), ' . ') AS "text"
+      FROM "AcceptanceLine" l JOIN "BoqLine" b ON b."contractId" = r."contractId" AND b."lineKey" = l."boqLineKey"
+      WHERE l."recordId" = r."id"
+    ) lines ON true
+    WHERE r."status" <> 'HUY'
+      AND NOT EXISTS (SELECT 1 FROM "AcceptanceRecord" n WHERE n."previousVersionId" = r."id" AND n."status" = 'DA_KY')
+      AND (${allowed === null ? Prisma.sql`TRUE` : Prisma.sql`r."projectId" = ANY(${allowed}::uuid[])`})
+      AND (${filters.duAn ? Prisma.sql`r."projectId" = ${filters.duAn.id}::uuid` : Prisma.sql`TRUE`})
+      AND (${filters.tuNgay ? Prisma.sql`r."date" >= ${filters.tuNgay}::date` : Prisma.sql`TRUE`})
+      AND (${filters.denNgay ? Prisma.sql`r."date" <= ${filters.denNgay}::date` : Prisma.sql`TRUE`})
+      AND (${all ? Prisma.sql`to_tsvector('simple', xl_search_text(concat_ws(' . ', 'biên bản nghiệm thu', r."number",
+        CASE r."type" WHEN 'CONG_VIEC' THEN 'nghiệm thu công việc' WHEN 'GIAI_DOAN' THEN 'nghiệm thu giai đoạn'
+          WHEN 'HOAN_THANH' THEN 'nghiệm thu hoàn thành' ELSE 'nghiệm thu nội bộ' END,
+        r."location", w."name", p."code", p."name", lines."text"))) @@ to_tsquery('simple', ${all}::text)` : Prisma.sql`TRUE`})
+    ORDER BY r."date" DESC, r."createdAt" DESC, r."id"
+    LIMIT ${MAX_ACCEPTANCE}
+  `;
+  return {
+    tong: rows.length ? Number(rows[0]!.total) : 0,
+    muc: rows.map((row) => ({
+      id: row.id,
+      so: row.number,
+      phienBan: row.version,
+      ngay: row.date.toISOString().slice(0, 10),
+      loai: row.type,
+      trangThai: row.status,
+      ketLuan: row.conclusion,
+      duAn: { id: row.projectId, ma: row.projectCode, ten: row.projectName },
+      hangMuc: row.wbsName,
+      viTri: row.location,
+    })),
+  };
 }
 
 // ---------------------------------------------------------------- ảnh hiện trường nhật ký M2 (M28-13d)
@@ -399,10 +518,12 @@ async function searchStoreDocuments(
   const ctx = access ?? await loadDocAccess(prisma, me);
   const folders = await candidateFolders(prisma, ctx);
   // Ba lớp quyền (mục 4.9) và bộ lọc có cấu trúc: CHỈ tập này đi vào câu truy vấn xếp hạng.
-  const visible = await prisma.projectDocument.findMany({
+  const permitted = await prisma.projectDocument.findMany({
     where: { AND: [visibleDocumentsWhere(ctx, folders), ...structuredWhere(filters)] },
-    select: { id: true },
+    select: { id: true, docTypeCode: true },
   });
+  const untyped = filters.loai ? await keepUntypedOfType(prisma, permitted.filter((row) => row.docTypeCode === null).map((row) => row.id), filters.loai) : null;
+  const visible = untyped ? permitted.filter((row) => row.docTypeCode !== null || untyped.has(row.id)) : permitted;
   const empty: SearchPage = { tong: 0, trang: current, soDong: size, ketQua: [] };
   if (visible.length === 0) return empty;
   const visibleIds = visible.map((row) => row.id);

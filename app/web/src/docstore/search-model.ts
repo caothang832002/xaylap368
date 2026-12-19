@@ -73,6 +73,23 @@ export interface SearchResponse {
   nhaCungCapNghia?: string | null;
   /** M28-13e: ảnh hiện trường nhật ký M2 khớp nghĩa (máy chủ đã lọc quyền; chỉ trang 1). Không tính vào `tong`. */
   anhNhatKy?: DiaryPhotoHit[];
+  /** GY-0020: biên bản lập ở mục Nghiệm thu khớp câu hỏi (máy chủ đã lọc quyền; chỉ trang 1). Không tính vào `tong`. */
+  bienBanNghiemThu?: { tong: number; muc: AcceptanceHit[] };
+}
+
+/** GY-0020: một biên bản của mục Nghiệm thu. */
+export interface AcceptanceHit {
+  id: string;
+  so: string;
+  phienBan: number;
+  /** Ngày biên bản YYYY-MM-DD. */
+  ngay: string;
+  loai: string;
+  trangThai: string;
+  ketLuan: string | null;
+  duAn: { id: string; ma: string; ten: string };
+  hangMuc: string | null;
+  viTri: string | null;
 }
 
 /** M28-13d/13e: một ảnh hiện trường đính kèm nhật ký thi công khớp nghĩa với câu hỏi. */

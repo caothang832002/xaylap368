@@ -1,6 +1,7 @@
 // UX mục A.4: ô tìm chung — dự án, người, hợp đồng, biên bản, vật tư, và tên việc ("lập nhật ký").
 import type { MenuItem } from '../layout/menu';
 import { canDo, type Me } from '../components/common';
+import { searchPath } from '../docstore/search-model';
 
 export interface ProjectHit {
   id: string;
@@ -9,7 +10,7 @@ export interface ProjectHit {
 }
 
 export interface SearchHit {
-  kind: 'du-an' | 'viec' | 'menu' | 'nguoi' | 'hop-dong' | 'bien-ban' | 'vat-tu';
+  kind: 'du-an' | 'viec' | 'menu' | 'nguoi' | 'hop-dong' | 'bien-ban' | 'vat-tu' | 'ho-so';
   label: string;
   path: string;
 }
@@ -24,7 +25,8 @@ const COMMANDS: { label: string; phrases: string[]; path: (projectId: string | n
   { label: 'Lập nhật ký', phrases: ['lap nhat ky', 'tao nhat ky'], path: (id) => (id ? `du-an/${id}/nhat-ky/lap` : 'du-an'), permission: 'NHAT_KY_LAP' },
   // Issue #53: "Yêu cầu nghiệm thu" mở thẻ Yêu cầu nghiệm thu (lập phiếu đề nghị, hẹn ngày); lập biên bản là việc riêng.
   { label: 'Yêu cầu nghiệm thu', phrases: ['yeu cau nghiem thu', 'de nghi nghiem thu'], path: (id) => (id ? `du-an/${id}/nghiem-thu/yeu-cau` : 'du-an'), permission: 'NGHIEM_THU_LAP' },
-  { label: 'Lập biên bản nghiệm thu', phrases: ['lap bien ban nghiem thu', 'bien ban nghiem thu', 'lap nghiem thu'], path: (id) => (id ? `du-an/${id}/nghiem-thu/lap` : 'du-an'), permission: 'NGHIEM_THU_LAP' },
+  // GY-0020: "biên bản nghiệm thu" không có chữ "lập" là đi tìm biên bản, không phải lệnh lập.
+  { label: 'Lập biên bản nghiệm thu', phrases: ['lap bien ban nghiem thu', 'tao bien ban nghiem thu', 'lap nghiem thu'], path: (id) => (id ? `du-an/${id}/nghiem-thu/lap` : 'du-an'), permission: 'NGHIEM_THU_LAP' },
   { label: 'Đề xuất vật tư', phrases: ['de xuat vat tu', 'de xuat vat'], path: (id) => (id ? `du-an/${id}/kho/de-xuat` : 'du-an'), permission: 'VAT_TU_DE_XUAT' },
   { label: 'Chấm công', phrases: ['cham cong', 'lap cham cong'], path: (id) => (id ? `du-an/${id}/cham-cong/lap` : 'du-an'), permission: 'CHAM_CONG_LAP' },
   { label: 'Chụp ảnh hiện trường', phrases: ['chup anh', 'anh hien truong'], path: () => 'anh-hien-truong' },
@@ -92,6 +94,13 @@ export function menuHits(query: string, items: readonly MenuItem[], projectId: s
     .filter((item) => !item.soon && foldVi(item.label).includes(folded))
     .slice(0, 6)
     .map((item) => ({ kind: 'menu' as const, label: item.label, path: item.path(projectId) }));
+}
+
+/** GY-0020: dòng dẫn sang trang Tìm hồ sơ kèm từ khóa; chỉ khi người này có mục đó trong menu. */
+export function docSearchHit(query: string, items: readonly MenuItem[]): SearchHit | null {
+  const text = query.trim();
+  if (text.length < 2 || !items.some((item) => item.id === 'tim-ho-so' && !item.soon)) return null;
+  return { kind: 'ho-so', label: `Tìm trong hồ sơ: ${text}`, path: searchPath(text) };
 }
 
 function textOf(row: Record<string, unknown>): string {

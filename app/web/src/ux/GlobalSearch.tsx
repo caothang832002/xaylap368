@@ -6,7 +6,7 @@ import { href } from '../router';
 import type { MenuItem } from '../layout/menu';
 import { appendSpoken, VoiceButton } from '../diary/voice';
 import type { Me } from '../components/common';
-import { commandHit, deniedCommand, pendingCommand, exactProject, filterRows, menuHits, projectHits, type ProjectHit, type SearchHit } from './search';
+import { commandHit, deniedCommand, docSearchHit, pendingCommand, exactProject, filterRows, menuHits, projectHits, type ProjectHit, type SearchHit } from './search';
 
 const KIND_LABEL: Record<SearchHit['kind'], string> = {
   'du-an': 'Dự án',
@@ -16,6 +16,7 @@ const KIND_LABEL: Record<SearchHit['kind'], string> = {
   'hop-dong': 'Hợp đồng',
   'bien-ban': 'Biên bản',
   'vat-tu': 'Vật tư',
+  'ho-so': 'Hồ sơ',
 };
 
 export function GlobalSearch({ projects, projectId, items, go, me = null }: { projects: ProjectHit[]; projectId: string | null; items: MenuItem[]; go: (path: string) => void; me?: Me | null }) {
@@ -67,7 +68,10 @@ export function GlobalSearch({ projects, projectId, items, go, me = null }: { pr
     }
     const generation = ++searchGen.current;
     const local = [...projectHits(text, projects), ...menuHits(text, items, projectId)];
-    setHits(local);
+    // GY-0020: luôn có dòng cuối dẫn sang Tìm hồ sơ; không tính là "tìm thấy".
+    const inDocs = docSearchHit(text, items);
+    const withDocs = (found: SearchHit[]) => (inDocs ? [...found, inDocs] : found);
+    setHits(withDocs(local));
     const deniedNote = denied ? `Bạn không có quyền "${denied}" ở dự án đang chọn.` : null;
     setNote(deniedNote ?? (local.length === 0 ? 'Không tìm thấy dự án.' : null));
     const encoded = encodeURIComponent(text);
@@ -85,7 +89,7 @@ export function GlobalSearch({ projects, projectId, items, go, me = null }: { pr
       if (generation !== searchGen.current) return;
       const remote = groups.flat();
       const merged = [...local, ...remote].filter((hit, index, all) => all.findIndex((row) => row.path === hit.path && row.label === hit.label) === index).slice(0, 8);
-      setHits(merged);
+      setHits(withDocs(merged));
       setNote(deniedNote ?? (merged.length === 0 ? 'Không tìm thấy dự án.' : null));
     });
   };
