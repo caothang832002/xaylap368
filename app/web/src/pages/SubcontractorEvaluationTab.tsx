@@ -5,7 +5,7 @@
 //   điểm nhập tay), điểm tổng, xếp loại, nhận xét, đề xuất, khung Luồng duyệt M14. Giao diện KHÔNG tự tính điểm, chia trọng số hay xếp loại.
 // - Tiêu chí "chưa có số liệu": ghi rõ bị bỏ và trọng số sau chia lại do máy chủ trả.
 // - Người lập, người trình không thấy nút Duyệt (máy chủ vẫn chặn — IAM-02). Lỗi máy chủ hiện nguyên văn cạnh nút.
-import { useEffect, useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { api } from '../api';
 import { ApprovalFlow } from '../approvals/ApprovalFlow';
 import { ActionButton, canDo, Status, useLoad, type Me } from '../components/common';
@@ -158,7 +158,8 @@ function EvaluationBody({ d, projectId, me, reload }: { d: EvalDetail; projectId
   const [recommendation, setRecommendation] = useState('');
   const [records, setRecords] = useState<EvalLine | null>(null);
   const [dialog, setDialog] = useState<'tra-lai' | 'rut-trinh' | null>(null);
-  useEffect(() => {
+  // Nạp giá trị trước khi bảng hiện ra: dùng useEffect thì số vừa gõ ngay lúc bảng hiện có thể bị ghi đè (máy chậm).
+  useLayoutEffect(() => {
     setDrafts(Object.fromEntries(d.dong.map((l) => [l.id, lineDraft(l)])));
     setComment(d.nhanXet ?? '');
     setRecommendation(d.deXuat ?? '');
