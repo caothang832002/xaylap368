@@ -1,6 +1,8 @@
 // docs/73 SX-4: tem QR vị trí. Quét mở ảnh, bản vẽ, hồ sơ và lỗi đang mở của đúng vị trí; quyền xem như trong phần mềm.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { UserContext } from '../../app/server/src/access/user-context.js';
+import { assembleLocationCard } from '../../app/server/src/labels/location-tags.js';
 import { api, createProject, createTestApp, createUser, hasDatabase, uniq, type TestApp, type TestUser } from './helpers/app.js';
 
 describe.skipIf(!hasDatabase)('SX-4: tem QR vị trí (PostgreSQL)', () => {
@@ -225,8 +227,24 @@ describe.skipIf(!hasDatabase)('SX-4: tem QR vị trí (PostgreSQL)', () => {
     // Quyền như khi mở biên bản trong phần mềm: người mở được tem thì mở được biên bản, người ngoài dự án thì không thấy cả hai.
     await api(t.app, accountant).get(`/nghiem-thu/bien-ban/${signed}`).expect(200);
     await api(t.app, outsider).get(`/nhan-qr/${tag.maQr}`).expect(404);
+    // Nháp và nghiệm thu nội bộ: trong công ty thấy; tài khoản ngoài không thấy (như khi mở biên bản), kể cả khi sau này mở quét tem cho họ.
+    const draftOnly = await record(projectId, contractId, 'NT-04', { status: 'NHAP', signedAt: null });
+    const internalOnly = await record(projectId, contractId, 'NB-01', { type: 'NOI_BO' });
+    for (const id of [draftOnly, internalOnly]) await pin(engineer, id).expect(201);
+    expect((await scan(engineer)).nghiemThu.map((row: { id: string }) => row.id)).toEqual([signed, waiting, draftOnly, internalOnly]);
     const supervisor = await createUser(t.prisma, [{ role: 'TU_VAN_GIAM_SAT', projectId }]);
+    await t.prisma.user.update({ where: { id: supervisor.id }, data: { external: true } });
     await api(t.app, supervisor).get(`/nhan-qr/${tag.maQr}`).expect(403);
+    const outsideCard = async (role: 'TU_VAN_GIAM_SAT' | 'THAU_PHU') => {
+      const ctx: UserContext = { userId: supervisor.id, username: 'ngoai', fullName: 'Tài khoản ngoài giả lập', roles: [{ role, projectId }], grants: [], external: true, partnerId: null, externalScope: { features: {}, ownContracts: [] } };
+      return assembleLocationCard(t.prisma, ctx, await t.prisma.locationTag.findUniqueOrThrow({ where: { id: tag.id } }), true);
+    };
+    const supervisorCard = await outsideCard('TU_VAN_GIAM_SAT');
+    expect(supervisorCard.nghiemThu.map((row) => row.id)).toEqual([signed, waiting]);
+    const subcontractorCard = await outsideCard('THAU_PHU');
+    expect(subcontractorCard.nghiemThu).toEqual([]);
+    expect(subcontractorCard.gan?.some((row) => row.loai === 'NGHIEM_THU')).toBe(false);
+    for (const id of [draftOnly, internalOnly]) await api(t.app, engineer).post(`/tem-vi-tri/${tag.id}/go`, { loai: 'NGHIEM_THU', doiTuongId: id }).expect(201);
 
     const draft = await record(projectId, contractId, 'NT-01', { version: 2, previousVersionId: signed, status: 'NHAP', signedAt: null });
     expect((await scan(engineer)).nghiemThu[0].daThayThe).toBe(false);
