@@ -43,6 +43,7 @@ import {
 } from '../diary/model';
 import { CameraTodayPhotos } from '../camera/TodayPhotos';
 import { diaryQueue, MISSING_ON_SERVER_TEXT, OTHER_ACCOUNT_TEXT, type DiaryDraft, type DiaryQueue, type DraftPhoto } from '../diary/queue';
+import { SameDayNotice } from '../diary/SameDayNotice';
 import { VoicePackCard } from '../diary/VoicePackCard';
 import { appendSpoken, VoiceButton } from '../diary/voice';
 import { formatDate, label } from '../format';
@@ -741,6 +742,8 @@ function DraftForm({ projectId, syncKey, owner, queue }: { projectId: string; sy
           }}
         />
       )}
+      {/* GY-0010: ngày, ca này đã có nhật ký thì báo ngay, không để nhập xong mới biết trùng. */}
+      {!message?.link && <SameDayNotice draft={draft} queue={queue} />}
       <EvidenceBanner prefill={evidencePrefill} />
       <TaskPrefillNotice prefill={taskPrefill} />
       <DiaryEditor
