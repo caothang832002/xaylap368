@@ -1,0 +1,8 @@
+{
+  "ma": "GY-0010",
+  "maTraLoi": "GY-0010-20261219-1334",
+  "noiDung": "Đúng rồi các em: mỗi người chỉ lập một nhật ký cho một ngày, một ca ở mỗi dự án. Làm ca khác thì đổi ô \"Ca\" là lập thêm được.\n\nCác bản lập lần 2, lần 3 cùng ca không được gửi thành nhật ký mới, mà được giữ lại trên đúng điện thoại đã lập. Các em xem lại như sau:\n1. Vào Nhật ký, thẻ \"Của tôi\", tìm mục \"Nháp trong máy này\". Bản bị trùng có nhãn \"Trùng với bản trên máy chủ\".\n2. Bấm \"Giữ bản trên máy chủ\" để bỏ bản lập sau. Bấm \"Giữ bản trong máy\" thì nội dung bản lập sau ghi đè lên nhật ký lần đầu (chỉ được khi nhật ký đó chưa gửi xác nhận hoặc bị từ chối).\n\nMuốn ghi thêm việc trong cùng ca thì mở nhật ký đã lập:\n- Chưa gửi xác nhận hoặc bị từ chối: bấm \"Sửa nhật ký\".\n- Đang chờ xác nhận: nhờ chỉ huy trưởng bấm \"Từ chối\" rồi sửa, hoặc chờ xác nhận xong.\n- Đã xác nhận: bấm \"Đính chính\".\n\nTrước đây phần mềm không báo trước nên các em nhập xong mới biết, chỗ này anh đã cho sửa. Khi chọn ngày và ca đã có nhật ký, trang Lập nhật ký báo ngay ở đầu trang, kèm đường mở nhật ký đó. Bản demo cập nhật trong khoảng 30 phút, các em tải lại trang lúc có mạng rồi thử lập lần 2 giúp anh nhé.",
+  "noiBo": false,
+  "trangThai": "CHO_XAC_NHAN",
+  "phienBanSua": "35d1fcc"
+}
