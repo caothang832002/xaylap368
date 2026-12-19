@@ -7,7 +7,7 @@
 // phiên thì tự nghe tiếp (có giới hạn); câu nhận được không lặp khi Safari trả lại cả danh sách kết quả.
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { VOICE_MESSAGES, VoiceButton } from '../../app/web/src/diary/voice';
+import { RESTART_DELAYS_MS, VOICE_MESSAGES, VoiceButton } from '../../app/web/src/diary/voice';
 
 type ResultList = ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }>;
 interface Fake {
@@ -68,6 +68,7 @@ beforeEach(() => {
   vi.stubGlobal('webkitSpeechRecognition', FakeRecognition);
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -191,8 +192,13 @@ describe('GD-24c: nút nói — không báo lỗi khi người dùng tự dừng
   });
 
   it('Safari cắt phiên (aborted không do người dùng): tự nghe lại, quá số lần thì báo phiên bị ngắt', () => {
+    vi.useFakeTimers();
     setup();
-    for (let i = 0; i < 3; i += 1) fail(last(), 'aborted');
+    for (const delay of RESTART_DELAYS_MS) {
+      fail(last(), 'aborted');
+      act(() => void vi.advanceTimersByTime(delay));
+    }
+    expect(instances).toHaveLength(4);
     expect(screen.queryByRole('alert')).toBeNull();
     fail(last(), 'aborted');
     expect(screen.getByRole('alert')).toHaveTextContent(VOICE_MESSAGES.interrupted);
