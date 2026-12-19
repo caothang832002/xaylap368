@@ -4,7 +4,7 @@
 // Mọi giá trị là cấu hình của 368, không phải quy định pháp luật; bảng trống là chỉ có điểm, không gợi ý thưởng. Giao diện chỉ báo lỗi sớm;
 // máy chủ kiểm lại, quyết định quyền sửa (KPI_CA_NHAN_CAU_HINH) và quyền duyệt bảng thưởng.
 import { Plus, Trash2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { api, ApiError } from '../api';
 import { errorText, Status, useLoad } from '../components/common';
 import { Button, Card, CheckInput, DataTable, DateInput, Dialog, FormActions, FormSection, Notice, SelectInput, StatusBadge, TextArea, TextInput, type Column } from '../components/ui';
@@ -100,13 +100,18 @@ export function draftToConfig(d: Draft, base: PersonalConfig): { config: Persona
 export function KpiPersonalConfigTab() {
   const state = useLoad(() => api.get<PersonalConfig>('/chi-tieu/ca-nhan/cau-hinh'), []);
   const bonus = useLoad(() => api.get<BonusTables>('/chi-tieu/ca-nhan/bang-thuong').catch(() => null), []);
+  // M20-7d: câu "Đã lưu" giữ ở đây, vì lưu xong form được dựng lại theo cấu hình mới.
+  const [done, setDone] = useState<string | null>(null);
   return (
     <Status state={state}>
       {(c) => (
         <>
+          {/* M20-7d: chỉ dựng lại form khi các ô nhập ở máy chủ thật sự đổi; tải lại mà không đổi thì giữ chữ đang gõ dở. */}
           <ConfigForm
-            key={JSON.stringify(c)}
+            key={JSON.stringify(toDraft(c))}
             config={c}
+            done={done}
+            setDone={setDone}
             onSaved={() => {
               state.reload();
               bonus.reload();
@@ -119,13 +124,11 @@ export function KpiPersonalConfigTab() {
   );
 }
 
-function ConfigForm({ config, onSaved }: { config: PersonalConfig; onSaved: () => void }) {
+function ConfigForm({ config, done, setDone, onSaved }: { config: PersonalConfig; done: string | null; setDone: (text: string | null) => void; onSaved: () => void }) {
   const [d, setD] = useState<Draft>(() => toDraft(config));
   const [errors, setErrors] = useState<string[]>([]);
-  const [done, setDone] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const editable = config.coTheSua === true;
-  useEffect(() => setD(toDraft(config)), [config]);
 
   const save = async () => {
     setDone(null);

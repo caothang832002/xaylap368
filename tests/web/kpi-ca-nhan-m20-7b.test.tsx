@@ -1,7 +1,7 @@
 // M20-7b (docs/53 mục 6.3, 6.4, 6.5; PL-63 CHUA-DOI-CHIEU): khối "KPI kỳ này" trên trang Của tôi (điểm tạm tính, bước đang chờ, nút tự
 // đánh giá), thẻ cấu hình `kpiCaNhan` (kỳ, bước, hạn, bảng xếp loại theo hiệu lực, tỷ lệ phân bổ, bảng thưởng trình – duyệt – trả lại, quy
 // chế), chỉ định người đánh giá thay (phòng nhân sự). Dữ liệu giả lập; quyền, điểm, kiểm cấu hình do máy chủ quyết định.
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setToken } from '../../app/web/src/api';
 import {
@@ -119,6 +119,40 @@ describe('M20-7b: cấu hình KPI cá nhân', () => {
       thuong: [{ xepLoai: 'Tốt', heSoPhanVan: 12_000, soTien: null }],
       quyChe: { danhGia: { so: '05/QC-GL', ngayBanHanh: '2026-02-01', tepId: null }, thuong: null },
     });
+  });
+
+  it('M20-7d: dữ liệu tải lại (trình bảng thưởng) không xóa chữ đang gõ dở trong form cấu hình', async () => {
+    const { calls } = mockServer({
+      '/api/toi': HR,
+      '/api/chi-tieu/ca-nhan/cau-hinh': () => ({ body: structuredClone(CONFIG) }),
+      '/api/chi-tieu/ca-nhan/bang-thuong': { bangHienTai: CONFIG.thuong, daDuyet: false, lanTrinh: [] },
+      'POST /api/chi-tieu/ca-nhan/bang-thuong/trinh': { trangThai: 'CHO_DUYET' },
+    });
+    render(<KpiPage tab="cau-hinh-ca-nhan" />);
+    fireEvent.change(await screen.findByLabelText('Hạn quản lý đánh giá (ngày)'), { target: { value: '12' } });
+    const loads = () => calls.filter((c) => c.method === 'GET' && c.url === '/api/chi-tieu/ca-nhan/cau-hinh').length;
+    const before = loads();
+    fireEvent.click(await screen.findByRole('button', { name: 'Trình duyệt bảng thưởng' }));
+    await waitFor(() => expect(loads()).toBeGreaterThan(before));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Trình duyệt bảng thưởng' })).toBeEnabled());
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    expect(screen.getByLabelText('Hạn quản lý đánh giá (ngày)')).toHaveValue('12');
+  });
+
+  it('M20-7d: lưu xong, máy chủ trả cấu hình mới thì form theo cấu hình mới và vẫn hiện câu "Đã lưu"', async () => {
+    let current = structuredClone(CONFIG);
+    mockServer({
+      '/api/toi': HR,
+      '/api/chi-tieu/ca-nhan/cau-hinh': () => ({ body: structuredClone(current) }),
+      'PUT /api/chi-tieu/ca-nhan/cau-hinh': () => { current = { ...current, hanBuoc: { ...current.hanBuoc, quanLy: 12 } }; return { body: current }; },
+      '/api/chi-tieu/ca-nhan/bang-thuong': { bangHienTai: CONFIG.thuong, daDuyet: false, lanTrinh: [] },
+    });
+    render(<KpiPage tab="cau-hinh-ca-nhan" />);
+    const typed = await screen.findByLabelText('Hạn quản lý đánh giá (ngày)');
+    fireEvent.change(typed, { target: { value: '012' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu cấu hình' }));
+    await waitFor(() => expect(screen.getByLabelText('Hạn quản lý đánh giá (ngày)')).toHaveValue('12'));
+    expect(screen.getByText('Đã lưu cấu hình KPI cá nhân.')).toBeInTheDocument();
   });
 
   it('bảng thưởng: trình duyệt khi chưa duyệt; bản chờ duyệt có Duyệt và Trả lại (bắt buộc lý do) gửi đúng API', async () => {

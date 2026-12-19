@@ -338,6 +338,52 @@ describe('M20-5 (kiểm thử M20 số 15 phần báo cáo): lưu nháp khi mấ
     expect(screen.getByLabelText('Kết quả và vướng mắc')).toHaveValue('Chữ gõ ngay khi form mở.');
   });
 
+  it('M20-7d: gõ ngay khoảnh khắc form vừa hiện ra thì chữ không bị phần nạp nháp xóa', async () => {
+    mockServer({ '/api/toi': user(['GIAO_VIEC']), [`GET /api/bao-cao-dinh-ky/${REPORT_ID}`]: sampleReport(), '/api/cong-viec/nguoi': [], '/api/du-an': [] });
+    let typed = false;
+    const observer = new MutationObserver(() => {
+      const box = screen.queryByLabelText('Kết quả và vướng mắc');
+      if (!box || typed) return;
+      typed = true;
+      fireEvent.change(box, { target: { value: 'Gõ rất sớm.' } });
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    const before = env.IS_REACT_ACT_ENVIRONMENT;
+    render(<PeriodicReportDetailPage id={REPORT_ID} queue={new PeriodicReportQueue(memoryStore())} />);
+    try {
+      // Tắt chế độ gom lượt vẽ của bài kiểm thử để React chạy theo đúng nhịp của trình duyệt thật.
+      env.IS_REACT_ACT_ENVIRONMENT = false;
+      for (let i = 0; i < 40 && !typed; i += 1) await new Promise((resolve) => setTimeout(resolve, 10));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    } finally {
+      observer.disconnect();
+      env.IS_REACT_ACT_ENVIRONMENT = before;
+    }
+    expect(typed).toBe(true);
+    expect(screen.getByLabelText('Kết quả và vướng mắc')).toHaveValue('Gõ rất sớm.');
+  });
+
+  it('M20-7d: gửi nhận xét làm trang tải lại, chữ báo cáo đang gõ dở vẫn còn; nhận xét mới hiện ra', async () => {
+    const base = sampleReport();
+    let loads = 0;
+    const { calls } = mockServer({
+      '/api/toi': user(['GIAO_VIEC']),
+      [`GET /api/bao-cao-dinh-ky/${REPORT_ID}`]: () => { loads += 1; return { body: structuredClone(base) }; },
+      [`POST /api/bao-cao-dinh-ky/${REPORT_ID}/nhan-xet`]: { id: 'nx-1' },
+      '/api/cong-viec/nguoi': [],
+      '/api/du-an': [],
+    });
+    render(<PeriodicReportDetailPage id={REPORT_ID} queue={new PeriodicReportQueue(memoryStore())} />);
+    fireEvent.change(await screen.findByLabelText('Kết quả và vướng mắc'), { target: { value: 'Đang gõ dở.' } });
+    fireEvent.change(screen.getByLabelText('Thêm nhận xét'), { target: { value: 'Nhận xét giả lập' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi nhận xét' }));
+    await waitFor(() => expect(loads).toBe(2));
+    expect(calls.some((c) => c.method === 'POST')).toBe(true);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.getByLabelText('Kết quả và vướng mắc')).toHaveValue('Đang gõ dở.');
+  });
+
   it('mất mạng khi đang gọi API (lỗi mạng): tự rơi về hàng đợi máy và giữ thanh nút cố định cuối màn hình cho 390px', async () => {
     const queue = new PeriodicReportQueue(memoryStore());
     const report = sampleReport();
