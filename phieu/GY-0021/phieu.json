@@ -1,0 +1,40 @@
+{
+  "ma": "GY-0021",
+  "canTraLoi": true,
+  "loai": "LOI",
+  "tieuDe": "ko thấy bản tin sáng đâu",
+  "noiDung": "ko thấy bản tin sáng đâu",
+  "trangThai": "MOI",
+  "mucUuTien": "P3",
+  "anhHuong": null,
+  "coCachKhac": null,
+  "phienBanSua": null,
+  "soLanMoLai": 0,
+  "lyDoMoLai": null,
+  "haiLong": null,
+  "nguoiGui": {
+    "hoTen": "Ngô Hữu Quý",
+    "vaiTro": [
+      "BAN_GIAM_DOC"
+    ]
+  },
+  "nguCanh": {
+    "trang": "dieu-hanh",
+    "duongDan": "https://368.bonben.us/#/dieu-hanh",
+    "trinhDuyet": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+    "manHinh": "2133x1103",
+    "phienBan": null
+  },
+  "taoLuc": "2026-12-19T09:03:13.764Z",
+  "hanTraLoi": "2026-12-21T09:03:00.000Z",
+  "hanSua": "2026-12-31T09:03:00.000Z",
+  "tep": [
+    {
+      "ten": "9i.PNG",
+      "loai": "image/png",
+      "kichThuoc": 439326,
+      "tep": "tep/0cb42353-9i.PNG"
+    }
+  ],
+  "tin": []
+}

@@ -1,0 +1,40 @@
+{
+  "ma": "GY-0020",
+  "canTraLoi": true,
+  "loai": "LOI",
+  "tieuDe": "Lỗi 9h",
+  "noiDung": "Tìm hồ sơ → gõ không\r\ndấu, ví dụ \"bien ban\r\nnghiem thu\" -> nhưng ko ra kết quả",
+  "trangThai": "MOI",
+  "mucUuTien": "P3",
+  "anhHuong": null,
+  "coCachKhac": null,
+  "phienBanSua": null,
+  "soLanMoLai": 0,
+  "lyDoMoLai": null,
+  "haiLong": null,
+  "nguoiGui": {
+    "hoTen": "Ngô Hữu Quý",
+    "vaiTro": [
+      "BAN_GIAM_DOC"
+    ]
+  },
+  "nguCanh": {
+    "trang": "bao-cao/TONG_HOP_SXKD_NAM",
+    "duongDan": "https://368.bonben.us/#/bao-cao/TONG_HOP_SXKD_NAM",
+    "trinhDuyet": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+    "manHinh": "2133x1103",
+    "phienBan": null
+  },
+  "taoLuc": "2026-12-19T09:00:26.654Z",
+  "hanTraLoi": "2026-12-21T09:00:00.000Z",
+  "hanSua": "2026-12-31T09:00:00.000Z",
+  "tep": [
+    {
+      "ten": "9h.PNG",
+      "loai": "image/png",
+      "kichThuoc": 316043,
+      "tep": "tep/e741a721-9h.PNG"
+    }
+  ],
+  "tin": []
+}

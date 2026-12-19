@@ -1,8 +1,11 @@
 {
-  "xuatLuc": "2026-12-19T08:56:04.033Z",
-  "soPhieu": 19,
+  "xuatLuc": "2026-12-19T09:11:03.978Z",
+  "soPhieu": 22,
   "canTraLoi": [
-    "GY-0008"
+    "GY-0008",
+    "GY-0020",
+    "GY-0021",
+    "GY-0022"
   ],
   "phieu": [
     {
@@ -118,6 +121,24 @@
       "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "bài 6: phát sinh và gia hạn"
+    },
+    {
+      "ma": "GY-0020",
+      "trangThai": "MOI",
+      "loai": "LOI",
+      "tieuDe": "Lỗi 9h"
+    },
+    {
+      "ma": "GY-0021",
+      "trangThai": "MOI",
+      "loai": "LOI",
+      "tieuDe": "ko thấy bản tin sáng đâu"
+    },
+    {
+      "ma": "GY-0022",
+      "trangThai": "MOI",
+      "loai": "LOI",
+      "tieuDe": "Tạo tem QR ko quét đc"
     }
   ]
 }
