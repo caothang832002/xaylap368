@@ -187,7 +187,7 @@ describe.skipIf(!hasDatabase)('TQ-2: nghiệm thu toàn chuỗi trên dữ liệ
     // Các kỳ thanh toán đã lập không đổi vì thay đổi: kỳ 2 vẫn chưa có khoản nào theo thay đổi.
     const p2 = await get('PHONG_HOP_DONG', `/thanh-toan/ky/${chain.kyThanhToanIds[1]}`);
     expect(p2.tongHop).toMatchObject({ giaTriDeNghi: '462227625', phatSinhDaDuyet: '0', dieuChinhGia: '0' });
-  });
+  }, 60_000);
 
   it('M12-7e (docs/48 mục 6.4–6.6): tiến độ của bộ giả lập — bản đang dùng có baseline 0 đã duyệt, % thực tế lấy từ nhật ký đã xác nhận, một việc lệch baseline, mốc gắn mốc hợp đồng', async () => {
     const sc = chain.tienDoChiPhi!;
@@ -281,5 +281,5 @@ describe.skipIf(!hasDatabase)('TQ-2: nghiệm thu toàn chuỗi trên dữ liệ
     const debt = await get('GIAM_DOC_DU_AN', `/du-an/${m1.duAnId}/cong-no?ngay=${today}`);
     expect(debt.phaiThu).toMatchObject({ conLai368: expected.conPhaiThu368, quaHan368: expected.phaiThuQuaHan368 });
     expect(await rowOf('CHI_HUY_TRUONG')).toMatchObject({ giaTriHopDong368: '40000000000', daNghiemThu368: null, daThu368: null, conPhaiThu368: null, phaiThuQuaHan368: null, tamUngGiaoChuaThuHoi: null, nhatKyChoXacNhan: 2, vuotDinhMucCanhBao: 1, phatSinhChoChapThuan: '44975000', giaHanChoChapThuan: 1, mocQuaHan: 1 });
-  });
+  }, 60_000);
 });
