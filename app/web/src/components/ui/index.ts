@@ -54,6 +54,7 @@ export { DueTaskList, dueBadgeInfo, type DueBadgeInfo, type DueTaskItem, type Du
 export { EmptyState, Notice, Skeleton, StatusBadge } from './Feedback';
 export { CheckInput, DateInput, Field, FormActions, FormSection, SelectInput, TextArea, TextInput } from './FormField';
 export { Breadcrumb, Pagination, TabButtons, tabPanelProps, Tabs, type TabItem } from './Navigation';
+export { PrintLabel, scanUrl } from './PrintLabel';
 export { QrCode, qrMatrix } from './QrCode';
 export { STATUS_DOMAIN_OVERRIDES, STATUS_TONES, statusTone, type StatusDomain } from './status';
 export { HEADLINE_MAX, HeadlineRow, HeadlineStat, headlineAccentForTone, type HeadlineAccent, type HeadlineStatProps } from './HeadlineStats';

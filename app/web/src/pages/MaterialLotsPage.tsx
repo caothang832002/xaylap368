@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { api } from '../api';
 import { ActionButton, Status, useLoad } from '../components/common';
-import { Breadcrumb, Button, Card, Notice, PageHeader, QrCode, Table, TextInput } from '../components/ui';
+import { Breadcrumb, Button, Card, Notice, PageHeader, PrintLabel, QrCode, scanUrl, Table, TextInput } from '../components/ui';
 import { formatDate } from '../format';
 import { href } from '../router';
 import { QrLookupBox } from './QrLabelPage';
@@ -74,10 +74,11 @@ export function MaterialLotsPage({ projectId }: { projectId: string }) {
             if (!row) return null;
             return (
               <>
-                <QrCode value={row.duongDan} label={`Tem lô ${row.ma}`} size={160} />
+                <QrCode value={scanUrl(row.duongDan)} label={`Tem lô ${row.ma}`} size={160} />
                 <p>{row.ma} — {row.tenVatTu}</p>
                 {row.canhBao && <Notice tone="cho">{row.canhBao}</Notice>}
                 <Button variant="phu" onClick={() => window.print()}>In</Button>
+                <PrintLabel duongDan={row.duongDan} title={row.ma}><p>{row.tenVatTu}</p></PrintLabel>
               </>
             );
           })()}

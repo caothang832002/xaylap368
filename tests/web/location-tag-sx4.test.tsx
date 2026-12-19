@@ -1,6 +1,8 @@
 // docs/73 SX-4: màn hình tem vị trí và trang mở khi quét. Ảnh không tải lúc vừa mở.
+import { readFileSync } from 'node:fs';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { QrCode, scanUrl } from '../../app/web/src/components/ui';
 import { setToken } from '../../app/web/src/api';
 import { LocationTagsPage } from '../../app/web/src/pages/LocationTagsPage';
 import { QrLabelPage } from '../../app/web/src/pages/QrLabelPage';
@@ -92,5 +94,66 @@ describe('SX-4: tem vị trí', () => {
     render(<LocationTagsPage projectId="p1" />);
     expect(await screen.findByText('Chưa có tem vị trí')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Lập tem' })).toBeNull());
+  });
+});
+
+describe('GY-0022, GY-0023: quét, in và gắn mục vào tem vị trí', () => {
+  const routes = {
+    '/api/toi': me(['BAN_VE_SUA']),
+    '/api/du-an/p1/tem-vi-tri': [{ id: 't1', ten: 'Trụ T12', tenLoai: 'Trụ', lyTrinh: 'Km12+350', tenHangMuc: 'Trụ T12', dangDung: true, duongDan: 'nhan-qr/abc' }],
+    '/api/du-an/p1/hang-muc': [],
+    '/api/tem-vi-tri/t1': { ...scan, id: 't1', maQr: 'abc', duongDan: 'nhan-qr/abc', dangDung: true, gan: [] },
+    '/api/du-an/p1/ban-ve': [{ id: 'bv1', soHieu: 'MB-01', ten: 'Mặt bằng trụ' }],
+    '/api/anh-hien-truong': { ngay: [{ ngay: '2026-12-10', anh: [{ id: 'a1', tenTep: 'nut-tru.png', chungTu: { nhan: 'Tồn tại TT-1' } }] }] },
+    '/api/kho-ho-so/tim': { ketQua: [{ taiLieuId: 'hs1', ten: 'Biên bản giả lập', soVanBan: 'BB-01' }, { taiLieuId: 'hs1', ten: 'Biên bản giả lập', soVanBan: 'BB-01' }] },
+    'POST /api/tem-vi-tri/t1/gan': { status: 201, body: { daGan: true } },
+  };
+  const openTag = async () => {
+    const server = mockServer(routes);
+    render(<LocationTagsPage projectId="p1" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Trụ T12' }));
+    await screen.findByRole('heading', { name: 'Gắn mục' });
+    return server;
+  };
+
+  it('mã QR trên màn hình và trên bản in là đường dẫn đầy đủ để camera thường mở được', async () => {
+    await openTag();
+    const full = render(<QrCode value={`${window.location.origin}/#/nhan-qr/abc`} label="mẫu" />);
+    const expected = full.container.querySelector('path')?.getAttribute('d');
+    expect(screen.getByRole('img', { name: 'Tem Trụ T12' }).querySelector('path')).toHaveAttribute('d', expected);
+    const printed = document.querySelector('body > .ui-tem-in');
+    expect(printed?.querySelector('path')).toHaveAttribute('d', expected);
+    expect(printed).toHaveTextContent('Trụ T12');
+    expect(printed).toHaveTextContent('Km12+350');
+    expect(tokenFromScan(scanUrl('nhan-qr/abc', 'https://368.example.test'))).toBe('abc');
+  });
+
+  it('gắn bản vẽ, ảnh, hồ sơ bằng cách chọn trong danh sách, không phải gõ mã', async () => {
+    const server = await openTag();
+    const posted = () => server.calls.filter((call) => call.method === 'POST' && call.url.endsWith('/gan')).map((call) => JSON.parse(String(call.body)));
+    const pick = async (option: string, id: string) => {
+      await screen.findByRole('option', { name: option });
+      fireEvent.change(screen.getByLabelText('Chọn mục cần gắn'), { target: { value: id } });
+      const before = posted().length;
+      fireEvent.click(screen.getByRole('button', { name: 'Gắn' }));
+      await waitFor(() => expect(posted()).toHaveLength(before + 1));
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'Gắn' })).toBeNull());
+      await screen.findByLabelText('Loại mục');
+    };
+    expect(screen.queryByLabelText('Mã đối tượng')).toBeNull();
+    await pick('MB-01 — Mặt bằng trụ', 'bv1');
+    fireEvent.change(screen.getByLabelText('Loại mục'), { target: { value: 'ANH' } });
+    await pick('10/12/2026 — Tồn tại TT-1 — nut-tru.png', 'a1');
+    fireEvent.change(screen.getByLabelText('Loại mục'), { target: { value: 'HO_SO' } });
+    fireEvent.change(screen.getByLabelText('Tìm hồ sơ của dự án'), { target: { value: 'bien ban' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Tìm hồ sơ' }));
+    await pick('Biên bản giả lập · BB-01', 'hs1');
+    expect(posted()).toEqual([{ loai: 'BAN_VE', doiTuongId: 'bv1' }, { loai: 'ANH', doiTuongId: 'a1' }, { loai: 'HO_SO', doiTuongId: 'hs1' }]);
+  });
+
+  it('in ở trang khác không bị ẩn trắng: kiểu in tem công cụ chỉ áp khi đang mở hộp in tem đó', () => {
+    const css = readFileSync('app/web/src/tools/tools.css', 'utf8');
+    expect(css).toContain('body:has(.cc-in) * { visibility: hidden; }');
+    expect(css).not.toMatch(/(^|[\s{}])body \* \{/);
   });
 });

@@ -4,7 +4,7 @@ import { api } from '../api';
 import { ActionButton, Status, useLoad } from '../components/common';
 import { Card, Notice, PageHeader, TextInput } from '../components/ui';
 import { formatDate } from '../format';
-import { isLocationScan, LocationScanView } from './location-scan';
+import { isLocationScan, LocationScanView, tokenFromScan } from './location-scan';
 import { GateCheckView, isGateScan } from './GateCodesCard';
 import { cachedGet } from '../diary/cache';
 import type { Me } from '../components/common';
@@ -39,7 +39,7 @@ export function QrLookupBox() {
   return (
     <Card title="Quét hoặc dán mã tem">
       <TextInput label="Mã trên tem" value={code} onChange={(e) => setCode(e.target.value)} />
-      <ActionButton action={async () => { const found = await api.get<Scan>(`/nhan-qr/${encodeURIComponent(code.trim())}`); setRow(found); return found; }}>Xem</ActionButton>
+      <ActionButton action={async () => { const found = await api.get<Scan>(`/nhan-qr/${encodeURIComponent(tokenFromScan(code) ?? code.trim())}`); setRow(found); return found; }}>Xem</ActionButton>
       {row && <ScanBody row={row} />}
     </Card>
   );
