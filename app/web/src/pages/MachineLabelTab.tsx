@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { api } from '../api';
 import { ActionButton, canDo, Status, useLoad, type Me } from '../components/common';
-import { Button, Card, Notice, QrCode, TextInput } from '../components/ui';
+import { Button, Card, Notice, PrintLabel, QrCode, scanUrl, TextInput } from '../components/ui';
 import { formatDate } from '../format';
 
 interface Label {
@@ -31,7 +31,7 @@ export function MachineLabelTab({ machineId, me }: { machineId: string; me: Me |
           canEdit ? <ActionButton action={() => api.post(`/may/${machineId}/qr`, {})} onDone={() => label.reload()}>Cấp tem QR</ActionButton> : <p>Máy chưa có tem.</p>
         ) : (
           <div className="ui-nhan-in">
-            {data.maQr && <QrCode value={data.duongDan ?? data.maQr} label={`Tem máy ${data.ma}`} size={160} />}
+            {data.maQr && <QrCode value={data.duongDan ? scanUrl(data.duongDan) : data.maQr} label={`Tem máy ${data.ma}`} size={160} />}
             <p><strong>{data.ma}</strong> — {data.ten}</p>
             <p>{data.loaiMay}{data.bienSo ? ` · ${data.bienSo}` : ''}</p>
             <p>Hạn kiểm định: {data.hanKiemDinh ? formatDate(data.hanKiemDinh) : 'Chưa có'}{data.hetHanKiemDinh ? ' — đã quá hạn' : ''}</p>
@@ -45,6 +45,7 @@ export function MachineLabelTab({ machineId, me }: { machineId: string; me: Me |
             )}
             <ul>{data.lichSu.slice(0, 12).map((row, i) => <li key={`${row.loai}-${i}`}>{row.loai}: {row.ghiChu ?? row.nguoiNhan ?? '—'} · {formatDate(row.luc)}</li>)}</ul>
             <Button variant="phu" onClick={() => window.print()}>In tem</Button>
+            {data.duongDan && <PrintLabel duongDan={data.duongDan} title={`${data.ma} — ${data.ten}`}><p>{data.loaiMay}</p></PrintLabel>}
           </div>
         )}
       </Status>

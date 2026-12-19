@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { api } from '../api';
 import { ActionButton, Status, useLoad, type Me } from '../components/common';
 import { Button, Card, DataTable, Notice, TextInput } from '../components/ui';
+import { scanUrl } from '../components/ui/PrintLabel';
 import { QrCode } from '../components/ui/QrCode';
 import { formatDate } from '../format';
 import { FaceConsentCard, useFaceStatus } from '../timesheet/face-photo';
@@ -18,10 +19,7 @@ export interface GateRow {
   duongDan: string | null;
 }
 
-/** Mã in ra là đường dẫn đầy đủ để camera điện thoại thường cũng mở được trang chấm công. */
-export function gateUrl(duongDan: string, origin: string = typeof window === 'undefined' ? '' : window.location.origin): string {
-  return `${origin}/#/${duongDan.replace(/^\/+/, '')}`;
-}
+export { scanUrl as gateUrl };
 
 export function GateCodesCard({ projectId, projectName }: { projectId: string; projectName?: string | null }) {
   const list = useLoad(() => api.get<GateRow[]>(`/du-an/${projectId}/cong-cham-cong`), [projectId]);
@@ -73,7 +71,7 @@ export function GateCodesCard({ projectId, projectName }: { projectId: string; p
           <h2>Quét mã để chấm công</h2>
           {projectName && <p>{projectName}</p>}
           <p><strong>{printing.ten}</strong></p>
-          <QrCode value={gateUrl(printing.duongDan)} size={280} label={`Mã QR cổng ${printing.ten}`} />
+          <QrCode value={scanUrl(printing.duongDan)} size={280} label={`Mã QR cổng ${printing.ten}`} />
           <p>Mở camera điện thoại, quét mã, đăng nhập phần mềm rồi bấm Chấm vào hoặc Chấm ra. Bật định vị cho trình duyệt.</p>
           <div className="ui-thanh">
             <Button

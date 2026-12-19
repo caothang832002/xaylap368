@@ -4065,3 +4065,30 @@ button.ui-bieu-do-vanh-muc:hover,
   .ui-bang-the td .ui-nhan { white-space: normal; max-width: 100%; }
   .ui-bang-the td > * { min-width: 0; }
 }
+
+/* GY-0022, GY-0023: bản in tem vị trí, máy, lô — chỉ hiện khi in, một trang, mã QR to, luôn chữ đen nền trắng. */
+.ui-tem-in {
+  display: none;
+}
+@media print {
+  body:has(> .ui-tem-in) > *:not(.ui-tem-in) {
+    display: none !important;
+  }
+  body > .ui-tem-in {
+    display: block;
+    text-align: center;
+    color: black;
+    background: white;
+  }
+  .ui-tem-in .ui-qr {
+    width: 90mm;
+    height: 90mm;
+    margin: 0 auto;
+  }
+  .ui-tem-in .ui-qr .ui-qr-nen {
+    fill: white;
+  }
+  .ui-tem-in .ui-qr .ui-qr-o {
+    fill: black;
+  }
+}

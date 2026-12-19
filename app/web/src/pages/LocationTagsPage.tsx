@@ -3,9 +3,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import { ActionButton, Status, useLoad, usePermission } from '../components/common';
-import { Button, Card, DataTable, EmptyState, Notice, PageHeader, QrCode, SelectInput, TextArea, TextInput } from '../components/ui';
+import { Button, Card, DataTable, EmptyState, Notice, PageHeader, PrintLabel, QrCode, scanUrl, SelectInput, TextArea, TextInput } from '../components/ui';
 import { flattenWbs, type WbsNode } from '../diary/model';
 import { href } from '../router';
+import { LocationLinkPicker } from './LocationLinkPicker';
 import { QrLookupBox } from './QrLabelPage';
 import { LocationScanView, tokenFromScan, type LocationScan } from './location-scan';
 
@@ -36,14 +37,6 @@ interface TagDetail extends LocationScan {
   hangMucId: string | null;
   gan?: GanItem[];
 }
-
-const LINK_OPTIONS = [
-  ['ANH', 'Ảnh hiện trường'],
-  ['ANH_360', 'Ảnh 360'],
-  ['BAN_VE', 'Bản vẽ'],
-  ['HO_SO', 'Hồ sơ'],
-  ['LOI', 'Lỗi'],
-] as const;
 
 function CameraScan() {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -125,8 +118,6 @@ export function LocationTagsPage({ projectId }: { projectId: string }) {
   const [lyTrinhDen, setLyTrinhDen] = useState('');
   const [hangMucId, setHangMucId] = useState('');
   const [ghiChu, setGhiChu] = useState('');
-  const [linkKind, setLinkKind] = useState('BAN_VE');
-  const [targetId, setTargetId] = useState('');
   const options = flattenWbs(wbs.data ?? []);
 
   return (
@@ -196,10 +187,14 @@ export function LocationTagsPage({ projectId }: { projectId: string }) {
         {(row) => row && (
           <>
             <div className="ui-nhan-in">
-              <QrCode value={row.duongDan} label={`Tem ${row.ten}`} size={160} />
+              <QrCode value={scanUrl(row.duongDan)} label={`Tem ${row.ten}`} size={160} />
               <p>{row.tenLoai}{row.lyTrinh ? ` · ${row.lyTrinh}` : ''}</p>
               <Button variant="phu" onClick={() => window.print()}>In tem</Button>
             </div>
+            <PrintLabel duongDan={row.duongDan} title={row.ten}>
+              <p>{row.tenLoai}{row.lyTrinh ? ` · ${row.lyTrinh}` : ''}</p>
+              {row.tenHangMuc && <p>{row.tenHangMuc}</p>}
+            </PrintLabel>
             <LocationScanView row={row} />
             {canManage && (
               <Card title="Tem đã in">
@@ -213,16 +208,7 @@ export function LocationTagsPage({ projectId }: { projectId: string }) {
             )}
             {canManage && (
               <Card title="Gắn mục">
-                <SelectInput label="Loại mục" value={linkKind} onChange={(e) => setLinkKind(e.target.value)}>
-                  {LINK_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                </SelectInput>
-                <TextInput label="Mã đối tượng" value={targetId} onChange={(e) => setTargetId(e.target.value)} hint="Mã bản vẽ, hồ sơ, lỗi, ảnh hiện trường hoặc ảnh 360." />
-                <ActionButton
-                  action={() => api.post(`/tem-vi-tri/${row.id}/gan`, { loai: linkKind, doiTuongId: targetId.trim() })}
-                  onDone={() => { setTargetId(''); detail.reload(); }}
-                >
-                  Gắn
-                </ActionButton>
+                <LocationLinkPicker key={row.id} projectId={projectId} tagId={row.id} linked={row.gan ?? []} onLinked={() => detail.reload()} />
                 {(row.gan ?? []).length === 0 ? <EmptyState title="Chưa gắn mục nào" /> : (
                   <ul>
                     {(row.gan ?? []).map((item) => (

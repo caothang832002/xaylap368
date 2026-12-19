@@ -6,8 +6,9 @@
 .cc-tem svg { max-width: 100%; height: auto; }
 .cc-quet video { max-width: 100%; }
 @media print {
-  body * { visibility: hidden; }
-  .cc-in, .cc-in * { visibility: visible; }
+  /* GY-0023: chỉ ẩn phần còn lại khi đang mở hộp in tem công cụ. Trước đây ẩn mọi trang nên in ở đâu cũng ra giấy trắng. */
+  body:has(.cc-in) * { visibility: hidden; }
+  body .cc-in, body .cc-in * { visibility: visible; }
   .cc-in { position: absolute; left: 0; top: 0; width: 100%; }
 }
 /* M31-12b: khung vẽ chữ ký nhận phiếu. */
