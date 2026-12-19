@@ -4,14 +4,14 @@
   "loai": "LOI",
   "tieuDe": "Lỗi Lập nhật ký hôm nay",
   "noiDung": "Lập nhật ký hôm nay, ấn lưu và xác nhận xong máy báo như ảnh. Sau 15 ấn lại không cập nhật. Sửa nhật kí cũng không cập nhật.\r\nNếu tạo nhật ký vào ca khác thì được",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "DA_DONG",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": "3b62d6e",
   "soLanMoLai": 0,
   "lyDoMoLai": null,
-  "haiLong": null,
+  "haiLong": 5,
   "nguoiGui": {
     "hoTen": "Pháp chế giả lập",
     "vaiTro": [

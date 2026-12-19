@@ -4,14 +4,14 @@
   "loai": "LOI",
   "tieuDe": "Test 02 tài khoản kế toán trưởng",
   "noiDung": "Test 02 tài khoản kế toán trưởng, các mục hiển thị theo hướng dẫn không đúng, màn hình thử nghiệm hiện các bước như bên dưới\r\nvới tài khoản ketoan.gialap không có dự án NA-01 không thể check theo tài liệu",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "DA_DONG",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": "9dc7c3b",
   "soLanMoLai": 0,
   "lyDoMoLai": null,
-  "haiLong": null,
+  "haiLong": 5,
   "nguoiGui": {
     "hoTen": "Pháp chế giả lập",
     "vaiTro": [

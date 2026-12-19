@@ -4,14 +4,14 @@
   "loai": "LOI",
   "tieuDe": "Không tìm thấy chỗ ghi thu",
   "noiDung": "đăng nhập tài khoản ketoan.tonghop.gialap vào mục thanh toán theo hướng dẫn cả 4 kì đều không tìm thấy mục ghi thu hoặc các mục tương tự. \r\ntại mục thanh toán của dự án chỉ xem được số liệu tổng quan, không thực hiện được các theo tác thanh toán đối với số liệu đó",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "DA_DONG",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": null,
   "soLanMoLai": 0,
   "lyDoMoLai": null,
-  "haiLong": null,
+  "haiLong": 5,
   "nguoiGui": {
     "hoTen": "Pháp chế giả lập",
     "vaiTro": [

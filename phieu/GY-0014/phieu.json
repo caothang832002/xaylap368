@@ -4,14 +4,14 @@
   "loai": "LOI",
   "tieuDe": "tài khoản này không được phân quyền xác nhận nhật ký",
   "noiDung": "cht.na01.gialap - xác nhận nhật ký\r\nBáo lỗi: tài khoản này không được phân quyền xác nhận nhật ký",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "DA_DONG",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": "3b62d6e",
   "soLanMoLai": 0,
   "lyDoMoLai": null,
-  "haiLong": null,
+  "haiLong": 5,
   "nguoiGui": {
     "hoTen": "Pháp chế giả lập",
     "vaiTro": [

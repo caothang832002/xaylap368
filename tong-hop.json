@@ -1,5 +1,5 @@
 {
-  "xuatLuc": "2026-12-19T07:41:03.946Z",
+  "xuatLuc": "2026-12-19T07:56:03.243Z",
   "soPhieu": 19,
   "canTraLoi": [],
   "phieu": [
@@ -17,7 +17,7 @@
     },
     {
       "ma": "GY-0003",
-      "trangThai": "CHO_XAC_NHAN",
+      "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "Test 02 tài khoản kế toán trưởng"
     },
@@ -77,13 +77,13 @@
     },
     {
       "ma": "GY-0013",
-      "trangThai": "CHO_XAC_NHAN",
+      "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "Lỗi Lập nhật ký hôm nay"
     },
     {
       "ma": "GY-0014",
-      "trangThai": "CHO_XAC_NHAN",
+      "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "tài khoản này không được phân quyền xác nhận nhật ký"
     },
@@ -107,7 +107,7 @@
     },
     {
       "ma": "GY-0018",
-      "trangThai": "CHO_XAC_NHAN",
+      "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "Không tìm thấy chỗ ghi thu"
     },
