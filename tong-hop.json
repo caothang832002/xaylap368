@@ -1,7 +1,9 @@
 {
-  "xuatLuc": "2026-12-19T02:56:05.069Z",
-  "soPhieu": 15,
-  "canTraLoi": [],
+  "xuatLuc": "2026-12-19T03:11:08.300Z",
+  "soPhieu": 16,
+  "canTraLoi": [
+    "GY-0016"
+  ],
   "phieu": [
     {
       "ma": "GY-0001",
@@ -92,6 +94,12 @@
       "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "Sản lượng cần check không biết hiển thị ở mục nào?"
+    },
+    {
+      "ma": "GY-0016",
+      "trangThai": "MOI",
+      "loai": "LOI",
+      "tieuDe": "xác nhận góp ý chưa ổn không được"
     }
   ]
 }
