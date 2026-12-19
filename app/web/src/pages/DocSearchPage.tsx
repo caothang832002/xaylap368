@@ -12,10 +12,12 @@ import { errorText, useLoad } from '../components/common';
 import { Breadcrumb, Button, ButtonLink, Card, DateInput, Dialog, EmptyState, Notice, PageHeader, Pagination, SelectInput, Skeleton, StatusBadge, TextArea, TextInput } from '../components/ui';
 import { AuthImage } from '../camera/AuthImage';
 import { appendSpoken, VoiceButton } from '../diary/voice';
+import { TYPE_LABELS } from '../acceptance/model';
+import { label } from '../format';
 import { CONFIDENTIALITY_LABELS, confidentialityTone, type StoreConfig } from '../docstore/model';
 import {
-  diaryPhotoDate, diaryPhotoPath, filterChips, filterForm, formToManual, hasCondition, locationText, MATCH_LABELS, numberDateText, openLabel, openPath, PAGE_SIZE, searchPath, semanticText, snippetParts, withoutChip,
-  type DiaryPhotoHit, type FilterChip, type FilterForm, type ManualFilters, type ParsedFilters, type SearchHit, type SearchResponse,
+  diaryPhotoDate, diaryPhotoPath, filterChips, filterForm, formToManual, hasCondition, locationText, MATCH_LABELS, numberDateText, openLabel, openPath, PAGE_SIZE, searchPath, semanticText, snippetParts, viDate, withoutChip,
+  type AcceptanceHit, type DiaryPhotoHit, type FilterChip, type FilterForm, type ManualFilters, type ParsedFilters, type SearchHit, type SearchResponse,
 } from '../docstore/search-model';
 import { href } from '../router';
 import { DocStoreDetail } from './DocStoreDetail';
@@ -140,6 +142,33 @@ function DiaryPhotos({ photos }: { photos: DiaryPhotoHit[] }) {
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+/** GY-0020: biên bản lập ở mục Nghiệm thu. Danh sách do máy chủ đã lọc quyền; giao diện không lọc, không đếm thêm. */
+function AcceptanceRecords({ records }: { records: { tong: number; muc: AcceptanceHit[] } }) {
+  return (
+    <div>
+      <h3>Biên bản ở mục Nghiệm thu ({records.tong})</h3>
+      {records.tong > records.muc.length && (
+        <p className="ui-chu-phu">Đang hiện {records.muc.length} biên bản mới nhất. Ghi thêm tên dự án, hạng mục hoặc thời gian để thu hẹp.</p>
+      )}
+      <ol className="th-ket-qua" aria-label="Biên bản ở mục Nghiệm thu">
+        {records.muc.map((record) => (
+          <li key={record.id}>
+            <h3>Biên bản số {record.so}{record.phienBan > 1 ? ` (phiên bản ${record.phienBan})` : ''}</h3>
+            <p className="ui-chu-phu">
+              {[`${record.duAn.ma} — ${record.duAn.ten}`, TYPE_LABELS[record.loai] ?? record.loai, record.hangMuc, record.viTri, `Ngày ${viDate(record.ngay)}`].filter(Boolean).join(' · ')}
+            </p>
+            <p className="ui-thanh">
+              <StatusBadge status={record.trangThai}>{label(record.trangThai)}</StatusBadge>
+              {record.ketLuan && <span className="ui-chu-phu">Kết luận: {label(record.ketLuan)}</span>}
+              <ButtonLink variant="phu" small href={href(`nghiem-thu/${record.id}`)}>Mở biên bản</ButtonLink>
+            </p>
+          </li>
+        ))}
+      </ol>
     </div>
   );
 }
@@ -286,15 +315,16 @@ export function DocSearchPage({ q }: { q: string | null }) {
         <EmptyState title="Hỏi bằng lời thường" hint="Ví dụ: “quyết định phê duyệt dự án tháng 3”, “công văn đến của ban quản lý quý 3”, “hợp đồng thép năm ngoái”." />
       )}
       {result && (
-        <Card title={`Kết quả (${result.tong})`}>
+        <Card title={result.bienBanNghiemThu?.tong ? `Kết quả (kho hồ sơ: ${result.tong}, mục Nghiệm thu: ${result.bienBanNghiemThu.tong})` : `Kết quả (${result.tong})`}>
           {result.thongBao ? (
             <Notice tone="cho" passive>{result.thongBao}</Notice>
           ) : (
             <>
             {result.nhaCungCapNghia && <p className="ui-chu-phu">Có tìm theo nghĩa: ảnh, trang bản scan, đoạn ghi âm, cảnh video giống mô tả cũng được đưa vào.</p>}
             <ol className="th-ket-qua" aria-label="Kết quả tìm">
-              {result.ketQua.map((hit) => <ResultItem key={`${hit.taiLieuId}:${hit.trang ?? ''}`} hit={hit} typeName={typeName(hit.loai)} />)}
+              {result.ketQua.map((hit) => <ResultItem key={`${hit.taiLieuId}:${hit.trang ?? ''}`} hit={hit} typeName={typeName(hit.loai) ?? (result.boLoc.loai ? 'Chưa gắn loại' : null)} />)}
             </ol>
+            {!!result.bienBanNghiemThu?.muc.length && <AcceptanceRecords records={result.bienBanNghiemThu} />}
             {!!result.anhNhatKy?.length && <DiaryPhotos photos={result.anhNhatKy} />}
             </>
           )}
