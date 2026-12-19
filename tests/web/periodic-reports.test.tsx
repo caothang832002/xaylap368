@@ -304,6 +304,40 @@ describe('M20-5 (kiểm thử M20 số 15 phần báo cáo): lưu nháp khi mấ
     expect(await screen.findByText(/Đã tự động gửi nháp báo cáo lưu trong máy lên máy chủ/)).toBeInTheDocument();
   });
 
+  it.each([
+    ['trả về', false],
+    ['báo lỗi', true],
+  ])('M20-5b: người đăng nhập tải chậm rồi %s — form chỉ mở sau đó, chữ đã gõ không bị xóa', async (_label, fails) => {
+    const queue = new PeriodicReportQueue(memoryStore());
+    const { calls, fetchMock } = mockServer({
+      '/api/toi': () => (fails ? { status: 500, body: { message: 'Lỗi máy chủ.' } } : { body: user(['GIAO_VIEC']) }),
+      [`GET /api/bao-cao-dinh-ky/${REPORT_ID}`]: sampleReport(),
+      '/api/cong-viec/nguoi': [],
+      '/api/du-an': [],
+    });
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const answer = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) => {
+      if (String(input) === '/api/toi') await gate;
+      return answer(input, init);
+    });
+
+    render(<PeriodicReportDetailPage id={REPORT_ID} queue={queue} />);
+    // Báo cáo đã tải xong (tên mẫu hiện ở đường dẫn đầu trang) nhưng chưa biết người đăng nhập: chưa cho gõ.
+    expect((await screen.findAllByText(/2026-W48/)).length).toBeGreaterThan(0);
+    expect(calls.some((c) => c.url === `/api/bao-cao-dinh-ky/${REPORT_ID}`)).toBe(true);
+    expect(screen.queryByLabelText('Kết quả và vướng mắc')).toBeNull();
+
+    release();
+    const textarea = await screen.findByLabelText('Kết quả và vướng mắc');
+    fireEvent.change(textarea, { target: { value: 'Chữ gõ ngay khi form mở.' } });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.getByLabelText('Kết quả và vướng mắc')).toHaveValue('Chữ gõ ngay khi form mở.');
+  });
+
   it('mất mạng khi đang gọi API (lỗi mạng): tự rơi về hàng đợi máy và giữ thanh nút cố định cuối màn hình cho 390px', async () => {
     const queue = new PeriodicReportQueue(memoryStore());
     const report = sampleReport();

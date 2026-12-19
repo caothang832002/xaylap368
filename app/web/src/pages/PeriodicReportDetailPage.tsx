@@ -145,11 +145,15 @@ export function PeriodicReportDetailPage({
     () => api.get<{ id: string; code: string; name: string }[]>('/du-an').catch(() => [] as { id: string; code: string; name: string }[]),
     [],
   );
+  // M20-5b: chờ biết người đăng nhập rồi mới mở form. Nếu form mở trước, lúc có mã người dùng phần nạp nháp
+  // trong máy chạy lại và xóa chữ vừa gõ. Không tải được người dùng (mất mạng) thì vẫn mở form như cũ.
+  const waitingForUser = me.loading && !me.data && !reportState.error;
+  const formState = waitingForUser ? { ...reportState, data: null, loading: true } : reportState;
 
   return (
     <section>
       <Breadcrumb items={[{ label: 'Báo cáo định kỳ', href: href('bao-cao-dinh-ky') }, { label: reportState.data ? `${reportState.data.tenMau} (${reportState.data.maKy})` : 'Chi tiết' }]} />
-      <Status state={reportState}>
+      <Status state={formState}>
         {(report) => (
           <ReportDetailView
             report={report}
