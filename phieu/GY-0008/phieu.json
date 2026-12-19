@@ -1,16 +1,16 @@
 {
   "ma": "GY-0008",
-  "canTraLoi": false,
+  "canTraLoi": true,
   "loai": "LOI",
   "tieuDe": "8b. Lỗi - Ko ổn định ( mic ko ổn định, lúc nhận được lúc ko )",
   "noiDung": "8b. Lỗi - Ko ổn định ( mic ko ổn định, lúc nhận được lúc ko )",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "MO_LAI",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": "3b62d6e",
-  "soLanMoLai": 0,
-  "lyDoMoLai": null,
+  "soLanMoLai": 1,
+  "lyDoMoLai": "2. Vào Nhật ký, bấm \"Nói mô tả\" không được\nBáo lỗi đỏ",
   "haiLong": null,
   "nguoiGui": {
     "hoTen": "Pháp chế giả lập",
@@ -44,6 +44,29 @@
       "noiBo": false,
       "noiDung": "Lỗi này các em đã báo trên Zalo hôm 17/12, anh đã cho sửa xong và bản sửa lên demo lúc 18:30 ngày 17/12. Ảnh các em gửi kèm là ảnh chụp trước giờ đó. Nút nói bây giờ báo rõ từng trường hợp (chưa cho phép micro, nói nhỏ quá, mất mạng, đang mở trong Zalo thì phải mở bằng Safari/Chrome). Máy tự ngắt sau vài giây im lặng thì phần mềm tự nghe tiếp. Các em thử lại giúp anh:\n1. Mở trang bằng Safari (iPhone) hoặc Chrome (Android), không mở trong Zalo.\n2. Vào Nhật ký, bấm \"Nói mô tả\", nói vài câu, im vài giây rồi nói tiếp.\nVẫn chưa ổn thì các em bấm \"Chưa ổn\" và ghi lại câu báo hiện trên màn hình nhé.",
       "tep": []
+    },
+    {
+      "luc": "2026-12-19T08:48:10.465Z",
+      "tu": "NGUOI_GUI",
+      "nguoiViet": "Pháp chế giả lập",
+      "noiBo": false,
+      "noiDung": "Chưa ổn: 2. Vào Nhật ký, bấm \"Nói mô tả\" không được\nBáo lỗi đỏ",
+      "tep": []
+    },
+    {
+      "luc": "2026-12-19T08:48:23.631Z",
+      "tu": "NGUOI_GUI",
+      "nguoiViet": "Pháp chế giả lập",
+      "noiBo": false,
+      "noiDung": "Chưa ổn: 2. Vào Nhật ký, bấm \"Nói mô tả\" không được\r\nBáo lỗi đỏ",
+      "tep": [
+        {
+          "ten": "lõi mic.mp4",
+          "loai": "video/mp4",
+          "kichThuoc": 2623455,
+          "tep": "tep/d0ce2c43-lõi_mic.mp4"
+        }
+      ]
     }
   ]
 }

@@ -4,14 +4,14 @@
   "loai": "LOI",
   "tieuDe": "8d. Lỗi ko gửi được BÁO SỰ CỐ ( chọn lại sự cố -> chụp ảnh -> mô tả -> KO GỬI ĐƯỢC ) thông báo như ảnh",
   "noiDung": "8d. Lỗi ko gửi được BÁO SỰ CỐ ( chọn lại sự cố -> chụp ảnh -> mô tả -> KO GỬI ĐƯỢC ) thông báo như ảnh",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "DA_DONG",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": "3b62d6e",
   "soLanMoLai": 0,
   "lyDoMoLai": null,
-  "haiLong": null,
+  "haiLong": 5,
   "nguoiGui": {
     "hoTen": "Pháp chế giả lập",
     "vaiTro": [

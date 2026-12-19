@@ -1,7 +1,9 @@
 {
-  "xuatLuc": "2026-12-19T08:41:03.619Z",
+  "xuatLuc": "2026-12-19T08:56:04.033Z",
   "soPhieu": 19,
-  "canTraLoi": [],
+  "canTraLoi": [
+    "GY-0008"
+  ],
   "phieu": [
     {
       "ma": "GY-0001",
@@ -47,13 +49,13 @@
     },
     {
       "ma": "GY-0008",
-      "trangThai": "CHO_XAC_NHAN",
+      "trangThai": "MO_LAI",
       "loai": "LOI",
       "tieuDe": "8b. Lỗi - Ko ổn định ( mic ko ổn định, lúc nhận được lúc ko )"
     },
     {
       "ma": "GY-0009",
-      "trangThai": "CHO_XAC_NHAN",
+      "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "8b. Lỗi - Ko ổn định ( mic ko ổn định, lúc nhận được lúc ko )"
     },
@@ -65,7 +67,7 @@
     },
     {
       "ma": "GY-0011",
-      "trangThai": "CHO_XAC_NHAN",
+      "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "8d. Lỗi ko gửi được BÁO SỰ CỐ ( chọn lại sự cố -> chụp ảnh -> mô tả -> KO GỬI ĐƯỢC ) thông báo như ảnh"
     },
