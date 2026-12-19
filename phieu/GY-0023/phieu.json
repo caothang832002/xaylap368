@@ -8,7 +8,7 @@
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
-  "phienBanSua": "21f20e3",
+  "phienBanSua": "457b8e4",
   "soLanMoLai": 0,
   "lyDoMoLai": null,
   "haiLong": null,
@@ -57,6 +57,14 @@
       "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
       "noiBo": false,
       "noiDung": "Anh đã sửa cả hai chỗ. Bản demo cập nhật trong khoảng 30 phút, sau đó các em tải lại trang rồi thử:\n\nGắn mục (mục 2):\n1. Vào \"Tem vị trí\", bấm tên tem trong \"Danh sách tem\", kéo xuống khung \"Gắn mục\".\n2. Ở ô \"Loại mục\", chọn \"Bản vẽ\" hoặc \"Ảnh hiện trường\".\n3. Ở ô \"Chọn mục cần gắn\", chọn trong danh sách rồi bấm \"Gắn\". Không phải gõ mã nữa.\n4. Với hồ sơ: chọn loại \"Hồ sơ\", gõ \"ban giao mat bang\", bấm \"Tìm hồ sơ\", chọn rồi bấm \"Gắn\".\n\nIn tem (mục 3): bấm \"In tem\", bản in ra một trang có mã QR to, tên vị trí, lý trình.\n\nRiêng biên bản lập ở mục \"Nghiệm thu\" hiện chưa gắn được vào tem, vì chưa có trong phần tìm hồ sơ (lỗi đang theo ở phiếu GY-0020). Bước đó các em tạm gắn một hồ sơ khác để thử nhé.",
+      "tep": []
+    },
+    {
+      "luc": "2026-12-19T18:41:03.365Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Phần còn lại của phiếu này đã làm xong: biên bản lập ở mục \"Nghiệm thu\" giờ gắn thẳng được vào tem vị trí. Bản demo cập nhật trong khoảng 30 phút, sau đó các em tải lại trang rồi thử nốt bước 2 của bài 9:\n1. Đăng nhập kt.na01.gialap, chọn dự án GLC-NA-01, vào \"Tem vị trí\", bấm tên tem trong \"Danh sách tem\", kéo xuống khung \"Gắn mục\".\n2. Ở ô \"Loại mục\", chọn \"Biên bản nghiệm thu (mục Nghiệm thu)\".\n3. Ở ô \"Chọn mục cần gắn\", chọn biên bản rồi bấm \"Gắn\".\n4. Quét lại mã QR của tem: phần \"Biên bản nghiệm thu\" hiện số, ngày, trạng thái; bấm vào số để mở biên bản.\n\nBiên bản đã hủy không có trong danh sách chọn. Được rồi thì các em xác nhận ở phiếu này; chưa được thì bấm \"Chưa ổn\" và gửi ảnh màn hình nhé.",
       "tep": []
     }
   ]
