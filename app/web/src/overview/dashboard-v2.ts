@@ -22,6 +22,7 @@ import type {
   Tone,
 } from '../components/ui';
 import { formatCompactMoney, formatFullMoney, HEALTH_SYMBOL, toBigIntValue, type HealthCount } from '../components/ui';
+import { receivablesHref } from './filter-url';
 import { kindLabel, sourcePath as reminderSourcePath, type Board as ReminderBoard } from '../reminders/model';
 import { href } from '../router';
 import { needsAttention, type OverviewProject, type ProvinceRanking } from './model';
@@ -389,6 +390,8 @@ export function buildInvestorDebtBars(
   debt: CompanyDebtReport | null,
   allowedProjectIds: ReadonlySet<string> | null,
   limit = 8,
+  /** GY-0004: chủ đầu tư có nhiều dự án thì mở bảng còn phải thu theo dự án (kèm bộ lọc đang chọn), không mở danh sách dự án. */
+  manyProjectsHref = receivablesHref(),
 ): HorizontalBarItem[] {
   if (!debt || !Array.isArray(debt.dong)) return [];
   const grouped = new Map<string, { label: string; remaining: bigint; overdue: bigint; contracts: number; projectIds: Set<string> }>();
@@ -413,7 +416,7 @@ export function buildInvestorDebtBars(
     .slice(0, limit)
     .map((entry) => {
       const projects = [...entry.projectIds];
-      const itemHref = projects.length === 1 ? href(`du-an/${projects[0]}/dong-tien/cong-no`) : href('du-an');
+      const itemHref = projects.length === 1 ? href(`du-an/${projects[0]}/dong-tien/cong-no`) : manyProjectsHref;
       const sublabel =
         entry.overdue > 0n
           ? `Quá hạn ${formatCompactMoney(entry.overdue)} · ${entry.contracts} HĐ`

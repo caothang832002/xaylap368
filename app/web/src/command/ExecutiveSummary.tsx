@@ -12,7 +12,7 @@ import { Button, ButtonLink, Card, formatCompactMoney, formatFullMoney, Notice, 
 import { formatRateBp } from '../format';
 import { partialNote, visibleTotal, type Overview, type OverviewProject } from '../overview/model';
 import { href } from '../router';
-import { OVERDUE_RECEIVABLES_PATH } from '../overview/filter-url'; // GD-25c: ô "Phải thu quá hạn" mở bảng phải thu quá hạn theo dự án
+import { OVERDUE_RECEIVABLES_PATH, RECEIVABLES_PATH } from '../overview/filter-url'; // GD-25c: ô "Phải thu quá hạn" mở bảng phải thu quá hạn theo dự án
 import { CountUp } from '../motion/CountUp'; // GD-23b: con số chạy lên dùng chung, tắt theo html.co-hieu-ung
 
 const HIDDEN = 'không được xem';
@@ -215,7 +215,7 @@ export function ExecutiveSummary() {
       </section>
       <nav className="dh-hang" aria-label="Tiền và việc cần theo dõi">
         <StripStat label="Đã thu" value={collected.text} title={collected.title} note={collected.note} to="tong-quan" />
-        <StripStat label="Còn phải thu" value={receivable.text} title={receivable.title} note={receivable.note} to="tong-quan" />
+        <StripStat label="Còn phải thu" value={receivable.text} title={receivable.title} note={receivable.note} to={RECEIVABLES_PATH} />
         <StripStat label="Phải thu quá hạn" value={overdue.text} title={overdue.title} note={overdue.note} to={OVERDUE_RECEIVABLES_PATH} />
         <StripStat label="An toàn: dự án cần chú ý" value={safety === null ? HIDDEN : safety.canhBao} note={safetyNote(safety)} to="tong-quan" />
         <StripStat label="Chờ tôi duyệt" value={pending.value} note={pending.note} to="cho-toi-duyet" />

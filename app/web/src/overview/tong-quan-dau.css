@@ -121,3 +121,8 @@ a:focus-visible {
 .tq-ban-do-o.tq-ban-do-muc-2 { background: color-mix(in srgb, var(--mau-chinh) 45%, var(--be-mat)); }
 .tq-ban-do-o.tq-ban-do-muc-3 { background: color-mix(in srgb, var(--mau-chinh) 70%, var(--be-mat)); }
 .tq-ban-do-o.tq-ban-do-muc-4 { background: var(--mau-chinh); }
+
+/* GY-0004: bảng công nợ mở sẵn ở đầu Tổng quan — cuộn tới thì chừa chỗ cho thanh trên dính (màn hẹp thanh này có hai hàng). */
+.tq-bang-mo-san {
+  scroll-margin-top: calc(2 * var(--thanh-tren-cao) + var(--kc-3));
+}

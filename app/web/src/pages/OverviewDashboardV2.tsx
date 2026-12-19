@@ -2,7 +2,7 @@
 // phễu cơ hội dự thầu → nộp → trúng → ký, đường giá trị thực hiện và tiền thu theo tháng, vành khuyên dự án theo trạng
 // thái, cột ngang công nợ theo chủ đầu tư, bảng dự án cập nhật gần đây, danh sách việc sắp đến hạn.
 // Chỉ dùng API đọc đã có, không đổi cách tính số, tôn trọng che trường theo quyền.
-import { overviewHref, type OverviewFilters } from '../overview/filter-url';
+import { overviewHref, receivablesHref, type OverviewFilters } from '../overview/filter-url';
 import { useState } from 'react';
 import { ApiError, api } from '../api';
 import type { BidSummary } from '../bidding/model';
@@ -78,6 +78,8 @@ export function OverviewDashboardV2({
 }: OverviewDashboardV2Props) {
   // Issue #52 X16: đường dẫn sang thẻ khác của Tổng quan (đèn đỏ, "Xem thi công") giữ bộ lọc đang chọn.
   const thiCongHref = overviewHref('thi-cong', filters ?? { phase: activePhase ?? '', unit: { khuVucId: '', doiId: '' } });
+  // GY-0004: "Xem theo dự án" của khối công nợ mở bảng còn phải thu theo dự án, giữ bộ lọc đang chọn.
+  const debtByProjectHref = receivablesHref(filters ?? { phase: activePhase ?? '', unit: { khuVucId: '', doiId: '' } });
   const year = Number(overview.ngay.slice(0, 4)) || new Date().getUTCFullYear();
   const bidsState = useLoad(() => loadOptional<BidSummary[]>('/dau-thau/co-hoi'), []);
   const projectsState = useLoad(() => loadOptional<ProjectListItem[]>('/du-an'), []);
@@ -106,7 +108,7 @@ export function OverviewDashboardV2({
   const funnelStages = buildBidFunnelStages(bids);
   const monthlyChart = buildMonthlyTrendChart(supplement, outputPlan, singleProjectId, allowedProjectIds);
   const donut = buildProjectStatusDonut(overview.duAn, projectList, phases, thiCongHref);
-  const investorDebtBars = buildInvestorDebtBars(debt, allowedProjectIds);
+  const investorDebtBars = buildInvestorDebtBars(debt, allowedProjectIds, undefined, debtByProjectHref);
   const recentProjects = buildRecentProjects(overview.duAn, projectList, supplement?.nhatKy.duAn, phases);
   const provinceBars = buildProvinceBars(overview.theoTinh);
   const dueTasks = buildDueTaskItems(reminderBoard, overview.duAn, allowedProjectIds, checkedSet);
@@ -346,7 +348,7 @@ export function OverviewDashboardV2({
         <Card
           title="Công nợ phải thu theo chủ đầu tư"
           actions={
-            <ButtonLink href={href('du-an')} variant="chu" small>
+            <ButtonLink href={debtByProjectHref} variant="chu" small>
               Xem theo dự án
             </ButtonLink>
           }

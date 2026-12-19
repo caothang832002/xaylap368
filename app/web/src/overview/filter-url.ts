@@ -40,18 +40,32 @@ export function overviewHref(tab: 'tien' | 'thi-cong' | 'vat-tu' | string, f: Ov
  */
 export const OVERDUE_RECEIVABLES_TABLE = 'phai-thu-qua-han';
 export const OVERDUE_RECEIVABLES_PATH = `tong-quan?bang=${OVERDUE_RECEIVABLES_TABLE}`;
-export type OverviewTable = typeof OVERDUE_RECEIVABLES_TABLE;
+/** Góp ý GY-0004 (mở lại 19/12/2026): bảng còn phải thu theo dự án — đích của "Xem theo dự án" ở khối công nợ theo chủ đầu tư. */
+export const RECEIVABLES_TABLE = 'phai-thu';
+export const RECEIVABLES_PATH = `tong-quan?bang=${RECEIVABLES_TABLE}`;
+const OVERVIEW_TABLES = [OVERDUE_RECEIVABLES_TABLE, RECEIVABLES_TABLE] as const;
+export type OverviewTable = (typeof OVERVIEW_TABLES)[number];
 
 /** Bảng mở sẵn theo địa chỉ (giá trị lạ thì null). */
 export function readOverviewTable(hash: string): OverviewTable | null {
   const query = hash.includes('?') ? hash.slice(hash.indexOf('?') + 1) : '';
-  return new URLSearchParams(query).get('bang') === OVERDUE_RECEIVABLES_TABLE ? OVERDUE_RECEIVABLES_TABLE : null;
+  const value = new URLSearchParams(query).get('bang');
+  return OVERVIEW_TABLES.find((table) => table === value) ?? null;
 }
 
 /** Đường dẫn tới bảng phải thu quá hạn, giữ bộ lọc Giai đoạn, Khu vực, Đội. */
 export function overdueReceivablesHref(f?: OverviewFilters): string {
+  return tableHref(OVERDUE_RECEIVABLES_TABLE, f);
+}
+
+/** Đường dẫn tới bảng còn phải thu theo dự án, giữ bộ lọc (GY-0004). */
+export function receivablesHref(f?: OverviewFilters): string {
+  return tableHref(RECEIVABLES_TABLE, f);
+}
+
+function tableHref(table: OverviewTable, f?: OverviewFilters): string {
   const query = f ? overviewFilterQuery(f) : '';
-  return href(`tong-quan${query ? `${query}&` : '?'}bang=${OVERDUE_RECEIVABLES_TABLE}`);
+  return href(`tong-quan${query ? `${query}&` : '?'}bang=${table}`);
 }
 
 /** Ghi bộ lọc lên địa chỉ trang hiện tại mà không tạo thêm bước Quay lại và không phát sự kiện đổi trang. */

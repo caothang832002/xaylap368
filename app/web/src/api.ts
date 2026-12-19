@@ -9,6 +9,8 @@ export interface HealthStatus {
 }
 
 const TOKEN_KEY = 'xaylap368.token';
+/** GY-0017: dấu "thẻ này đã đăng xuất", chỉ nằm trong sessionStorage của thẻ. */
+const SIGNED_OUT_KEY = 'xaylap368.the-da-dang-xuat';
 
 /*
  * Việc GD-24a (Zalo nhóm Xây lắp 368, 17/12 — mục 2, 3): MÃ THÔNG BÁO THEO TỪNG THẺ.
@@ -16,6 +18,8 @@ const TOKEN_KEY = 'xaylap368.token';
  * đi bằng mã của thẻ B (máy chủ từ chối NHAT_KY_XAC_NHAN, che sản lượng; hàng đợi nháp gửi nhầm người → "Không tìm thấy nhật ký").
  * Nay mỗi thẻ giữ mã của mình (bộ nhớ trang + sessionStorage để tải lại thẻ không đổi người); localStorage chỉ là "lần đăng nhập gần nhất
  * của máy" cho thẻ mới mở. Quyền vẫn do máy chủ quyết định, phần này chỉ bảo đảm thẻ gửi đúng mã của người đang hiện trên thẻ.
+ * Góp ý GY-0017 (19/12): thẻ đã đăng xuất (tự bấm, hết phiên, hoặc thẻ khác đăng xuất cùng tài khoản) mà tải lại trang thì trước đây lấy
+ * mã chung của máy, tức tự vào tài khoản người khác vừa đăng nhập ở thẻ kia. Nay thẻ đó ở lại màn hình đăng nhập cho tới khi đăng nhập lại.
  */
 let tabToken: string | null | undefined; // undefined = chưa đọc
 
@@ -36,8 +40,25 @@ function writeStore(store: () => Storage, token: string | null): void {
   }
 }
 
+function tabSignedOut(): boolean {
+  try {
+    return sessionStorage.getItem(SIGNED_OUT_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function markTabSignedOut(signedOut: boolean): void {
+  try {
+    if (signedOut) sessionStorage.setItem(SIGNED_OUT_KEY, '1');
+    else sessionStorage.removeItem(SIGNED_OUT_KEY);
+  } catch {
+    // Trình duyệt chặn lưu trữ: như writeStore.
+  }
+}
+
 export function getToken(): string | null {
-  if (tabToken === undefined) tabToken = readStore(() => sessionStorage) ?? readStore(() => localStorage);
+  if (tabToken === undefined) tabToken = readStore(() => sessionStorage) ?? (tabSignedOut() ? null : readStore(() => localStorage));
   return tabToken;
 }
 
@@ -53,6 +74,7 @@ export function setToken(token: string | null): void {
   if (previous !== token) for (const listener of sessionListeners) listener();
   tabToken = token;
   writeStore(() => sessionStorage, token);
+  if (token || previous) markTabSignedOut(!token);
   // GD-24a: đăng xuất chỉ xóa mã chung khi mã đó còn là của thẻ này (thẻ khác có thể vừa đăng nhập người khác).
   if (token || readStore(() => localStorage) === previous) writeStore(() => localStorage, token);
 }
@@ -69,6 +91,7 @@ if (typeof window !== 'undefined') {
     for (const listener of sessionListeners) listener();
     tabToken = null;
     writeStore(() => sessionStorage, null);
+    markTabSignedOut(true);
     if (onUnauthorized) onUnauthorized();
   });
 }

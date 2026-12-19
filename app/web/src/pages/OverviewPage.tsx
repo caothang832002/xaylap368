@@ -10,7 +10,7 @@
 // M18-2b (docs/51 mục M18.6): ô "Chỉ tiêu kỳ này" theo dự án (tổng điểm bộ chỉ tiêu có kỳ chứa hôm nay; chỉ người có quyền chỉ tiêu thấy).
 // Giao diện theo docs/60: chỉ dùng bộ thành phần trong components/ui.
 import { Banknote, BookOpenCheck, CalendarClock, ClipboardCheck, FilePlus2, FileText, Flag, HandCoins, ReceiptText, Scale, ShieldAlert, TriangleAlert, Wallet } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { api } from '../api';
 import { Status, useLoad } from '../components/common';
 import { Card, Collapsible, DataTable, HealthStrip, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, Tabs, toBigIntValue, type Column } from '../components/ui';
@@ -94,7 +94,7 @@ export function OverviewPage({ tab = 'tien' }: { tab?: OverviewTab }) {
           <>
             {/* GD-15 (docs/60 mục 15.9): dải đèn sức khỏe — số dự án đỏ, vàng, xanh do máy chủ đếm; bấm ra danh sách dự án đã lọc.
                 Issue #52 X16: đường dẫn mang theo Giai đoạn, Khu vực, Đội đang chọn để danh sách khớp số trên đèn. */}
-            {table === 'phai-thu-qua-han' && <OverdueReceivables o={o} resetHref={overviewHref('tien', { phase, unit: unitFilter })} />}
+            {table && <ReceivablesByProject o={o} table={table} resetHref={overviewHref('tien', { phase, unit: unitFilter })} />}
             <HealthStrip counts={o.demDen} linkOf={(mau) => href(`du-an/den/${mau}${overviewFilterQuery({ phase, unit: unitFilter })}`)} />
             {/* GD-9 (docs/60 mục 15.6): đầu trang là bốn chỉ số chính và các biểu đồ; bảng số đầy đủ gập lại bên dưới. */}
             <OverviewHeadline
@@ -133,36 +133,72 @@ export function OverviewPage({ tab = 'tien' }: { tab?: OverviewTab }) {
 }
 
 /**
- * GD-25c (góp ý GY-0004, 18/12/2026): bảng phải thu quá hạn theo dự án — đích của ô "Phải thu đã quá hạn" toàn công ty. Chỉ các dự án
- * máy chủ trả số quá hạn lớn hơn 0, quá hạn lớn xếp trước; số lấy nguyên từ máy chủ (không cộng, không tính lại); bấm số ra sổ công nợ
- * của dự án. Dự án người xem không được xem số này thì không có dòng, ghi số dự án bị thiếu.
+ * Bảng công nợ phải thu theo dự án mở sẵn ở đầu Tổng quan (góp ý GY-0004). Hai loại:
+ * - `phai-thu-qua-han` (GD-25c, 18/12/2026): đích của ô "Phải thu đã quá hạn" toàn công ty;
+ * - `phai-thu` (mở lại 19/12/2026): đích của "Xem theo dự án" ở khối "Công nợ phải thu theo chủ đầu tư" (trước đây ra danh sách dự án).
+ * Chỉ các dự án máy chủ trả số của loại đó lớn hơn 0, số lớn xếp trước; số lấy nguyên từ máy chủ (không cộng, không tính lại); bấm số
+ * ra sổ công nợ của dự án. Dự án người xem không được xem số này thì không có dòng, ghi số dự án bị thiếu.
+ * Bảng nằm trên các khối khác nên mở ra thì cuộn tới bảng: bấm ô ở giữa hoặc cuối trang mà không cuộn thì trông như không có gì xảy ra.
  */
-function OverdueReceivables({ o, resetHref }: { o: Overview; resetHref: string }) {
+const RECEIVABLE_TABLES: Record<OverviewTable, { by: 'phaiThuQuaHan368' | 'conPhaiThu368'; title: string; lead: string; caption: string; empty: string }> = {
+  'phai-thu-qua-han': {
+    by: 'phaiThuQuaHan368',
+    title: 'Công nợ phải thu quá hạn theo dự án (đồng)',
+    lead: 'Theo hạn thanh toán của từng kỳ, phần của 368. Bấm tên dự án hoặc số tiền để mở sổ công nợ của dự án.',
+    caption: 'Phải thu quá hạn theo dự án',
+    empty: 'Không có dự án nào có phải thu quá hạn.',
+  },
+  'phai-thu': {
+    by: 'conPhaiThu368',
+    title: 'Công nợ phải thu theo dự án (đồng)',
+    lead: 'Phần của 368. Bấm tên dự án hoặc số tiền để mở sổ công nợ của dự án.',
+    caption: 'Còn phải thu theo dự án',
+    empty: 'Không có dự án nào còn phải thu.',
+  },
+};
+
+function ReceivablesByProject({ o, table, resetHref }: { o: Overview; table: OverviewTable; resetHref: string }) {
+  const { by, title, lead, caption, empty } = RECEIVABLE_TABLES[table];
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const show = () => box.current?.scrollIntoView?.({ block: 'start' });
+    show();
+    // Bảng đang mở mà bấm lại đúng ô đó thì địa chỉ không đổi (không có hashchange): vẫn cuộn về bảng.
+    const onClick = (e: MouseEvent) => {
+      const link = e.target instanceof Element ? e.target.closest('a') : null;
+      if (link && link.getAttribute('href') === window.location.hash) show();
+    };
+    document.addEventListener('click', onClick);
+    return () => document.removeEventListener('click', onClick);
+  }, [table]);
   const rows = o.duAn
-    .filter((p) => p.phaiThuQuaHan368 !== null && toBigIntValue(p.phaiThuQuaHan368) > 0n)
+    .filter((p) => p[by] !== null && toBigIntValue(p[by]) > 0n)
     .sort((a, b) => {
-      const x = toBigIntValue(a.phaiThuQuaHan368);
-      const y = toBigIntValue(b.phaiThuQuaHan368);
+      const x = toBigIntValue(a[by]);
+      const y = toBigIntValue(b[by]);
       return x === y ? a.ma.localeCompare(b.ma, 'vi') : x > y ? -1 : 1;
     });
-  const hidden = o.duAn.filter((p) => p.phaiThuQuaHan368 === null).length;
+  const hidden = o.duAn.filter((p) => p[by] === null).length;
   const columns: Column<OverviewProject>[] = [
-    { key: 'du-an', header: 'Dự án', wide: true, render: (p) => <ProjectName p={p} /> },
-    { key: 'con-thu', header: 'Còn phải thu', numeric: true, render: (p) => <Cell p={p} k="conPhaiThu368" /> },
-    { key: 'qua-han', header: 'Phải thu quá hạn', numeric: true, render: (p) => <Cell p={p} k="phaiThuQuaHan368" strong /> },
+    // GY-0004: từ bảng công nợ, bấm tên dự án cũng ra sổ công nợ (không ra trang thông tin chung của dự án).
+    { key: 'du-an', header: 'Dự án', wide: true, render: (p) => <ProjectName p={p} to={sourcePath(by, p.duAnId)} /> },
+    { key: 'con-thu', header: 'Còn phải thu', numeric: true, render: (p) => <Cell p={p} k="conPhaiThu368" strong={by === 'conPhaiThu368'} /> },
+    { key: 'qua-han', header: 'Phải thu quá hạn', numeric: true, render: (p) => <Cell p={p} k="phaiThuQuaHan368" strong={by === 'phaiThuQuaHan368'} /> },
   ];
   return (
-    <Card title="Công nợ phải thu quá hạn theo dự án (đồng)" actions={<a href={resetHref}>Xem toàn bộ Tổng quan</a>}>
-      <p className="ui-chu-phu">Theo hạn thanh toán của từng kỳ, phần của 368. Bấm số quá hạn để mở sổ công nợ của dự án.</p>
-      {hidden > 0 && <p className="ui-chu-phu">Chưa gồm {hidden} dự án bạn không được xem số này.</p>}
-      <DataTable
-        caption="Phải thu quá hạn theo dự án"
-        columns={columns}
-        rows={rows}
-        rowKey={(p) => p.duAnId}
-        empty={{ title: 'Không có dự án nào có phải thu quá hạn.', hint: 'Bảng chỉ gồm các dự án bạn được xem số công nợ.' }}
-      />
-    </Card>
+    <div ref={box} className="tq-bang-mo-san">
+      <Card title={title} actions={<a href={resetHref}>Xem toàn bộ Tổng quan</a>}>
+        <p className="ui-chu-phu">{lead}</p>
+        {hidden > 0 && <p className="ui-chu-phu">Chưa gồm {hidden} dự án bạn không được xem số này.</p>}
+        <DataTable
+          caption={caption}
+          columns={columns}
+          rows={rows}
+          rowKey={(p) => p.duAnId}
+          empty={{ title: empty, hint: 'Bảng chỉ gồm các dự án bạn được xem số công nợ.' }}
+        />
+      </Card>
+    </div>
   );
 }
 
@@ -296,10 +332,10 @@ function OverviewView({ o, supplement, overdueHref }: { o: Overview; supplement?
   );
 }
 
-function ProjectName({ p }: { p: OverviewProject }) {
+function ProjectName({ p, to }: { p: OverviewProject; to?: string }) {
   return (
     <>
-      <a href={href(`du-an/${p.duAnId}`)}>{p.ma}</a> — {p.ten}
+      <a href={href(to ?? `du-an/${p.duAnId}`)}>{p.ma}</a> — {p.ten}
       {p.coLienDanh && (
         <>
           {' '}
