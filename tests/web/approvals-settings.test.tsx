@@ -230,7 +230,8 @@ describe('M14-3b: màn hình Hạn mức duyệt', () => {
     // Bảng đang áp dụng là phiên bản 1 (không còn ghi "bảng mặc định"); không có nút lập phiên bản với người chỉ duyệt bảng.
     expect(await screen.findByText(/Phiên bản 1, hiệu lực từ 01\/01\/2026/)).toBeInTheDocument();
     expect(screen.queryByText('Đang dùng bảng mặc định')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Lập phiên bản mới' })).not.toBeInTheDocument();
+    // Nút hiện tạm tới khi biết người đăng nhập (máy chủ vẫn kiểm quyền), nên phải chờ nút ẩn đi (M14-3c).
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Lập phiên bản mới' })).not.toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: 'Xem bậc, cấp của phiên bản 2' }));
     expect(within(screen.getByRole('table', { name: 'Bậc và cấp của phiên bản 2' })).getByText('Khi số tiền đến 500.000.000 đồng')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Duyệt bảng' }));
@@ -317,7 +318,9 @@ describe('M14-3b: màn hình Ủy quyền duyệt', () => {
     const { calls } = mockServer({
       '/api/toi': BOARD,
       '/api/du-an': PROJECTS,
-      '/api/uy-quyen': { ghiChu: 'x', cuaToi: [], toiNhan: [], tatCa: [delegation({})] },
+      // Như máy chủ thật (delegations.controller.ts): chỉ kèm `tatCa` khi được hỏi. Trang gọi lần đầu không có tham số (chưa biết người đăng
+      // nhập), nên trả `tatCa` ở mọi lần gọi làm bảng hiện trước khi trang hỏi ?tatCa=1 và bài lúc đạt lúc hỏng trên máy chậm (M14-3c).
+      '/api/uy-quyen': (_init: unknown, url: string) => ({ body: { ghiChu: 'x', cuaToi: [], toiNhan: [], ...(url.includes('tatCa=1') ? { tatCa: [delegation({})] } : {}) } }),
       '/api/uy-quyen/nguoi-dung': [{ id: 'u-board', hoTen: 'Ban giám đốc giả lập' }, { id: 'u-dir', hoTen: 'Giám đốc dự án giả lập' }, { id: 'u-pho', hoTen: 'Phó giám đốc giả lập' }],
       'POST /api/uy-quyen': () => ({ status: 201, body: delegation({ id: 'd4' }) }),
     });
