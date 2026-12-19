@@ -1,17 +1,18 @@
-// GY-0023: gắn ảnh, bản vẽ, hồ sơ, lỗi vào tem vị trí bằng cách chọn trong danh sách của dự án (trước đây phải gõ mã nội bộ mà giao diện không hiện).
+// GY-0023, GY-0023b: gắn ảnh, bản vẽ, biên bản nghiệm thu, hồ sơ, lỗi vào tem vị trí bằng cách chọn trong danh sách của dự án (trước đây phải gõ mã nội bộ mà giao diện không hiện).
 // Danh sách lấy từ API sẵn có nên chỉ hiện mục người dùng được xem; máy chủ vẫn kiểm quyền lúc gắn.
 import { useState } from 'react';
 import { api } from '../api';
 import { ActionButton, Status, useLoad } from '../components/common';
 import { Button, EmptyState, SelectInput, TextInput } from '../components/ui';
 import type { SearchHit } from '../docstore/search-model';
-import { formatDate } from '../format';
+import { formatDate, label } from '../format';
 
 const LINK_OPTIONS = [
   ['ANH', 'Ảnh hiện trường'],
   ['ANH_360', 'Ảnh 360'],
   ['BAN_VE', 'Bản vẽ'],
-  ['HO_SO', 'Hồ sơ (biên bản, văn bản trong kho hồ sơ)'],
+  ['NGHIEM_THU', 'Biên bản nghiệm thu (mục Nghiệm thu)'],
+  ['HO_SO', 'Hồ sơ (văn bản trong kho hồ sơ)'],
   ['LOI', 'Lỗi, tồn tại'],
 ] as const;
 type LinkKind = (typeof LINK_OPTIONS)[number][0];
@@ -22,6 +23,7 @@ const EMPTY: Record<LinkKind, { title: string; hint: string }> = {
   ANH: { title: 'Dự án chưa có ảnh hiện trường', hint: 'Ảnh lấy từ nhật ký, nghiệm thu, tồn tại, phiếu kho của dự án.' },
   ANH_360: { title: 'Dự án chưa có ảnh 360', hint: 'Tải ảnh ở mục Ảnh 360 trước.' },
   BAN_VE: { title: 'Dự án chưa có bản vẽ', hint: 'Thêm bản vẽ ở mục Hồ sơ dự án trước.' },
+  NGHIEM_THU: { title: 'Dự án chưa có biên bản nghiệm thu', hint: 'Lập biên bản ở mục Nghiệm thu trước.' },
   HO_SO: { title: 'Không có hồ sơ khớp', hint: 'Thử từ khóa khác, gõ không dấu cũng được.' },
   LOI: { title: 'Dự án chưa có lỗi, tồn tại', hint: 'Ghi ở mục Đề trình, tồn tại trước.' },
 };
@@ -35,6 +37,12 @@ async function loadChoices(projectId: string, kind: LinkKind, keyword: string): 
     case 'LOI': {
       const rows = await api.get<{ id: string; so: string; tieuDe: string }[]>(`/du-an/${projectId}/ton-tai`);
       return rows.map((row) => ({ id: row.id, ten: `${row.so} — ${row.tieuDe}` }));
+    }
+    case 'NGHIEM_THU': {
+      const rows = await api.get<{ id: string; number: string; date: string; location: string | null; status: string; version: number }[]>(`/du-an/${projectId}/nghiem-thu/bien-ban`);
+      return rows
+        .filter((row) => row.status !== 'HUY')
+        .map((row) => ({ id: row.id, ten: [row.version > 1 ? `${row.number} (phiên bản ${row.version})` : row.number, formatDate(row.date), row.location, label(row.status)].filter(Boolean).join(' — ') }));
     }
     case 'ANH_360': {
       const board = await api.get<{ anh: { id: string; diem: string; ngay: string; tep: string }[] }>(`/du-an/${projectId}/anh-360`);

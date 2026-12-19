@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { getToken } from '../api';
 import { Button, Card, EmptyState } from '../components/ui';
+import { formatDate } from '../format';
 import { href } from '../router';
 
 export interface LocationPhoto {
@@ -23,6 +24,7 @@ export interface LocationScan {
   anh?: LocationPhoto[];
   banVe?: { id: string; soHieu: string; ten: string; duongDan: string }[];
   hoSo?: { id: string; ten: string; soHieu?: string | null; duongDan: string }[];
+  nghiemThu?: { id: string; so: string; phienBan?: number; ngay: string; viTri?: string | null; tenTrangThai: string; tenKetLuan?: string | null; daThayThe?: boolean; duongDan: string }[];
   loiDangMo?: { id: string; so: string; tieuDe: string; viTri?: string; tenTrangThai: string; hanSua?: string; duongDan: string }[];
 }
 
@@ -87,6 +89,7 @@ export function LocationScanView({ row }: { row: LocationScan }) {
   const photos = row.anh ?? [];
   const drawings = row.banVe ?? [];
   const documents = row.hoSo ?? [];
+  const acceptances = row.nghiemThu ?? [];
   const issues = row.loiDangMo ?? [];
   return (
     <>
@@ -103,6 +106,21 @@ export function LocationScanView({ row }: { row: LocationScan }) {
       <Card title="Bản vẽ">
         {drawings.length === 0 ? <EmptyState title="Chưa có bản vẽ" /> : (
           <ul>{drawings.map((drawing) => <li key={drawing.id}><a href={href(drawing.duongDan)}>{drawing.soHieu} — {drawing.ten}</a></li>)}</ul>
+        )}
+      </Card>
+      <Card title="Biên bản nghiệm thu">
+        {acceptances.length === 0 ? <EmptyState title="Chưa có biên bản nghiệm thu" /> : (
+          <ul>
+            {acceptances.map((record) => (
+              <li key={record.id}>
+                <a href={href(record.duongDan)}>{record.so}{(record.phienBan ?? 1) > 1 ? ` (phiên bản ${record.phienBan})` : ''}</a>
+                {' · '}{formatDate(record.ngay)}{' · '}{record.tenTrangThai}
+                {record.tenKetLuan ? ` · ${record.tenKetLuan}` : ''}
+                {record.viTri ? ` · ${record.viTri}` : ''}
+                {record.daThayThe ? ' · đã có phiên bản mới thay thế' : ''}
+              </li>
+            ))}
+          </ul>
         )}
       </Card>
       <Card title="Hồ sơ">

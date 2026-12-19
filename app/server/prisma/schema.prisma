@@ -13865,6 +13865,8 @@ enum LocationTagLinkKind {
   BAN_VE
   HO_SO
   LOI
+  /// GY-0023b: biên bản nghiệm thu lập ở mục Nghiệm thu.
+  NGHIEM_THU
 }
 
 /// Tem dán tại một vị trí. Quét mở ảnh, bản vẽ, hồ sơ và lỗi đang mở của đúng vị trí đó.

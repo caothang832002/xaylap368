@@ -124,7 +124,7 @@ export function LocationTagsPage({ projectId }: { projectId: string }) {
     <section>
       <PageHeader title="Tem vị trí" />
       <Notice passive>
-        Tem chỉ chứa mã ngẫu nhiên. Quét mở ảnh, bản vẽ, hồ sơ và lỗi đang mở của đúng vị trí này. Quyền xem từng mục giống như khi mở trong phần mềm.
+        Tem chỉ chứa mã ngẫu nhiên. Quét mở ảnh, bản vẽ, biên bản nghiệm thu, hồ sơ và lỗi đang mở của đúng vị trí này. Quyền xem từng mục giống như khi mở trong phần mềm.
       </Notice>
       <QrLookupBox />
       <CameraScan />
