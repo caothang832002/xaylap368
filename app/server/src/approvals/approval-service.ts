@@ -478,11 +478,14 @@ export async function pendingFor(prisma: PrismaService, me: UserContext, now = n
   return out;
 }
 
-/** Ai đang được chờ ở cấp hiện tại: người duyệt trực tiếp và người được ủy quyền hợp lệ của họ. */
-export async function waitingUsers(prisma: PrismaService, r: RequestRow, roles: readonly RoleAssignmentLite[], now = new Date()) {
+/**
+ * Ai đang được chờ ở cấp hiện tại: người duyệt trực tiếp và người được ủy quyền hợp lệ của họ.
+ * M7-2c: nơi xét nhiều phiên một lượt truyền sẵn `loaded` (các ủy quyền HIEU_LUC đã đọc chung) để không đọc lại theo từng phiên.
+ */
+export async function waitingUsers(prisma: PrismaService, r: RequestRow, roles: readonly RoleAssignmentLite[], now = new Date(), loaded?: readonly DelegationLite[]) {
   const cur = currentRemaining(r, roles);
   if (!cur) return { level: null, direct: [] as string[], delegates: [] as { userId: string; thayCho: string }[], byBranch: new Map<string, { direct: string[]; delegates: { userId: string; thayCho: string }[] }>() };
-  const ds = (await prisma.approvalDelegation.findMany({ where: { delegatorId: { in: cur.users }, status: 'HIEU_LUC' } })) as DelegationLite[];
+  const ds = loaded ? loaded.filter((d) => cur.users.includes(d.delegatorId)) : ((await prisma.approvalDelegation.findMany({ where: { delegatorId: { in: cur.users }, status: 'HIEU_LUC' } })) as DelegationLite[]);
   const doc = { docType: r.docType, projectId: r.projectId, amount: r.amount };
   const excluded = excludedOf(r);
   const delegatesIn = (users: readonly string[], branch: string | null) =>
