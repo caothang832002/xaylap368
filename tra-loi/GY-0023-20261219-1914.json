@@ -1,7 +1,0 @@
-{
-  "ma": "GY-0023",
-  "maTraLoi": "GY-0023-20261219-1914",
-  "noiDung": "Cả hai chỗ các em báo đều là lỗi phần mềm:\n1. In tem ra trang trắng: nội dung bị ẩn mất khi in.\n2. Gắn mục: ô \"Mã đối tượng\" đòi gõ một mã mà trên màn hình không hiện ở đâu, nên các em không gắn được ảnh, bản vẽ.\nAnh đã viết xong bản sửa cho cả hai và đang kiểm thử, bản sửa lên demo sẽ báo lại ở phiếu này. Hai bước đó các em tạm để là chưa đạt nhé.",
-  "noiBo": false,
-  "trangThai": "DANG_XU_LY"
-}

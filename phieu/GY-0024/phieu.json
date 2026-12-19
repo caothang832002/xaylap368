@@ -1,10 +1,10 @@
 {
   "ma": "GY-0024",
-  "canTraLoi": true,
+  "canTraLoi": false,
   "loai": "LOI",
   "tieuDe": "Bài 9. Tem vị trí (mã QR) - mục 4 lỗi",
   "noiDung": "Dùng camera điện thoại quét\r\nmã QR thì nó hiện như ảnh đính kèm",
-  "trangThai": "MOI",
+  "trangThai": "DANG_XU_LY",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
@@ -42,5 +42,14 @@
       "tep": "tep/b5fbe130-QR1.PNG"
     }
   ],
-  "tin": []
+  "tin": [
+    {
+      "luc": "2026-12-19T12:26:03.023Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Đúng là lỗi phần mềm: mã QR trên tem chỉ chứa một đoạn mã ngắn nên camera và Zalo không biết mở trang nào. Anh đã viết xong bản sửa và đang kiểm thử, bản sửa lên demo sẽ báo lại ở phiếu này.\nTrong lúc chờ, muốn xem nội dung tem thì các em vào mục \"Tem vị trí\" rồi bấm vào tên vị trí trong \"Danh sách tem\".\nPhiếu này cùng lỗi với phiếu GY-0022, anh sửa chung một lần.",
+      "tep": []
+    }
+  ]
 }

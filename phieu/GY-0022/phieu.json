@@ -1,10 +1,10 @@
 {
   "ma": "GY-0022",
-  "canTraLoi": true,
+  "canTraLoi": false,
   "loai": "LOI",
   "tieuDe": "Tạo tem QR ko quét đc",
   "noiDung": "Tạo tem QR ko quét đc, lỗi",
-  "trangThai": "MOI",
+  "trangThai": "DANG_XU_LY",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
@@ -43,6 +43,14 @@
       "nguoiViet": "Pháp chế giả lập",
       "noiBo": false,
       "noiDung": "Nó hiện lên mã này nhan-qr/MAV4ko_UcD_eUub5QmyoZAVR",
+      "tep": []
+    },
+    {
+      "luc": "2026-12-19T12:26:03.005Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Đúng là lỗi phần mềm: mã QR trên tem chỉ chứa một đoạn mã ngắn nên camera và Zalo không biết mở trang nào. Anh đã viết xong bản sửa và đang kiểm thử, bản sửa lên demo sẽ báo lại ở phiếu này.\nTrong lúc chờ, muốn xem nội dung tem thì các em vào mục \"Tem vị trí\" rồi bấm vào tên vị trí trong \"Danh sách tem\".",
       "tep": []
     }
   ]

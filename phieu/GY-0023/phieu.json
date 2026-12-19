@@ -1,10 +1,10 @@
 {
   "ma": "GY-0023",
-  "canTraLoi": true,
+  "canTraLoi": false,
   "loai": "LOI",
   "tieuDe": "Bài 9. Tem vị trí (mã QR)- mục 2, mục 3 lỗi",
   "noiDung": "in tem thì nó ko ra tang in tem\r\nnó ra trang trắng\r\n\r\nMở tem → Gắn mục: gắn một\r\nảnh, một bản vẽ, một biên\r\nbản nghiệm thu -> không gán đc ảnh bản vẽ",
-  "trangThai": "MOI",
+  "trangThai": "DANG_XU_LY",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
@@ -42,5 +42,14 @@
       "tep": "tep/8a523038-QR1.PNG"
     }
   ],
-  "tin": []
+  "tin": [
+    {
+      "luc": "2026-12-19T12:26:03.019Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Cả hai chỗ các em báo đều là lỗi phần mềm:\n1. In tem ra trang trắng: nội dung bị ẩn mất khi in.\n2. Gắn mục: ô \"Mã đối tượng\" đòi gõ một mã mà trên màn hình không hiện ở đâu, nên các em không gắn được ảnh, bản vẽ.\nAnh đã viết xong bản sửa cho cả hai và đang kiểm thử, bản sửa lên demo sẽ báo lại ở phiếu này. Hai bước đó các em tạm để là chưa đạt nhé.",
+      "tep": []
+    }
+  ]
 }
