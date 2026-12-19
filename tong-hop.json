@@ -1,9 +1,7 @@
 {
-  "xuatLuc": "2026-12-19T06:26:04.043Z",
+  "xuatLuc": "2026-12-19T06:41:04.833Z",
   "soPhieu": 19,
-  "canTraLoi": [
-    "GY-0010"
-  ],
+  "canTraLoi": [],
   "phieu": [
     {
       "ma": "GY-0001",
@@ -61,7 +59,7 @@
     },
     {
       "ma": "GY-0010",
-      "trangThai": "MO_LAI",
+      "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "8a. Lỗi (mất sóng - vào lập nhật ký -> ko thấy có nút LƯU)"
     },
@@ -97,7 +95,7 @@
     },
     {
       "ma": "GY-0016",
-      "trangThai": "DANG_XU_LY",
+      "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "xác nhận góp ý chưa ổn không được"
     },

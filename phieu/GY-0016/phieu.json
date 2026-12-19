@@ -4,11 +4,11 @@
   "loai": "LOI",
   "tieuDe": "xác nhận góp ý chưa ổn không được",
   "noiDung": "test lại chưa ổn phản hồi theo góp ý thì báo \" không tìm thấy phiếu góp ý\"",
-  "trangThai": "DANG_XU_LY",
+  "trangThai": "CHO_XAC_NHAN",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
-  "phienBanSua": null,
+  "phienBanSua": "f2a3dd9",
   "soLanMoLai": 0,
   "lyDoMoLai": null,
   "haiLong": null,
@@ -36,6 +36,14 @@
       "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
       "noiBo": false,
       "noiDung": "Mỗi phiếu góp ý chỉ mở được bằng đúng tài khoản đã gửi phiếu đó. Lúc gửi phiếu này, trình duyệt đang đăng nhập tài khoản giám đốc (Ngô Hữu Quý), nên nếu mở phiếu do tài khoản khác gửi thì phần mềm báo \"Không tìm thấy phiếu góp ý\".\n\nCác em làm như sau:\n1. Nhìn góc trên bên phải xem đang đăng nhập tài khoản nào.\n2. Nếu không phải tài khoản đã gửi phiếu thì bấm \"Đăng xuất\", rồi đăng nhập lại bằng tài khoản đã gửi.\n3. Mở lại phiếu, ghi lý do rồi bấm \"Chưa ổn, mở lại\".\n\nNếu cần dùng hai tài khoản cùng lúc, các em mở tài khoản thứ hai ở cửa sổ ẩn danh cho khỏi lẫn.\n\nLời báo hiện tại khó hiểu, anh đã ghi lại để sửa cho rõ là đang dùng nhầm tài khoản. Sửa xong anh báo vào phiếu này.",
+      "tep": []
+    },
+    {
+      "luc": "2026-12-19T06:41:03.814Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Lời báo \"Không tìm thấy phiếu góp ý\" đã sửa cho rõ hơn. Giờ khi mở phiếu của tài khoản khác, trang ghi rõ đang đăng nhập bằng tài khoản nào, nhắc phiếu chỉ mở được bằng tài khoản đã gửi, và có nút \"Xem Góp ý tôi đã gửi\".\n\nBản demo cập nhật trong khoảng 30 phút. Sau đó các em thử lại giúp anh:\n1. Tải lại trang (F5), xem đang đăng nhập tài khoản nào.\n2. Đăng nhập đúng tài khoản đã gửi phiếu, mở phiếu đó, ghi lý do rồi bấm \"Chưa ổn, mở lại\". Phải gửi được.\n3. Mở phiếu đó bằng tài khoản khác, phải thấy lời báo mới.",
       "tep": []
     }
   ]
