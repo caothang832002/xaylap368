@@ -1,0 +1,46 @@
+{
+  "ma": "GY-0023",
+  "canTraLoi": true,
+  "loai": "LOI",
+  "tieuDe": "Bài 9. Tem vị trí (mã QR)- mục 2, mục 3 lỗi",
+  "noiDung": "in tem thì nó ko ra tang in tem\r\nnó ra trang trắng\r\n\r\nMở tem → Gắn mục: gắn một\r\nảnh, một bản vẽ, một biên\r\nbản nghiệm thu -> không gán đc ảnh bản vẽ",
+  "trangThai": "MOI",
+  "mucUuTien": "P3",
+  "anhHuong": null,
+  "coCachKhac": null,
+  "phienBanSua": null,
+  "soLanMoLai": 0,
+  "lyDoMoLai": null,
+  "haiLong": null,
+  "nguoiGui": {
+    "hoTen": "Pháp chế giả lập",
+    "vaiTro": [
+      "PHAP_CHE"
+    ]
+  },
+  "nguCanh": {
+    "trang": "gop-y",
+    "duongDan": "https://368.bonben.us/#/gop-y",
+    "trinhDuyet": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+    "manHinh": "2133x1103",
+    "phienBan": null
+  },
+  "taoLuc": "2026-12-19T09:18:37.106Z",
+  "hanTraLoi": "2026-12-21T09:18:00.000Z",
+  "hanSua": "2026-12-31T09:18:00.000Z",
+  "tep": [
+    {
+      "ten": "intem.pdf",
+      "loai": "application/pdf",
+      "kichThuoc": 40611,
+      "tep": "tep/edecc904-intem.pdf"
+    },
+    {
+      "ten": "QR1.PNG",
+      "loai": "image/png",
+      "kichThuoc": 298731,
+      "tep": "tep/8a523038-QR1.PNG"
+    }
+  ],
+  "tin": []
+}
