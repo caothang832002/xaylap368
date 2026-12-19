@@ -1,5 +1,5 @@
 {
-  "xuatLuc": "2026-12-19T07:26:04.341Z",
+  "xuatLuc": "2026-12-19T07:41:03.946Z",
   "soPhieu": 19,
   "canTraLoi": [],
   "phieu": [
@@ -23,7 +23,7 @@
     },
     {
       "ma": "GY-0004",
-      "trangThai": "CHO_XAC_NHAN",
+      "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "Test 1: Acc giám đốc"
     },
@@ -101,7 +101,7 @@
     },
     {
       "ma": "GY-0017",
-      "trangThai": "CHO_XAC_NHAN",
+      "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "đăng nhập để kiểm tra góp ý tự bật ra"
     },
@@ -113,7 +113,7 @@
     },
     {
       "ma": "GY-0019",
-      "trangThai": "CHO_XAC_NHAN",
+      "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "bài 6: phát sinh và gia hạn"
     }

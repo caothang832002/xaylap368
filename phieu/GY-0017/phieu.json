@@ -4,14 +4,14 @@
   "loai": "LOI",
   "tieuDe": "đăng nhập để kiểm tra góp ý tự bật ra",
   "noiDung": "Phản hồi góp ý bằng tài khoản phapche.gialap nhưng hệ thống tự bật sang tài khoản khác.",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "DA_DONG",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": "d306108",
   "soLanMoLai": 0,
   "lyDoMoLai": null,
-  "haiLong": null,
+  "haiLong": 5,
   "nguoiGui": {
     "hoTen": "Pháp chế giả lập",
     "vaiTro": [
