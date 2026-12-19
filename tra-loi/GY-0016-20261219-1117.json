@@ -1,7 +1,0 @@
-{
-  "ma": "GY-0016",
-  "maTraLoi": "GY-0016-20261219-1117",
-  "noiDung": "Mỗi phiếu góp ý chỉ mở được bằng đúng tài khoản đã gửi phiếu đó. Lúc gửi phiếu này, trình duyệt đang đăng nhập tài khoản giám đốc (Ngô Hữu Quý), nên nếu mở phiếu do tài khoản khác gửi thì phần mềm báo \"Không tìm thấy phiếu góp ý\".\n\nCác em làm như sau:\n1. Nhìn góc trên bên phải xem đang đăng nhập tài khoản nào.\n2. Nếu không phải tài khoản đã gửi phiếu thì bấm \"Đăng xuất\", rồi đăng nhập lại bằng tài khoản đã gửi.\n3. Mở lại phiếu, ghi lý do rồi bấm \"Chưa ổn, mở lại\".\n\nNếu cần dùng hai tài khoản cùng lúc, các em mở tài khoản thứ hai ở cửa sổ ẩn danh cho khỏi lẫn.\n\nLời báo hiện tại khó hiểu, anh đã ghi lại để sửa cho rõ là đang dùng nhầm tài khoản. Sửa xong anh báo vào phiếu này.",
-  "noiBo": false,
-  "trangThai": "DANG_XU_LY"
-}

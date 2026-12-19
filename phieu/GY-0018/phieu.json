@@ -1,10 +1,10 @@
 {
   "ma": "GY-0018",
-  "canTraLoi": true,
+  "canTraLoi": false,
   "loai": "LOI",
   "tieuDe": "Không tìm thấy chỗ ghi thu",
   "noiDung": "đăng nhập tài khoản ketoan.tonghop.gialap vào mục thanh toán theo hướng dẫn cả 4 kì đều không tìm thấy mục ghi thu hoặc các mục tương tự. \r\ntại mục thanh toán của dự án chỉ xem được số liệu tổng quan, không thực hiện được các theo tác thanh toán đối với số liệu đó",
-  "trangThai": "MOI",
+  "trangThai": "CHO_XAC_NHAN",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
@@ -42,5 +42,14 @@
       "tep": "tep/409fe609-chup-man-hinh-1797650525322.png"
     }
   ],
-  "tin": []
+  "tin": [
+    {
+      "luc": "2026-12-19T04:26:03.868Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Chỗ ghi thu không nằm trong mục \"Thanh toán\" mà nằm ở mục \"Dòng tiền\", ngay phía dưới trong menu trái. Mục \"Thanh toán\" chỉ để lập, duyệt và chốt hồ sơ từng kỳ.\n\nBài 5 bước 1, các em làm như sau:\n1. Đăng nhập ketoan.tonghop.gialap, chọn dự án GLC-NA-02 ở ô phía trên (trong ảnh các em đã chọn đúng).\n2. Ở menu trái, nhóm \"Hợp đồng và tiền\", bấm \"Dòng tiền\".\n3. Bấm thẻ \"Thu chi\". Ô \"Hợp đồng\" để hợp đồng 02/2025/HĐXD-GLC (nhận thầu).\n4. Bấm dòng \"Ghi một lần thu tiền\" để mở ra.\n5. Nhập \"Ngày tiền về\", \"Số tiền (đồng)\", \"Số chứng từ\" (số tự đặt cũng được). Ở ô \"Phân bổ vào\" chọn \"Kỳ thanh toán 1\".\n6. Bấm \"Lưu lần thu\". Khoản vừa ghi hiện trong bảng \"Sổ thu chi\" ngay bên dưới.\n7. Bấm thẻ \"Công nợ\" để xem số còn phải thu của kỳ 1 đã giảm.\n\nNếu chưa thấy dòng \"Ghi một lần thu tiền\" ở bước 4, các em gửi ảnh màn hình vào phiếu này nhé.",
+      "tep": []
+    }
+  ]
 }
