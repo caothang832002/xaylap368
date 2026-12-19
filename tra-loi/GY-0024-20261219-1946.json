@@ -1,0 +1,8 @@
+{
+  "ma": "GY-0024",
+  "maTraLoi": "GY-0024-20261219-1946",
+  "noiDung": "Anh đã sửa xong, cùng lỗi với phiếu GY-0022: quét mã QR giờ mở thẳng trang của tem, không chỉ hiện dòng chữ nữa. Bản demo cập nhật trong khoảng 30 phút, sau đó các em thử lại:\n1. Tải lại trang, vào \"Tem vị trí\", mở tem rồi bấm \"In tem\" để in lại (tem in trước đây vẫn mang mã cũ).\n2. Dùng camera điện thoại quét tem mới, bấm vào đường dẫn hiện ra.\n3. Điện thoại chưa đăng nhập thì đăng nhập kt.na01.gialap.\n\nTrang mở ra đúng tên vị trí và các mục đã gắn là đạt.",
+  "noiBo": false,
+  "trangThai": "CHO_XAC_NHAN",
+  "phienBanSua": "21f20e3"
+}
