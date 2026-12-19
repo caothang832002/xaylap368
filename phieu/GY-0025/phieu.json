@@ -44,6 +44,14 @@
       "noiBo": false,
       "noiDung": "Trong ảnh, menu đang mở ở chế độ hiện tất cả chức năng nên rất dài. Phần mềm có sẵn menu ngắn theo vai trò, các em bật lại như sau:\n1. Ở cuối menu bên trái, bấm \"Chỉ hiện việc của bạn\". Menu chỉ còn các mục hay dùng của giám đốc.\n2. Khi cần mục khác, bấm \"Tất cả chức năng\" ở đúng chỗ đó.\n3. Muốn màn hình rộng hơn, bấm \"Thu gọn\" ở dưới cùng, menu chỉ còn biểu tượng.\nDùng menu ngắn mà vẫn thấy chưa gọn thì các em bấm \"Chưa ổn\" và ghi rõ mục nào thừa, mục nào cần thêm, anh sẽ xem lại.",
       "tep": []
+    },
+    {
+      "luc": "2026-12-19T11:41:02.992Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Trong ảnh, menu đang ở chế độ hiện tất cả chức năng nên rất dài. Các em chuyển về menu gọn như sau:\n1. Nhìn xuống cuối menu bên trái, bấm \"Chỉ hiện việc của bạn\". Menu chỉ còn các mục hay dùng theo vai trò của tài khoản.\n2. Khi cần mục khác, bấm lại đúng chỗ đó (lúc này tên nút là \"Tất cả chức năng\").\n3. Muốn rộng màn hình hơn nữa, bấm \"Thu gọn\" ở dưới cùng, menu chỉ còn biểu tượng.\n\nNếu menu gọn vẫn còn mục thừa hoặc thiếu mục hay dùng, các em bấm \"Chưa ổn\" và ghi tên mục giúp anh nhé.",
+      "tep": []
     }
   ]
 }

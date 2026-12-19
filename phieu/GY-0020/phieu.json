@@ -75,6 +75,14 @@
       "noiBo": false,
       "noiDung": "Các em làm đúng rồi, lỗi nằm ở phần mềm. Khi gõ \"bien ban nghiem thu\", phần mềm chỉ lấy tài liệu trong kho đã gắn đúng loại \"Biên bản nghiệm thu\". Tài liệu chưa gắn loại thì bị bỏ qua, còn biên bản lập ở mục \"Nghiệm thu\" thì chưa được đưa vào phần tìm này.\nAnh đã đưa lỗi vào danh sách sửa, sửa xong sẽ báo lại ở phiếu này. Trong lúc chờ, muốn xem biên bản nghiệm thu thì các em chọn dự án ở ô trên cùng rồi bấm \"Nghiệm thu\" ở menu bên trái. Bài 9h các em tạm để là chưa đạt nhé.",
       "tep": []
+    },
+    {
+      "luc": "2026-12-19T11:41:02.983Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Các em làm đúng rồi, lần này là do phần mềm, hướng dẫn trước của anh chưa đủ. Trang \"Tìm hồ sơ\" hiện chỉ tìm trong kho hồ sơ, còn biên bản nghiệm thu lập ở mục \"Nghiệm thu\" thì chưa được đưa vào kết quả, nên ra 0. Anh đã ghi nhận và đưa vào danh sách cần sửa.\n\nTrong lúc chờ:\n1. Cần xem biên bản nghiệm thu: chọn dự án ở ô trên cùng, vào menu \"Nghiệm thu\" (nhóm \"Thi công\").\n2. Muốn thử tìm không dấu ở trang \"Tìm hồ sơ\": gõ \"ban giao mat bang\" hoặc \"khao sat dia chat\" rồi bấm \"Tìm\". Hai câu này khớp với tài liệu mẫu trong hồ sơ dự án.\n\nKhi sửa xong anh sẽ báo lại ở phiếu này.",
+      "tep": []
     }
   ]
 }
