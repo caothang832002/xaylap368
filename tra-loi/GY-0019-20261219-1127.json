@@ -1,0 +1,7 @@
+{
+  "ma": "GY-0019",
+  "maTraLoi": "GY-0019-20261219-1127",
+  "noiDung": "Lập được kỳ 7 là đúng, không phải lỗi. Phát sinh chưa được chấp thuận không chặn việc lập kỳ mới, vì các khối lượng khác đã nghiệm thu vẫn cần thanh toán. Phần mềm chỉ chặn việc đưa phát sinh đó vào kỳ.\n\nBài 6 bước 3, các em kiểm tra như sau:\n1. Đăng nhập hopdong.tp.gialap, chọn dự án GLC-HT-01, vào \"Thanh toán\".\n2. Bấm \"Kỳ 7\" (đang Nháp) vừa lập, rồi bấm thẻ \"Tổng hợp\".\n3. Xem khối \"Phát sinh và điều chỉnh giá theo thay đổi\". Phát sinh PS-001 đang \"Đã gửi bên giao thầu\" không có trong khối này nên không chọn được. Như vậy là đúng kết quả của bài.\n\nẢnh các em gửi là GH-002, đây là đề nghị gia hạn thời gian, không phải phát sinh về tiền. Gia hạn thì kiểm tra ở bước 2 của bài: mở hợp đồng, thẻ \"Mốc\", ngày mốc chưa đổi.\n\nThử xong các em mở lại Kỳ 7, bấm \"Xóa nháp\" để không ảnh hưởng các bài sau. Nếu thấy PS-001 chọn được trong Kỳ 7 thì gửi ảnh vào phiếu này cho anh.",
+  "noiBo": false,
+  "trangThai": "CHO_XAC_NHAN"
+}
