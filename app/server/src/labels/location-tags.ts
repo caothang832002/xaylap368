@@ -11,9 +11,13 @@ import { formatChainage } from '../wbs/chainage.js';
 const CAP = 80;
 const OPEN_ISSUE = new Set(['MO', 'DA_SUA']);
 const ISSUE_GATE = { TU_VAN_GIAM_SAT: null, CHU_DAU_TU: null, THAU_PHU: 'thauPhuXemTonTai' } as const;
+/** GY-0023b: như BEN_GIAM_SAT ở GET nghiem-thu/bien-ban/:id. Nháp và nghiệm thu nội bộ do lớp lọc dòng ẩn với tài khoản ngoài. */
+export const ACCEPTANCE_GATE = { TU_VAN_GIAM_SAT: null, CHU_DAU_TU: null } as const;
 
 export const LOCATION_KIND_LABEL = { TRU: 'Trụ', NHIP: 'Nhịp', LY_TRINH: 'Lý trình' } as const;
-export const LINK_KIND_LABEL = { ANH: 'Ảnh hiện trường', ANH_360: 'Ảnh 360', BAN_VE: 'Bản vẽ', HO_SO: 'Hồ sơ', LOI: 'Lỗi' } as const;
+export const LINK_KIND_LABEL = { ANH: 'Ảnh hiện trường', ANH_360: 'Ảnh 360', BAN_VE: 'Bản vẽ', HO_SO: 'Hồ sơ', LOI: 'Lỗi', NGHIEM_THU: 'Biên bản nghiệm thu' } as const;
+const ACCEPTANCE_STATUS_LABEL = { NHAP: 'Nháp', CHO_KY: 'Chờ ký', DA_KY: 'Đã ký', HUY: 'Đã hủy' } as const;
+const CONCLUSION_LABEL = { DAT: 'Đạt', DAT_CO_DIEU_KIEN: 'Đạt có điều kiện', KHONG_DAT: 'Không đạt' } as const;
 const ISSUE_STATUS_LABEL: Record<string, string> = { MO: 'Đang mở', DA_SUA: 'Đã sửa, chờ đóng', DONG: 'Đã đóng', HUY: 'Đã hủy' };
 
 export type LocationKind = keyof typeof LOCATION_KIND_LABEL;
@@ -62,6 +66,7 @@ export interface LocationCard extends LocationHeader {
   anh: LocationPhoto[];
   banVe: { id: string; soHieu: string; ten: string; duongDan: string }[];
   hoSo: { id: string; ten: string; soHieu: string | null; duongDan: string }[];
+  nghiemThu: { id: string; so: string; phienBan: number; ngay: string; viTri: string | null; trangThai: string; tenTrangThai: string; tenKetLuan: string | null; daThayThe: boolean; duongDan: string }[];
   loiDangMo: { id: string; so: string; tieuDe: string; viTri: string; trangThai: string; tenTrangThai: string; mucDo: string; hanSua: string; duongDan: string }[];
   gan?: { loai: LinkKind; tenLoai: string; doiTuongId: string; ten: string; hienKhiQuet: boolean }[];
 }
@@ -143,6 +148,7 @@ export async function assembleLocationCard(prisma: PrismaService, me: UserContex
   const photoIds = idsOf(links, 'ANH');
   const photo360Ids = idsOf(links, 'ANH_360');
   const docIds = idsOf(links, 'HO_SO');
+  const acceptanceIds = externalGateOpen(me, tag.projectId, ACCEPTANCE_GATE) ? idsOf(links, 'NGHIEM_THU') : [];
 
   const drawingOr = [...(drawingIds.length ? [{ id: { in: drawingIds } }] : []), ...(tag.wbsNodeId ? [{ wbsNodeId: tag.wbsNodeId }] : [])];
   const issueOr = [...(issueIds.length ? [{ id: { in: issueIds } }] : []), ...(tag.wbsNodeId ? [{ wbsNodeId: tag.wbsNodeId }] : [])];
@@ -164,7 +170,7 @@ export async function assembleLocationCard(prisma: PrismaService, me: UserContex
     ...(photoIds.length ? [{ id: { in: photoIds } }] : []),
     ...(gate && wbsIssueIds.length ? [{ entityType: { in: ['SiteIssue', 'SiteIssueFix'] }, entityId: { in: wbsIssueIds } }] : []),
   ];
-  const [attachments, photos360, documents] = await Promise.all([
+  const [attachments, photos360, documents, acceptances, replacements] = await Promise.all([
     photoOr.length
       ? scoped.attachment.findMany({
           where: { projectId: tag.projectId, mimeType: { startsWith: 'image/' }, OR: photoOr },
@@ -184,6 +190,19 @@ export async function assembleLocationCard(prisma: PrismaService, me: UserContex
           where: { projectId: tag.projectId, id: { in: docIds } },
           select: { id: true, name: true, documentNumber: true, status: true },
           take: 200,
+        })
+      : [],
+    acceptanceIds.length
+      ? scoped.acceptanceRecord.findMany({
+          where: { projectId: tag.projectId, id: { in: acceptanceIds } },
+          select: { id: true, number: true, date: true, location: true, status: true, conclusion: true, version: true },
+        })
+      : [],
+    // PL-16: bản đã ký bị thay khi phiên bản mới cũng đã ký (như recordView).
+    acceptanceIds.length
+      ? scoped.acceptanceRecord.findMany({
+          where: { projectId: tag.projectId, previousVersionId: { in: acceptanceIds }, status: 'DA_KY' },
+          select: { previousVersionId: true },
         })
       : [],
   ]);
@@ -238,6 +257,25 @@ export async function assembleLocationCard(prisma: PrismaService, me: UserContex
     return [{ id, ten: document.ten, soHieu: document.soHieu, duongDan: `du-an/${tag.projectId}/kho-ho-so/tai-lieu/${id}` }];
   }).slice(0, CAP);
 
+  const acceptanceById = new Map(acceptances.map((record) => [record.id, record]));
+  const replaced = new Set(replacements.map((record) => record.previousVersionId));
+  const nghiemThu = acceptanceIds.flatMap((id) => {
+    const record = acceptanceById.get(id);
+    if (!record || record.status === 'HUY') return [];
+    return [{
+      id,
+      so: record.number,
+      phienBan: record.version,
+      ngay: dayOf(record.date),
+      viTri: record.location,
+      trangThai: record.status,
+      tenTrangThai: ACCEPTANCE_STATUS_LABEL[record.status],
+      tenKetLuan: record.conclusion ? CONCLUSION_LABEL[record.conclusion] : null,
+      daThayThe: replaced.has(id),
+      duongDan: `nghiem-thu/${id}`,
+    }];
+  }).slice(0, CAP);
+
   const explicitOpen = issueIds.flatMap((id) => {
     const issue = issueById.get(id);
     return issue && OPEN_ISSUE.has(issue.status) ? [issue] : [];
@@ -259,7 +297,7 @@ export async function assembleLocationCard(prisma: PrismaService, me: UserContex
       }))
     : [];
 
-  const card: LocationCard = { loai: 'VI_TRI', ...locationHeader(tag, tenHangMuc), anh, banVe, hoSo, loiDangMo };
+  const card: LocationCard = { loai: 'VI_TRI', ...locationHeader(tag, tenHangMuc), anh, banVe, hoSo, nghiemThu, loiDangMo };
   if (!includeGan) return card;
 
   const gan: NonNullable<LocationCard['gan']> = [];
@@ -282,6 +320,10 @@ export async function assembleLocationCard(prisma: PrismaService, me: UserContex
       const document = docView.get(link.targetId);
       if (!document) continue;
       gan.push({ loai: kind, tenLoai: LINK_KIND_LABEL[kind], doiTuongId: link.targetId, ten: document.ten, hienKhiQuet: document.showOnScan });
+    } else if (kind === 'NGHIEM_THU') {
+      const record = acceptanceById.get(link.targetId);
+      if (!record) continue;
+      gan.push({ loai: kind, tenLoai: LINK_KIND_LABEL[kind], doiTuongId: link.targetId, ten: record.version > 1 ? `${record.number} (phiên bản ${record.version})` : record.number, hienKhiQuet: record.status !== 'HUY' });
     } else if (kind === 'LOI') {
       if (!gate) continue;
       const issue = issueById.get(link.targetId);

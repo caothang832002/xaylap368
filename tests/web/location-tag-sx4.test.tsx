@@ -105,6 +105,10 @@ describe('GY-0022, GY-0023: quét, in và gắn mục vào tem vị trí', () =>
     '/api/tem-vi-tri/t1': { ...scan, id: 't1', maQr: 'abc', duongDan: 'nhan-qr/abc', dangDung: true, gan: [] },
     '/api/du-an/p1/ban-ve': [{ id: 'bv1', soHieu: 'MB-01', ten: 'Mặt bằng trụ' }],
     '/api/anh-hien-truong': { ngay: [{ ngay: '2026-12-10', anh: [{ id: 'a1', tenTep: 'nut-tru.png', chungTu: { nhan: 'Tồn tại TT-1' } }] }] },
+    '/api/du-an/p1/nghiem-thu/bien-ban': [
+      { id: 'nt1', number: 'NT-01', date: '2026-12-18T00:00:00.000Z', location: 'Trụ T12', status: 'DA_KY', version: 2 },
+      { id: 'nt2', number: 'NT-02', date: '2026-12-18T00:00:00.000Z', location: null, status: 'HUY', version: 1 },
+    ],
     '/api/kho-ho-so/tim': { ketQua: [{ taiLieuId: 'hs1', ten: 'Biên bản giả lập', soVanBan: 'BB-01' }, { taiLieuId: 'hs1', ten: 'Biên bản giả lập', soVanBan: 'BB-01' }] },
     'POST /api/tem-vi-tri/t1/gan': { status: 201, body: { daGan: true } },
   };
@@ -149,6 +153,34 @@ describe('GY-0022, GY-0023: quét, in và gắn mục vào tem vị trí', () =>
     fireEvent.click(screen.getByRole('button', { name: 'Tìm hồ sơ' }));
     await pick('Biên bản giả lập · BB-01', 'hs1');
     expect(posted()).toEqual([{ loai: 'BAN_VE', doiTuongId: 'bv1' }, { loai: 'ANH', doiTuongId: 'a1' }, { loai: 'HO_SO', doiTuongId: 'hs1' }]);
+  });
+
+  it('GY-0023b: gắn biên bản nghiệm thu bằng cách chọn trong danh sách, bỏ biên bản đã hủy', async () => {
+    const server = await openTag();
+    fireEvent.change(screen.getByLabelText('Loại mục'), { target: { value: 'NGHIEM_THU' } });
+    await screen.findByRole('option', { name: 'NT-01 (phiên bản 2) — 18/12/2026 — Trụ T12 — Đã ký' });
+    expect(screen.queryByRole('option', { name: /NT-02/ })).toBeNull();
+    fireEvent.change(screen.getByLabelText('Chọn mục cần gắn'), { target: { value: 'nt1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Gắn' }));
+    await waitFor(() => {
+      const post = server.calls.find((call) => call.method === 'POST' && call.url.endsWith('/gan'));
+      expect(JSON.parse(String(post?.body))).toEqual({ loai: 'NGHIEM_THU', doiTuongId: 'nt1' });
+    });
+  });
+
+  it('GY-0023b: quét tem thấy biên bản nghiệm thu, bấm mở được; bản đã bị thay thì ghi rõ', async () => {
+    mockServer({
+      '/api/nhan-qr/tok-nt': {
+        ...scan,
+        nghiemThu: [
+          { id: 'nt1', so: 'NT-01', ngay: '2026-12-18', viTri: null, tenTrangThai: 'Đã ký', tenKetLuan: 'Đạt', daThayThe: true, duongDan: 'nghiem-thu/nt1' },
+        ],
+      },
+    });
+    render(<QrLabelPage token="tok-nt" />);
+    const link = await screen.findByRole('link', { name: 'NT-01' });
+    expect(link).toHaveAttribute('href', '#/nghiem-thu/nt1');
+    expect(link.closest('li')).toHaveTextContent('NT-01 · 18/12/2026 · Đã ký · Đạt · đã có phiên bản mới thay thế');
   });
 
   it('in ở trang khác không bị ẩn trắng: kiểu in tem công cụ chỉ áp khi đang mở hộp in tem đó', () => {

@@ -13,10 +13,10 @@ import { cameraPhotoClass, canReadFieldPhoto, lookupCameraKinds } from '../overv
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { newQrToken } from '../safety/safety-training-calc.js';
 import { parseChainage } from '../wbs/chainage.js';
-import { assembleLocationCard, locationHeader, locationNameOf, type LinkKind, type LocationKind, type LocationTagRecord } from './location-tags.js';
+import { ACCEPTANCE_GATE, assembleLocationCard, locationHeader, locationNameOf, type LinkKind, type LocationKind, type LocationTagRecord } from './location-tags.js';
 
 const KINDS = ['TRU', 'NHIP', 'LY_TRINH'] as const;
-const LINK_KINDS = ['ANH', 'ANH_360', 'BAN_VE', 'HO_SO', 'LOI'] as const;
+const LINK_KINDS = ['ANH', 'ANH_360', 'BAN_VE', 'HO_SO', 'LOI', 'NGHIEM_THU'] as const;
 const ISSUE_GATE = { TU_VAN_GIAM_SAT: null, CHU_DAU_TU: null, THAU_PHU: 'thauPhuXemTonTai' } as const;
 
 const CreateInput = z.object({
@@ -250,6 +250,12 @@ export class LocationTagsController {
       if (!externalGateOpen(me, tag.projectId, ISSUE_GATE)) throw new ForbiddenException('Dự án chưa mở phần tồn tại hiện trường cho tài khoản của bạn.');
       const row = await scoped.siteIssue.findFirst({ where: { id: targetId, projectId: tag.projectId }, select: { id: true } });
       if (!row) throw new BadRequestException('Không tìm thấy lỗi trong dự án.');
+      return;
+    }
+    if (kind === 'NGHIEM_THU') {
+      if (!externalGateOpen(me, tag.projectId, ACCEPTANCE_GATE)) throw new ForbiddenException('Bạn không có quyền xem biên bản nghiệm thu này.');
+      const row = await scoped.acceptanceRecord.findFirst({ where: { id: targetId, projectId: tag.projectId }, select: { id: true } });
+      if (!row) throw new BadRequestException('Không tìm thấy biên bản nghiệm thu trong dự án.');
       return;
     }
     if (kind === 'HO_SO') {

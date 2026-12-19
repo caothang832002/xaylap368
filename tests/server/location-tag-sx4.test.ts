@@ -1,6 +1,8 @@
 // docs/73 SX-4: tem QR vị trí. Quét mở ảnh, bản vẽ, hồ sơ và lỗi đang mở của đúng vị trí; quyền xem như trong phần mềm.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { UserContext } from '../../app/server/src/access/user-context.js';
+import { assembleLocationCard } from '../../app/server/src/labels/location-tags.js';
 import { api, createProject, createTestApp, createUser, hasDatabase, uniq, type TestApp, type TestUser } from './helpers/app.js';
 
 describe.skipIf(!hasDatabase)('SX-4: tem QR vị trí (PostgreSQL)', () => {
@@ -187,5 +189,72 @@ describe.skipIf(!hasDatabase)('SX-4: tem QR vị trí (PostgreSQL)', () => {
     expect((await api(t.app, engineer).get(`/nhan-qr/${machineToken}`).expect(200)).body.loai).toBe('MAY');
     await api(t.app, engineer).get(`/nhan-qr/${uniq('khong-co')}`).expect(404);
     expect(otherWbsId).toBeTruthy();
+  });
+
+  it('GY-0023b, PL-16: gắn biên bản nghiệm thu; đúng dự án, đúng quyền; bản bị thay ghi rõ; bản hủy không hiện khi quét', async () => {
+    const day = new Date('2026-12-18T00:00:00.000Z');
+    const contractOf = async (project: string) => {
+      const owner = await t.prisma.partner.create({ data: { code: uniq('DT'), name: uniq('Chủ đầu tư giả lập') } });
+      const self = await t.prisma.partner.create({ data: { code: uniq('DT'), name: uniq('Nhà thầu giả lập') } });
+      return (await t.prisma.contract.create({ data: { projectId: project, direction: 'NHAN_THAU', number: uniq('HD-GY23'), signedDate: day, effectiveDate: day, partyAId: owner.id, partyBId: self.id, value: 1_000_000n } })).id;
+    };
+    const contractId = await contractOf(projectId);
+    const otherContractId = await contractOf(otherId);
+    const record = async (project: string, contract: string, number: string, patch: object = {}) => (await t.prisma.acceptanceRecord.create({
+      data: { projectId: project, contractId: contract, type: 'CONG_VIEC', number, date: day, location: 'Trụ T12', authorId: engineer.id, status: 'DA_KY', conclusion: 'DAT', signedAt: day, ...patch },
+    })).id;
+    const signed = await record(projectId, contractId, 'NT-01');
+    const waiting = await record(projectId, contractId, 'NT-02', { status: 'CHO_KY', signedAt: null, conclusion: null });
+    const cancelled = await record(projectId, contractId, 'NT-03', { status: 'HUY', cancelledAt: day, cancelReason: 'Giả lập' });
+    const foreign = await record(otherId, otherContractId, 'NT-01');
+
+    const tag = (await api(t.app, engineer).post(`/du-an/${projectId}/tem-vi-tri`, { loai: 'TRU', ten: uniq('Trụ nghiệm thu'), hangMucId: wbsId }).expect(201)).body;
+    expect(tag.nghiemThu).toEqual([]);
+    const pin = (user: TestUser, id: string) => api(t.app, user).post(`/tem-vi-tri/${tag.id}/gan`, { loai: 'NGHIEM_THU', doiTuongId: id });
+    for (const id of [signed, waiting, cancelled]) await pin(engineer, id).expect(201);
+    await pin(engineer, signed).expect(409);
+    const wrongProject = await pin(engineer, foreign).expect(400);
+    expect(wrongProject.body.message).toBe('Không tìm thấy biên bản nghiệm thu trong dự án.');
+    await pin(accountant, signed).expect(403);
+    await pin(outsider, signed).expect(404);
+
+    const scan = async (user: TestUser) => (await api(t.app, user).get(`/nhan-qr/${tag.maQr}`).expect(200)).body;
+    const first = await scan(accountant);
+    expect(first.nghiemThu).toEqual([
+      { id: signed, so: 'NT-01', phienBan: 1, ngay: '2026-12-18', viTri: 'Trụ T12', trangThai: 'DA_KY', tenTrangThai: 'Đã ký', tenKetLuan: 'Đạt', daThayThe: false, duongDan: `nghiem-thu/${signed}` },
+      { id: waiting, so: 'NT-02', phienBan: 1, ngay: '2026-12-18', viTri: 'Trụ T12', trangThai: 'CHO_KY', tenTrangThai: 'Chờ ký', tenKetLuan: null, daThayThe: false, duongDan: `nghiem-thu/${waiting}` },
+    ]);
+    // Quyền như khi mở biên bản trong phần mềm: người mở được tem thì mở được biên bản, người ngoài dự án thì không thấy cả hai.
+    await api(t.app, accountant).get(`/nghiem-thu/bien-ban/${signed}`).expect(200);
+    await api(t.app, outsider).get(`/nhan-qr/${tag.maQr}`).expect(404);
+    // Nháp và nghiệm thu nội bộ: trong công ty thấy; tài khoản ngoài không thấy (như khi mở biên bản), kể cả khi sau này mở quét tem cho họ.
+    const draftOnly = await record(projectId, contractId, 'NT-04', { status: 'NHAP', signedAt: null });
+    const internalOnly = await record(projectId, contractId, 'NB-01', { type: 'NOI_BO' });
+    for (const id of [draftOnly, internalOnly]) await pin(engineer, id).expect(201);
+    expect((await scan(engineer)).nghiemThu.map((row: { id: string }) => row.id)).toEqual([signed, waiting, draftOnly, internalOnly]);
+    const supervisor = await createUser(t.prisma, [{ role: 'TU_VAN_GIAM_SAT', projectId }]);
+    await t.prisma.user.update({ where: { id: supervisor.id }, data: { external: true } });
+    await api(t.app, supervisor).get(`/nhan-qr/${tag.maQr}`).expect(403);
+    const outsideCard = async (role: 'TU_VAN_GIAM_SAT' | 'THAU_PHU') => {
+      const ctx: UserContext = { userId: supervisor.id, username: 'ngoai', fullName: 'Tài khoản ngoài giả lập', roles: [{ role, projectId }], grants: [], external: true, partnerId: null, externalScope: { features: {}, ownContracts: [] } };
+      return assembleLocationCard(t.prisma, ctx, await t.prisma.locationTag.findUniqueOrThrow({ where: { id: tag.id } }), true);
+    };
+    const supervisorCard = await outsideCard('TU_VAN_GIAM_SAT');
+    expect(supervisorCard.nghiemThu.map((row) => row.id)).toEqual([signed, waiting]);
+    const subcontractorCard = await outsideCard('THAU_PHU');
+    expect(subcontractorCard.nghiemThu).toEqual([]);
+    expect(subcontractorCard.gan?.some((row) => row.loai === 'NGHIEM_THU')).toBe(false);
+    for (const id of [draftOnly, internalOnly]) await api(t.app, engineer).post(`/tem-vi-tri/${tag.id}/go`, { loai: 'NGHIEM_THU', doiTuongId: id }).expect(201);
+
+    const draft = await record(projectId, contractId, 'NT-01', { version: 2, previousVersionId: signed, status: 'NHAP', signedAt: null });
+    expect((await scan(engineer)).nghiemThu[0].daThayThe).toBe(false);
+    await t.prisma.acceptanceRecord.update({ where: { id: draft }, data: { status: 'DA_KY', signedAt: day } });
+    expect((await scan(engineer)).nghiemThu[0].daThayThe).toBe(true);
+
+    const detail = (await api(t.app, engineer).get(`/tem-vi-tri/${tag.id}`).expect(200)).body;
+    const pins = detail.gan.filter((row: { loai: string }) => row.loai === 'NGHIEM_THU');
+    expect(pins.map((row: { ten: string; hienKhiQuet: boolean }) => [row.ten, row.hienKhiQuet])).toEqual([['NT-01', true], ['NT-02', true], ['NT-03', false]]);
+    await api(t.app, engineer).post(`/tem-vi-tri/${tag.id}/go`, { loai: 'NGHIEM_THU', doiTuongId: waiting }).expect(201);
+    expect((await scan(engineer)).nghiemThu.map((row: { id: string }) => row.id)).toEqual([signed]);
   });
 });

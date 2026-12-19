@@ -24,6 +24,8 @@ Kho hồ sơ có phiên bản, phân quyền, chia sẻ có hạn (M28); luồng
 | SX-12 | Lưu tệp trên kho kiểu S3 đặt tại máy chủ của khách (tùy chọn cấu hình) | 368 muốn giữ dữ liệu tại chỗ |
 | SX-13 | Nhật ký không sửa lùi ngày: mọi sửa, duyệt, ký có dấu vết; báo cáo ai sửa gì khi nào cho từng hồ sơ | Phần lớn đã có ở nhật ký hệ thống; bổ sung màn hình xem theo hồ sơ |
 
+GY-0023b (SX-4, phiếu góp ý GY-0023): tem vị trí gắn thẳng được biên bản nghiệm thu lập ở mục Nghiệm thu (loại mục `NGHIEM_THU`). Chỉ gắn tay, không tự ghép theo hạng mục. Quyền xem như khi mở biên bản; biên bản đã hủy không hiện khi quét; bản đã ký bị phiên bản mới đã ký thay thì vẫn hiện, ghi rõ đã bị thay (PL-16).
+
 Không làm: bộ cài thêm cho Revit, Navisworks, AutoCAD; dịch vụ quét laser. Đó là phần mềm và dịch vụ khác loại, 368 chưa cần.
 
 ## Giao diện
