@@ -1,10 +1,10 @@
 {
   "ma": "GY-0020",
-  "canTraLoi": true,
+  "canTraLoi": false,
   "loai": "LOI",
   "tieuDe": "Lỗi 9h",
   "noiDung": "Tìm hồ sơ → gõ không\r\ndấu, ví dụ \"bien ban\r\nnghiem thu\" -> nhưng ko ra kết quả",
-  "trangThai": "MO_LAI",
+  "trangThai": "DANG_XU_LY",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
@@ -67,6 +67,14 @@
           "tep": "tep/4e7cfafd-q.PNG"
         }
       ]
+    },
+    {
+      "luc": "2026-12-19T11:11:03.044Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Các em làm đúng rồi, lỗi nằm ở phần mềm. Khi gõ \"bien ban nghiem thu\", phần mềm chỉ lấy tài liệu trong kho đã gắn đúng loại \"Biên bản nghiệm thu\". Tài liệu chưa gắn loại thì bị bỏ qua, còn biên bản lập ở mục \"Nghiệm thu\" thì chưa được đưa vào phần tìm này.\nAnh đã đưa lỗi vào danh sách sửa, sửa xong sẽ báo lại ở phiếu này. Trong lúc chờ, muốn xem biên bản nghiệm thu thì các em chọn dự án ở ô trên cùng rồi bấm \"Nghiệm thu\" ở menu bên trái. Bài 9h các em tạm để là chưa đạt nhé.",
+      "tep": []
     }
   ]
 }
