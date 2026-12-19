@@ -1,0 +1,40 @@
+{
+  "ma": "GY-0025",
+  "canTraLoi": true,
+  "loai": "LOI",
+  "tieuDe": "Dánh sách các cột ô chức năng nhiều quá, ko ko gọn, ko thuận tiện để sử dụng",
+  "noiDung": "Dánh sách các cột ô chức năng nhiều quá, ko ko gọn, ko thuận tiện để sử dụng\r\nko thân thiện với ng dùng",
+  "trangThai": "MOI",
+  "mucUuTien": "P3",
+  "anhHuong": null,
+  "coCachKhac": null,
+  "phienBanSua": null,
+  "soLanMoLai": 0,
+  "lyDoMoLai": null,
+  "haiLong": null,
+  "nguoiGui": {
+    "hoTen": "Ngô Hữu Quý",
+    "vaiTro": [
+      "BAN_GIAM_DOC"
+    ]
+  },
+  "nguCanh": {
+    "trang": "gop-y",
+    "duongDan": "https://368.bonben.us/#/gop-y",
+    "trinhDuyet": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+    "manHinh": "2133x1103",
+    "phienBan": null
+  },
+  "taoLuc": "2026-12-19T10:22:03.351Z",
+  "hanTraLoi": "2026-12-21T10:22:00.000Z",
+  "hanSua": "2026-12-31T10:22:00.000Z",
+  "tep": [
+    {
+      "ten": "q.PNG",
+      "loai": "image/png",
+      "kichThuoc": 31854,
+      "tep": "tep/e39864fa-q.PNG"
+    }
+  ],
+  "tin": []
+}
