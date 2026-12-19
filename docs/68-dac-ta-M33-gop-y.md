@@ -41,7 +41,7 @@ Giữ nguyên từ MIG: bốn loại phiếu, sáu trạng thái, cách tính m�
 | (mọi người trong công ty) | Gửi góp ý, xem và nhắn trong phiếu của mình, xác nhận đã ổn | Mọi vai trò nội bộ |
 | `GOP_Y_XU_LY` (mới) | Xem mọi phiếu, trả lời, ghi chú nội bộ, đổi trạng thái, mức ưu tiên, bản sửa; xem ngữ cảnh máy | Quản trị (vai trò toàn công ty) |
 
-Tệp góp ý chỉ tải qua `/gop-y/:id/tep/:tepId` (người gửi hoặc `GOP_Y_XU_LY`); đường dẫn `/tep` chung trả "không tìm thấy". Người khác mở phiếu không phải của mình cũng nhận "không tìm thấy", không lộ là phiếu có tồn tại.
+Tệp góp ý chỉ tải qua `/gop-y/:id/tep/:tepId` (người gửi hoặc `GOP_Y_XU_LY`); đường dẫn `/tep` chung trả "không tìm thấy". Người khác mở phiếu không phải của mình cũng nhận "không tìm thấy", không lộ là phiếu có tồn tại. Trang chi tiết khi đó ghi rõ đang đăng nhập tài khoản nào, phiếu chỉ mở được bằng tài khoản đã gửi, kèm nút "Xem Góp ý tôi đã gửi" (GY-0016).
 
 ## 6. Màn hình
 

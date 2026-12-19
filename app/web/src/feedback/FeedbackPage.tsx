@@ -1,9 +1,9 @@
 // M33-1 (docs/68 mục 6.2): màn Góp ý — danh sách phiếu của tôi, hộp xử lý của đội hỗ trợ, chi tiết một phiếu (trao đổi, tệp,
 // đổi trạng thái, người gửi xác nhận đã ổn). Lấy luồng từ phần mềm MIG (SupportDesk); dữ liệu qua API /gop-y.
 import { useEffect, useState, type FormEvent } from 'react';
-import { api, fetchFileBlob } from '../api';
-import { useLoad } from '../components/common';
-import { Button, Card, EmptyState, Notice, PageHeader, SelectInput, StatusBadge, Tabs, TextArea, TextInput } from '../components/ui';
+import { api, ApiError, fetchFileBlob } from '../api';
+import { canDo, useLoad, type Me } from '../components/common';
+import { Button, ButtonLink, Card, EmptyState, Notice, PageHeader, SelectInput, StatusBadge, Tabs, TextArea, TextInput } from '../components/ui';
 import { href } from '../router';
 import { AttachmentPicker } from './AttachmentPicker';
 import { notifyFeedbackChange } from './events';
@@ -140,13 +140,56 @@ function FileView({ feedbackId, file }: { feedbackId: string; file: FeedbackFile
   );
 }
 
+/**
+ * GY-0016 (docs/68 mục 5): phiếu không có và phiếu của tài khoản khác máy chủ trả lời như nhau. Trang ghi rõ đang dùng tài khoản
+ * nào để người dùng tự đối chiếu; lời báo không cho biết phiếu có tồn tại hay không. Đội hỗ trợ xem được mọi phiếu nên chỉ báo không tìm thấy.
+ */
+function FeedbackNotOpened() {
+  const me = useLoad(() => api.get<Me & { tenDangNhap?: string; hoTen?: string }>('/toi'), []);
+  if (me.loading) return <p>Đang tải…</p>;
+  const handler = me.data !== null && canDo(me.data, 'GOP_Y_XU_LY', null);
+  const { hoTen, tenDangNhap } = me.data ?? {};
+  const account = hoTen && tenDangNhap ? `${hoTen} (${tenDangNhap})` : tenDangNhap || hoTen;
+  return (
+    <>
+      <PageHeader title="Góp ý" />
+      <Notice tone="loi" title="Không tìm thấy phiếu góp ý này.">
+        {handler ? 'Kiểm tra lại đường dẫn, hoặc tìm phiếu trong Hộp xử lý.' : 'Phiếu góp ý chỉ mở được bằng chính tài khoản đã gửi phiếu.'}
+      </Notice>
+      {!handler && (
+        <>
+          {account && (
+            <p>
+              Đang đăng nhập bằng tài khoản <strong>{account}</strong>.
+            </p>
+          )}
+          <p>Nếu phiếu được gửi bằng tài khoản khác, hãy đăng xuất rồi đăng nhập lại đúng tài khoản đó. Nếu không, hãy kiểm tra lại đường dẫn.</p>
+        </>
+      )}
+      <p>
+        <ButtonLink href={href(handler ? 'gop-y/xu-ly' : 'gop-y')}>{handler ? 'Mở Hộp xử lý' : 'Xem Góp ý tôi đã gửi'}</ButtonLink>
+      </p>
+    </>
+  );
+}
+
 export function FeedbackDetailPage({ id }: { id: string }) {
-  const detail = useLoad(() => api.get<FeedbackDetail>(`/gop-y/${id}`), [id]);
-  const d = detail.data;
+  // Chỉ "không tìm thấy" (404) mới hiện lời hướng dẫn về tài khoản; mất mạng, lỗi máy chủ vẫn báo đúng lỗi đó.
+  const detail = useLoad(
+    () =>
+      api.get<FeedbackDetail>(`/gop-y/${id}`).catch((e: unknown) => {
+        if (e instanceof ApiError && e.status === 404) return 'KHONG_TIM_THAY' as const;
+        throw e;
+      }),
+    [id],
+  );
+  const notFound = detail.data === 'KHONG_TIM_THAY';
+  const d = detail.data === 'KHONG_TIM_THAY' ? null : detail.data;
   useEffect(() => {
     if (d) notifyFeedbackChange();
   }, [d]);
 
+  if (notFound) return <FeedbackNotOpened />;
   if (detail.error) return <Notice tone="loi">{detail.error}</Notice>;
   if (!d) return <p>Đang tải…</p>;
 
