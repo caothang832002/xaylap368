@@ -4,14 +4,14 @@
   "loai": "LOI",
   "tieuDe": "8a. Lỗi (mất sóng - vào lập nhật ký -> ko thấy có nút LƯU)",
   "noiDung": "8a. Lỗi (mất sóng - vào lập nhật ký -> ko thấy có nút LƯU)",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "DA_DONG",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": "35d1fcc",
   "soLanMoLai": 2,
   "lyDoMoLai": "Mục Lập nhật ký: mỗi ngày chỉ lập đc 1 lần thôi đúng ko anh?\nE lập lần 2- lần 3 test thì ko thấy hiện lên\nChỉ thấy lần đầu ạ",
-  "haiLong": null,
+  "haiLong": 5,
   "nguoiGui": {
     "hoTen": "Pháp chế giả lập",
     "vaiTro": [
