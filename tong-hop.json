@@ -1,8 +1,11 @@
 {
-  "xuatLuc": "2026-12-19T03:11:08.300Z",
-  "soPhieu": 16,
+  "xuatLuc": "2026-12-19T03:26:05.270Z",
+  "soPhieu": 18,
   "canTraLoi": [
-    "GY-0016"
+    "GY-0004",
+    "GY-0016",
+    "GY-0017",
+    "GY-0018"
   ],
   "phieu": [
     {
@@ -25,13 +28,13 @@
     },
     {
       "ma": "GY-0004",
-      "trangThai": "CHO_XAC_NHAN",
+      "trangThai": "MO_LAI",
       "loai": "LOI",
       "tieuDe": "Test 1: Acc giám đốc"
     },
     {
       "ma": "GY-0005",
-      "trangThai": "CHO_XAC_NHAN",
+      "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "- Tài khoản nhacungcap.na01.gialap đăng nhập lỗi"
     },
@@ -43,7 +46,7 @@
     },
     {
       "ma": "GY-0007",
-      "trangThai": "CHO_XAC_NHAN",
+      "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "Lỗi test- cụ thể check video"
     },
@@ -100,6 +103,18 @@
       "trangThai": "MOI",
       "loai": "LOI",
       "tieuDe": "xác nhận góp ý chưa ổn không được"
+    },
+    {
+      "ma": "GY-0017",
+      "trangThai": "MOI",
+      "loai": "LOI",
+      "tieuDe": "đăng nhập để kiểm tra góp ý tự bật ra"
+    },
+    {
+      "ma": "GY-0018",
+      "trangThai": "MOI",
+      "loai": "LOI",
+      "tieuDe": "Không tìm thấy chỗ ghi thu"
     }
   ]
 }

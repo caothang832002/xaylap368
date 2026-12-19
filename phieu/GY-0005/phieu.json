@@ -4,14 +4,14 @@
   "loai": "LOI",
   "tieuDe": "- Tài khoản nhacungcap.na01.gialap đăng nhập lỗi",
   "noiDung": "- Tài khoản nhacungcap.na01.gialap đăng nhập lỗi",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "DA_DONG",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": "3e0e3d1",
   "soLanMoLai": 0,
   "lyDoMoLai": null,
-  "haiLong": null,
+  "haiLong": 5,
   "nguoiGui": {
     "hoTen": "Pháp chế giả lập",
     "vaiTro": [

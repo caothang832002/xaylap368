@@ -1,16 +1,16 @@
 {
   "ma": "GY-0004",
-  "canTraLoi": false,
+  "canTraLoi": true,
   "loai": "LOI",
   "tieuDe": "Test 1: Acc giám đốc",
   "noiDung": "Test 1: Acc giám đốc\r\n- Mục phải thu quá hạn không xuất ra bảng công nợ\r\n- Phát sinh chờ chấp thuận không tìm thấy tên này trên web -> thấy có mục cần xử lý có phải hay không? \r\n- Ấn mở một việc trong danh sách \" Việc cần xử lý\" của mục Điều hành không thể quay lại trang điều hành mà phải ấn lại từ đầu => mất thời gian, thiếu tính liên tục. \r\n- Mục gán người theo vai trò dự án nên hiểu như thế nào? là giao quyền cho người có chức năng hay thông tin gì khác? Khi ấn vào ra nhật ký truy cập có đúng không? \r\n- Mẫu Nhật ký và thành phần kí nghiệm thu báo không có quyền, test tài khoản giám độc không có quyền vậy quyền này thuộc về ai? \r\n\r\nTest 2: Test trên CAU - 01, Không có NA - 01 \r\nTest tài khoản kế toán\r\n- \"Nhật ký\" được nhắc đến trong tài liệu là mục nào? có phải nhật kí thi công không? Không hiện nhật ký các ngày trước.\r\n- Lập nhật kí hôm nay tại mục lệnh dừng, ấn vào báo không có quyền.\r\nTest chỉ huy trưởng\r\n- Mục chờ tôi duyệt không có thông tin\r\n\r\nTest 3: Test trên CAU - 01, Không có NA - 01\r\n- Không test được tài khoản thủ kho do không có tài khoản giả lập\r\n- Không có dự án NA - 04 để test chức năng\r\n\r\nTest 4: Test trên CAU - 01, Không có NA - 01 \r\n- Không tìm được mục thanh toán ra kết quả như mong muốn\r\n- Không tìm được thẻ tổng hợp\r\n- Tài khoản Gdda.gialap -kỳ chờ duyệt không tìm thấy? có phải mục chờ tôi duyệt hay không? => không hẹn như bảng kết quả.\r\n- Ketoan.tonghop.gialap không có thông tin, không rõ nên test chức năng trên ketoan.gialap hay ktt.gialap. Thực tế test trên cả 2 tk đã đưa đều không được kết quả theo hướng dẫn",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "MO_LAI",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": "c8fba1c",
-  "soLanMoLai": 0,
-  "lyDoMoLai": null,
+  "soLanMoLai": 1,
+  "lyDoMoLai": "Bài 1: bấm \" Phải thu đã quá hạn\" vẫn và bảng nhắc hạn, không ra công nợ theo dự án.\nTại bảng tổng quan thấy có \" công nợ theo chủ đầu tư\" chọn \" xem theo dự án\" không ra công nợ từng dự án mà ra danh sách các dự án, ấn vào từng dự án không hiện công nợ của dự án mà chỉ hiện thông tin cơ bản",
   "haiLong": null,
   "nguoiGui": {
     "hoTen": "Pháp chế giả lập",
@@ -52,6 +52,14 @@
       "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
       "noiBo": false,
       "noiDung": "Phần còn lại anh để \"giữ như cũ\" ở tin trước, bước \"Mẫu nhật ký và thành phần ký nghiệm thu\", nay cũng đã sửa xong:\n1. Trong khối \"Khởi tạo dự án\", tài khoản không có quyền làm bước nào thì thấy dòng \"Vai trò phụ trách: …\" thay cho nút \"Làm bước này\", nên biết ngay việc đó thuộc về ai.\n2. Nhật ký có thêm thẻ \"Mẫu nhật ký\" để chọn các mục bắt buộc. Chỉ huy trưởng, giám đốc dự án dùng được thẻ này. Tổng giám đốc không làm bước này là đúng.\n\nBản demo cập nhật trong khoảng 30 phút sau khi sửa, các em tải lại trang (F5) rồi thử giúp anh:\n1. Đăng nhập tgd.cty.gialap, mở dự án GLC-NA-01, xem khối \"Khởi tạo dự án\" (nếu dự án đã đủ các bước thì khối này tên là \"Đã khởi tạo xong\", bấm vào để mở ra). Bước \"Mẫu nhật ký và thành phần ký nghiệm thu\" phải ghi vai trò phụ trách.\n2. Đăng nhập cht.na01.gialap, chọn GLC-NA-01, vào Nhật ký, bấm thẻ \"Mẫu nhật ký\". Trang phải mở được và có nút \"Lưu mẫu nhật ký\".\n\nChỗ nào chưa đúng thì các em nhắn vào phiếu này kèm ảnh nhé.",
+      "tep": []
+    },
+    {
+      "luc": "2026-12-19T03:11:44.967Z",
+      "tu": "NGUOI_GUI",
+      "nguoiViet": "Pháp chế giả lập",
+      "noiBo": false,
+      "noiDung": "Chưa ổn: Bài 1: bấm \" Phải thu đã quá hạn\" vẫn và bảng nhắc hạn, không ra công nợ theo dự án.\nTại bảng tổng quan thấy có \" công nợ theo chủ đầu tư\" chọn \" xem theo dự án\" không ra công nợ từng dự án mà ra danh sách các dự án, ấn vào từng dự án không hiện công nợ của dự án mà chỉ hiện thông tin cơ bản",
       "tep": []
     }
   ]
