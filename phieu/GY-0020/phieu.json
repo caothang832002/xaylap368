@@ -4,11 +4,11 @@
   "loai": "LOI",
   "tieuDe": "Lỗi 9h",
   "noiDung": "Tìm hồ sơ → gõ không\r\ndấu, ví dụ \"bien ban\r\nnghiem thu\" -> nhưng ko ra kết quả",
-  "trangThai": "DANG_XU_LY",
+  "trangThai": "CHO_XAC_NHAN",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
-  "phienBanSua": null,
+  "phienBanSua": "ee56e68",
   "soLanMoLai": 1,
   "lyDoMoLai": "Vẫn ko tìm thấy",
   "haiLong": null,
@@ -82,6 +82,14 @@
       "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
       "noiBo": false,
       "noiDung": "Các em làm đúng rồi, lần này là do phần mềm, hướng dẫn trước của anh chưa đủ. Trang \"Tìm hồ sơ\" hiện chỉ tìm trong kho hồ sơ, còn biên bản nghiệm thu lập ở mục \"Nghiệm thu\" thì chưa được đưa vào kết quả, nên ra 0. Anh đã ghi nhận và đưa vào danh sách cần sửa.\n\nTrong lúc chờ:\n1. Cần xem biên bản nghiệm thu: chọn dự án ở ô trên cùng, vào menu \"Nghiệm thu\" (nhóm \"Thi công\").\n2. Muốn thử tìm không dấu ở trang \"Tìm hồ sơ\": gõ \"ban giao mat bang\" hoặc \"khao sat dia chat\" rồi bấm \"Tìm\". Hai câu này khớp với tài liệu mẫu trong hồ sơ dự án.\n\nKhi sửa xong anh sẽ báo lại ở phiếu này.",
+      "tep": []
+    },
+    {
+      "luc": "2026-12-19T14:41:04.570Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Anh đã cho sửa xong phần tìm biên bản nghiệm thu. Bản demo cập nhật trong khoảng 30 phút, sau đó các em thử lại bài 9h:\n1. Tải lại trang, ở menu bên trái vào nhóm \"Văn phòng\", bấm \"Tìm hồ sơ\".\n2. Gõ: bien ban nghiem thu, rồi bấm \"Tìm\".\n3. Kết quả có thêm phần \"Biên bản ở mục Nghiệm thu\". Bấm \"Mở biên bản\" để xem từng biên bản.\nTài liệu trong kho chưa gắn loại nhưng có tên là biên bản nghiệm thu cũng được tìm ra. Nếu gõ cụm này ở ô tìm trên cùng, phần mềm không còn hiểu nhầm là lập biên bản mới; các em bấm dòng \"Tìm trong hồ sơ: …\" để sang trang Tìm hồ sơ.\nKết quả chỉ gồm biên bản của các dự án mà tài khoản được xem. Vẫn chưa ra thì các em bấm \"Chưa ổn\" và gửi ảnh màn hình nhé.",
       "tep": []
     }
   ]

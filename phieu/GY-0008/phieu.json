@@ -4,11 +4,11 @@
   "loai": "LOI",
   "tieuDe": "8b. Lỗi - Ko ổn định ( mic ko ổn định, lúc nhận được lúc ko )",
   "noiDung": "8b. Lỗi - Ko ổn định ( mic ko ổn định, lúc nhận được lúc ko )",
-  "trangThai": "DANG_XU_LY",
+  "trangThai": "CHO_XAC_NHAN",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
-  "phienBanSua": "3b62d6e",
+  "phienBanSua": "c4d2e6d",
   "soLanMoLai": 1,
   "lyDoMoLai": "2. Vào Nhật ký, bấm \"Nói mô tả\" không được\nBáo lỗi đỏ",
   "haiLong": null,
@@ -74,6 +74,14 @@
       "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
       "noiBo": false,
       "noiDung": "Cảm ơn các em đã quay video. Anh xem thấy đúng là lỗi: vừa hiện \"Đang nghe…\" thì phần mềm báo đỏ \"Phiên nghe bị ngắt giữa chừng\". Phần nghe liên tục trên iPhone chưa ổn, anh đã đưa vào danh sách sửa, sửa xong sẽ báo lại ở phiếu này.\nTrong lúc chờ, các em nói bằng micro có sẵn của bàn phím iPhone:\n1. Vào Nhật ký, chạm vào ô \"Mô tả công việc\" để bàn phím hiện lên.\n2. Bấm biểu tượng micro trên bàn phím rồi nói, chữ sẽ vào thẳng ô đó.\n3. Không thấy biểu tượng micro thì mở Cài đặt → Cài đặt chung → Bàn phím, bật \"Đọc chính tả\".",
+      "tep": []
+    },
+    {
+      "luc": "2026-12-19T14:41:04.559Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Anh đã cho sửa nút nói trên iPhone: phần mềm chờ một nhịp rồi mới nghe tiếp, giữ lại câu đang nói dở, và đã nhận được chữ thì không báo đỏ nữa. Bản demo cập nhật trong khoảng 30 phút. Bản sửa đã qua kiểm thử tự động nhưng chưa thử được trên iPhone thật, nên nhờ các em thử lại giúp:\n1. Sau khoảng 30 phút, mở trang bằng Safari (không mở trong Zalo), tải lại trang.\n2. Vào Nhật ký, bấm \"Nói mô tả\", nói vài câu, im vài giây rồi nói tiếp.\n3. Bấm lại nút đó để dừng, xem chữ đã vào ô mô tả đủ chưa.\nĐược rồi thì các em xác nhận ở phiếu này. Còn báo đỏ thì bấm \"Chưa ổn\", ghi lại câu báo và đời máy iPhone nhé.",
       "tep": []
     }
   ]

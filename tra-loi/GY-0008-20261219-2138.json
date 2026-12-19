@@ -1,8 +1,0 @@
-{
-  "ma": "GY-0008",
-  "maTraLoi": "GY-0008-20261219-2138",
-  "noiDung": "Anh đã cho sửa nút nói trên iPhone: phần mềm chờ một nhịp rồi mới nghe tiếp, giữ lại câu đang nói dở, và đã nhận được chữ thì không báo đỏ nữa. Bản demo cập nhật trong khoảng 30 phút. Bản sửa đã qua kiểm thử tự động nhưng chưa thử được trên iPhone thật, nên nhờ các em thử lại giúp:\n1. Sau khoảng 30 phút, mở trang bằng Safari (không mở trong Zalo), tải lại trang.\n2. Vào Nhật ký, bấm \"Nói mô tả\", nói vài câu, im vài giây rồi nói tiếp.\n3. Bấm lại nút đó để dừng, xem chữ đã vào ô mô tả đủ chưa.\nĐược rồi thì các em xác nhận ở phiếu này. Còn báo đỏ thì bấm \"Chưa ổn\", ghi lại câu báo và đời máy iPhone nhé.",
-  "noiBo": false,
-  "trangThai": "CHO_XAC_NHAN",
-  "phienBanSua": "c4d2e6d"
-}

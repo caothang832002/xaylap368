@@ -1,8 +1,0 @@
-{
-  "ma": "GY-0020",
-  "maTraLoi": "GY-0020-20261219-2138",
-  "noiDung": "Anh đã cho sửa xong phần tìm biên bản nghiệm thu. Bản demo cập nhật trong khoảng 30 phút, sau đó các em thử lại bài 9h:\n1. Tải lại trang, ở menu bên trái vào nhóm \"Văn phòng\", bấm \"Tìm hồ sơ\".\n2. Gõ: bien ban nghiem thu, rồi bấm \"Tìm\".\n3. Kết quả có thêm phần \"Biên bản ở mục Nghiệm thu\". Bấm \"Mở biên bản\" để xem từng biên bản.\nTài liệu trong kho chưa gắn loại nhưng có tên là biên bản nghiệm thu cũng được tìm ra. Nếu gõ cụm này ở ô tìm trên cùng, phần mềm không còn hiểu nhầm là lập biên bản mới; các em bấm dòng \"Tìm trong hồ sơ: …\" để sang trang Tìm hồ sơ.\nKết quả chỉ gồm biên bản của các dự án mà tài khoản được xem. Vẫn chưa ra thì các em bấm \"Chưa ổn\" và gửi ảnh màn hình nhé.",
-  "noiBo": false,
-  "trangThai": "CHO_XAC_NHAN",
-  "phienBanSua": "ee56e68"
-}
