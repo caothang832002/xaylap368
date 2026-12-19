@@ -91,6 +91,9 @@ describe.skipIf(!hasDatabase)('GL-8b: nạp ảnh và bản vẽ qua API (Postgr
     expect(revisions.some((r) => r.status === 'NHAP' && r.sharedAt)).toBe(true);
     for (const r of revisions.filter((x) => x.status === 'DA_DUYET')) {
       expect(r.approvalRef).toMatch(/giả lập/);
+      // GL-8b2: bản đã duyệt nào cũng qua Chia sẻ trước, nên nạp được cả khi công ty bật cấu hình bắt buộc chia sẻ trước khi phát hành (VC-1).
+      expect(r.sharedAt, r.label).not.toBeNull();
+      expect(r.sharedAt!.getTime()).toBeLessThanOrEqual(r.recordedAt!.getTime());
       const files = await t.prisma.attachment.findMany({ where: { entityType: 'DrawingRevision', entityId: r.id } });
       expect(files.map((f) => f.mimeType)).toContain('application/pdf');
     }

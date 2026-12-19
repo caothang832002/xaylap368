@@ -401,8 +401,13 @@ export async function loadProjectMedia(api: ApiClient, a: MediaActors, s: MediaS
     count.phienBan++;
     return rev.id as string;
   };
-  const approve = (revisionId: string, date: string, ref: string) =>
-    call(a.director, 'POST', `/ban-ve/phien-ban/${revisionId}/duyet`, { nguoiDuyet: `${s.ownerName}`, vanBanDuyet: ref, ngayDuyet: date });
+  // GL-8b2 (docs/74 VC-1): luôn chia sẻ để xem xét rồi mới ghi nhận duyệt. Công ty bật cấu hình "bắt buộc chia sẻ trước khi phát hành" thì máy
+  // chủ từ chối duyệt thẳng, làm cả phần ảnh của dự án bị xếp dở dang.
+  const share = (revisionId: string, note: string) => call(a.engineer, 'POST', `/ban-ve/phien-ban/${revisionId}/chia-se`, { ghiChu: note });
+  const shareAndApprove = async (revisionId: string, date: string, ref: string, note = 'Gửi giám đốc dự án xem xét trước khi ghi nhận duyệt (giả lập).') => {
+    await share(revisionId, note);
+    await call(a.director, 'POST', `/ban-ve/phien-ban/${revisionId}/duyet`, { nguoiDuyet: `${s.ownerName}`, vanBanDuyet: ref, ngayDuyet: date });
+  };
   const newDrawing = async (number: string, title: string, discipline: string, wbsId: string | null) => {
     const d = await call(a.engineer, 'POST', `/du-an/${s.projectId}/ban-ve`, { soHieu: number, ten: title, boMon: discipline, hangMucId: wbsId });
     count.banVe++;
@@ -413,14 +418,14 @@ export async function loadProjectMedia(api: ApiClient, a: MediaActors, s: MediaS
   const planTitle = `Mặt bằng tổng thể tuyến ${chainageText(s.from)} – ${chainageText(s.to)}`;
   const plan = await newDrawing(planNo, planTitle, 'Tổng thể', null);
   const planA = await addRevision(plan, planNo, planTitle, 'A', 'THIET_KE', day(-62));
-  await approve(planA, day(-60), `QĐ số ${100 + (s.seed % 800)}/QĐ-BQLDA ngày ${viDay(day(-60))} (giả lập)`);
+  await shareAndApprove(planA, day(-60), `QĐ số ${100 + (s.seed % 800)}/QĐ-BQLDA ngày ${viDay(day(-60))} (giả lập)`);
   const sheets: { id: string; number: string; title: string; wbsId: string; revA: string }[] = [];
   for (const [i, node] of top.entries()) {
     const number = `${s.code}-BV-${String(i + 1).padStart(2, '0')}`;
     const title = `Bố trí chung ${node.name}`;
     const id = await newDrawing(number, title, /cầu|mố|trụ|nhịp|dầm/i.test(node.name) ? 'Kết cấu cầu' : 'Đường', node.id);
     const revA = await addRevision(id, number, title, 'A', 'THIET_KE', day(-58));
-    await approve(revA, day(-56), `QĐ số ${200 + i + (s.seed % 700)}/QĐ-BQLDA ngày ${viDay(day(-56))} (giả lập)`);
+    await shareAndApprove(revA, day(-56), `QĐ số ${200 + i + (s.seed % 700)}/QĐ-BQLDA ngày ${viDay(day(-56))} (giả lập)`);
     sheets.push({ id, number, title, wbsId: node.id, revA });
   }
   // Theo dõi: chỉ huy trưởng cả dự án, kỹ thuật hạng mục đầu.
@@ -430,17 +435,16 @@ export async function loadProjectMedia(api: ApiClient, a: MediaActors, s: MediaS
   // MB-01 bản B: điều chỉnh, chia sẻ, duyệt → bản A bị thay thế, người theo dõi có dòng chờ xác nhận.
   const midKm = chainageText((s.from + s.to) / 2);
   const planB = await addRevision(plan, planNo, planTitle, 'B', 'DIEU_CHINH', day(-22), `Điều chỉnh tuyến đường công vụ tạm và bãi tập kết vật liệu quanh ${midKm} (giả lập)`);
-  await call(a.engineer, 'POST', `/ban-ve/phien-ban/${planB}/chia-se`, { ghiChu: 'Gửi chỉ huy trưởng, giám đốc dự án xem xét (giả lập).' });
-  await approve(planB, day(-20), `Văn bản số ${300 + (s.seed % 600)}/BQLDA-KT ngày ${viDay(day(-20))} (giả lập)`);
+  await shareAndApprove(planB, day(-20), `Văn bản số ${300 + (s.seed % 600)}/BQLDA-KT ngày ${viDay(day(-20))} (giả lập)`, 'Gửi chỉ huy trưởng, giám đốc dự án xem xét (giả lập).');
   await call(a.siteManager, 'POST', `/ban-ve/phien-ban/${planB}/da-xem`);
   if (sheets[1]) await addRevision(sheets[1].id, sheets[1].number, sheets[1].title, 'B', 'DIEU_CHINH', day(-3), 'Bổ sung chi tiết rãnh dọc đoạn qua khu dân cư (giả lập)');
   if (sheets[2]) {
     const rev = await addRevision(sheets[2].id, sheets[2].number, sheets[2].title, 'B', 'DIEU_CHINH', day(-6), 'Thay đổi cao độ đáy móng theo kết quả khoan bổ sung (giả lập)');
-    await call(a.engineer, 'POST', `/ban-ve/phien-ban/${rev}/chia-se`, { ghiChu: 'Chờ giám đốc dự án xem xét (giả lập).' });
+    await share(rev, 'Chờ giám đốc dự án xem xét (giả lập).');
   }
   if (sheets[3]) {
     const rev = await addRevision(sheets[3].id, sheets[3].number, sheets[3].title, 'HC-01', 'HOAN_CONG', day(-9));
-    await approve(rev, day(-7), `Biên bản nghiệm thu hoàn thành hạng mục ngày ${viDay(day(-8))} (giả lập)`);
+    await shareAndApprove(rev, day(-7), `Biên bản nghiệm thu hoàn thành hạng mục ngày ${viDay(day(-8))} (giả lập)`);
   }
   // Đánh dấu và ghim trên MB-01 bản B.
   await call(a.siteManager, 'POST', `/ban-ve/phien-ban/${planB}/danh-dau`, { loai: 'KHUNG', mau: 'DO', xPhanVan: 4200, yPhanVan: 3800, rongPhanVan: 1600, caoPhanVan: 1400, noiDung: 'Khu vực bãi tập kết mới — kiểm tra lại thoát nước (giả lập)' });
