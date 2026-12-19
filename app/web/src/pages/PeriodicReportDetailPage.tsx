@@ -108,6 +108,22 @@ function toManualMap(report: ReportDetail): Record<string, string> {
   return map;
 }
 
+interface FormContent {
+  manual: Record<string, string>;
+  plan: PlanRowDraft[];
+}
+
+const sameContent = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/** Nội dung nạp vào form: dữ liệu máy chủ, chồng nháp còn trong máy của đúng người lập (nếu còn được sửa). */
+function loadFormContent(report: ReportDetail, ownerId: string | null, queue: PeriodicReportQueue): FormContent & { saved: PeriodicReportLocalDraft | null } {
+  const manual = toManualMap(report);
+  const plan = toPlanRows(report);
+  const saved = ownerId && report.coTheSua ? queue.get(ownerId, report.id) : null;
+  if (!saved) return { manual, plan, saved: null };
+  return { manual: { ...manual, ...saved.noiDungVietTay }, plan: toPlanRowsFromLocal(saved.keHoachKySau, plan), saved };
+}
+
 function buildPlanPayload(rows: readonly PlanRowDraft[]): { items: PlanItemPayload[]; error: string | null } {
   const items: PlanItemPayload[] = [];
   for (let i = 0; i < rows.length; i += 1) {
@@ -184,11 +200,13 @@ function ReportDetailView({
   queue: PeriodicReportQueue;
   reload: () => void;
 }) {
-  const [manual, setManual] = useState<Record<string, string>>(() => toManualMap(report));
-  const [planRows, setPlanRows] = useState<PlanRowDraft[]>(() => toPlanRows(report));
-  const [localDraft, setLocalDraft] = useState<PeriodicReportLocalDraft | null>(() =>
-    ownerId ? queue.get(ownerId, report.id) : null,
-  );
+  const [first] = useState(() => loadFormContent(report, ownerId, queue));
+  const [manual, setManual] = useState<Record<string, string>>(first.manual);
+  const [planRows, setPlanRows] = useState<PlanRowDraft[]>(first.plan);
+  const [localDraft, setLocalDraft] = useState<PeriodicReportLocalDraft | null>(first.saved);
+  // Nguồn đang hiện trên form và nội dung đã cất gần nhất (máy chủ hoặc nháp trong máy), để biết chữ nào còn gõ dở.
+  const [source, setSource] = useState({ report, ownerId, queue });
+  const [stored, setStored] = useState<FormContent>({ manual: first.manual, plan: first.plan });
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: 'dat' | 'cho' | 'loi'; text: string } | null>(null);
 
@@ -210,20 +228,18 @@ function ReportDetailView({
   const [commentBusy, setCommentBusy] = useState(false);
   const [commentError, setCommentError] = useState<string | null>(null);
 
-  // Khi báo cáo tải lại hoặc có nháp cục bộ chưa đồng bộ: nạp đúng dữ liệu vào form.
-  useEffect(() => {
-    const serverManual = toManualMap(report);
-    const serverPlan = toPlanRows(report);
-    const saved = ownerId && report.coTheSua ? queue.get(ownerId, report.id) : null;
-    setLocalDraft(saved);
-    if (saved) {
-      setManual({ ...serverManual, ...saved.noiDungVietTay });
-      setPlanRows(toPlanRowsFromLocal(saved.keHoachKySau, serverPlan));
-    } else {
-      setManual(serverManual);
-      setPlanRows(serverPlan);
-    }
-  }, [report, ownerId, queue]);
+  // Báo cáo tải lại (đính kèm tệp, nhận xét, tự gửi nháp…) hoặc có nháp trong máy: nạp dữ liệu mới vào form.
+  // M20-7d: làm ngay trong lượt vẽ (không dùng useEffect, vì effect chạy sau khi form đã hiện nên xóa mất chữ gõ sớm),
+  // và giữ phần người lập đang gõ dở, chưa cất.
+  if (source.report !== report || source.ownerId !== ownerId || source.queue !== queue) {
+    const next = loadFormContent(report, ownerId, queue);
+    const canKeep = report.coTheSua && source.report.id === report.id;
+    setSource({ report, ownerId, queue });
+    setStored({ manual: next.manual, plan: next.plan });
+    setLocalDraft(next.saved);
+    if (!canKeep || sameContent(manual, stored.manual)) setManual(next.manual);
+    if (!canKeep || sameContent(planRows, stored.plan)) setPlanRows(next.plan);
+  }
 
   // Theo dõi hàng đợi và tự gửi khi trình duyệt báo có mạng trở lại.
   useEffect(() => {
@@ -285,6 +301,7 @@ function ReportDetailView({
         keHoachKySau: planPayload,
         nopKhiCoMang: submit,
       });
+      setStored({ manual, plan: planRows });
       setMessage({
         tone: 'cho',
         text: submit
@@ -306,6 +323,7 @@ function ReportDetailView({
         await api.put(`/bao-cao-dinh-ky/${report.id}`, payload);
       }
       if (ownerId) queue.remove(ownerId, report.id);
+      setStored({ manual, plan: planRows });
       setMessage({ tone: 'dat', text: submit ? 'Đã nộp báo cáo định kỳ.' : 'Đã lưu nháp lên máy chủ.' });
       reload();
     } catch (e) {
@@ -506,6 +524,7 @@ function ReportDetailView({
                   queue.remove(ownerId, report.id);
                   setManual(toManualMap(report));
                   setPlanRows(toPlanRows(report));
+                  setStored({ manual: toManualMap(report), plan: toPlanRows(report) });
                   setMessage({ tone: 'dat', text: 'Đã bỏ nháp trong máy và lấy lại bản trên máy chủ.' });
                 }}
               >
