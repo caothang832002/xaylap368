@@ -1,11 +1,12 @@
 {
-  "xuatLuc": "2026-12-19T03:41:09.119Z",
-  "soPhieu": 18,
+  "xuatLuc": "2026-12-19T03:56:05.016Z",
+  "soPhieu": 19,
   "canTraLoi": [
     "GY-0004",
     "GY-0016",
     "GY-0017",
-    "GY-0018"
+    "GY-0018",
+    "GY-0019"
   ],
   "phieu": [
     {
@@ -115,6 +116,12 @@
       "trangThai": "MOI",
       "loai": "LOI",
       "tieuDe": "Không tìm thấy chỗ ghi thu"
+    },
+    {
+      "ma": "GY-0019",
+      "trangThai": "MOI",
+      "loai": "LOI",
+      "tieuDe": "bài 6: phát sinh và gia hạn"
     }
   ]
 }
