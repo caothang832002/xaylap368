@@ -1,10 +1,7 @@
 {
-  "xuatLuc": "2026-12-19T09:56:04.249Z",
+  "xuatLuc": "2026-12-19T10:11:04.757Z",
   "soPhieu": 24,
   "canTraLoi": [
-    "GY-0008",
-    "GY-0020",
-    "GY-0021",
     "GY-0022",
     "GY-0023",
     "GY-0024"
@@ -54,7 +51,7 @@
     },
     {
       "ma": "GY-0008",
-      "trangThai": "MO_LAI",
+      "trangThai": "DANG_XU_LY",
       "loai": "LOI",
       "tieuDe": "8b. Lỗi - Ko ổn định ( mic ko ổn định, lúc nhận được lúc ko )"
     },
@@ -126,13 +123,13 @@
     },
     {
       "ma": "GY-0020",
-      "trangThai": "MOI",
+      "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "Lỗi 9h"
     },
     {
       "ma": "GY-0021",
-      "trangThai": "MOI",
+      "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "ko thấy bản tin sáng đâu"
     },

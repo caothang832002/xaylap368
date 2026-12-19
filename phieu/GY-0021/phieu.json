@@ -1,10 +1,10 @@
 {
   "ma": "GY-0021",
-  "canTraLoi": true,
+  "canTraLoi": false,
   "loai": "LOI",
   "tieuDe": "ko thấy bản tin sáng đâu",
   "noiDung": "ko thấy bản tin sáng đâu",
-  "trangThai": "MOI",
+  "trangThai": "CHO_XAC_NHAN",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
@@ -36,5 +36,22 @@
       "tep": "tep/0cb42353-9i.PNG"
     }
   ],
-  "tin": []
+  "tin": [
+    {
+      "luc": "2026-12-19T10:11:03.724Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": true,
+      "noiDung": "Tài liệu kiểm thử bài 9i ghi \"Điều hành → bản tin sáng\", trong phần mềm khối này ở \"Của tôi\" và \"Nhắc hạn\". Nhờ anh Cao Thắng sửa dòng đó trong tài liệu gửi nhóm kiểm thử (tài liệu không nằm trong kho mã).",
+      "tep": []
+    },
+    {
+      "luc": "2026-12-19T10:11:03.727Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Bản tin sáng không nằm ở trang Điều hành mà ở mục \"Nhắc hạn\" và mục \"Của tôi\"; tài liệu kiểm thử ghi chưa đúng chỗ. Các em xem như sau, vẫn bằng tài khoản tgd.cty.gialap:\n1. Ở menu bên trái, bấm \"Của tôi\" (gần đầu menu). Khối \"Bản tin sáng\" nằm ở đầu trang.\n2. Nếu ghi \"Chưa có bản tin nào\", bấm \"Tạo bản tin hôm nay\" để xem ngay.\n3. Muốn mỗi sáng tự có bản tin thì đánh dấu ô \"Nhận bản tin sáng mỗi ngày\". Ô này mặc định đang tắt.\nKhông thấy khối đó thì các em bấm \"Chưa ổn\" và gửi ảnh trang \"Của tôi\" nhé.",
+      "tep": []
+    }
+  ]
 }

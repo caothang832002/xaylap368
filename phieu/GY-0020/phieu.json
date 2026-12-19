@@ -1,10 +1,10 @@
 {
   "ma": "GY-0020",
-  "canTraLoi": true,
+  "canTraLoi": false,
   "loai": "LOI",
   "tieuDe": "Lỗi 9h",
   "noiDung": "Tìm hồ sơ → gõ không\r\ndấu, ví dụ \"bien ban\r\nnghiem thu\" -> nhưng ko ra kết quả",
-  "trangThai": "MOI",
+  "trangThai": "CHO_XAC_NHAN",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
@@ -36,5 +36,14 @@
       "tep": "tep/e741a721-9h.PNG"
     }
   ],
-  "tin": []
+  "tin": [
+    {
+      "luc": "2026-12-19T10:11:03.719Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Các em đang gõ ở ô tìm trên cùng. Ô đó hiểu \"bien ban nghiem thu\" là muốn lập biên bản mới, nên báo thiếu quyền. Bài 9h dùng mục riêng tên là \"Tìm hồ sơ\":\n1. Ở menu bên trái, kéo xuống nhóm \"Văn phòng\", bấm \"Tìm hồ sơ\" (nằm dưới mục \"Văn thư\"). Không thấy thì bấm \"Tất cả chức năng\" ở cuối menu.\n2. Ở ô \"Cần tìm hồ sơ gì?\", gõ: bien ban nghiem thu\n3. Bấm \"Tìm\". Muốn thử giọng nói thì bấm \"Nói để tìm\".\nKết quả chỉ gồm hồ sơ mà tài khoản được xem. Ô tìm trên cùng dễ gây nhầm như vậy là chưa hợp lý, anh đã ghi lại để sửa. Các em thử lại theo các bước trên, vẫn không ra kết quả thì bấm \"Chưa ổn\" và gửi ảnh trang Tìm hồ sơ nhé.",
+      "tep": []
+    }
+  ]
 }
