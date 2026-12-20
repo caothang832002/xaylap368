@@ -8,7 +8,7 @@
 # (docs/32). Không tải gì khác, không gửi tệp của kho hồ sơ ra ngoài.
 param([switch]$NangCap)
 $ErrorActionPreference = 'Continue'
-$CaiDatBan = '4'
+$CaiDatBan = '5'
 $Cfg = 'D:\xaylap368-demo-cau-hinh'; $Base = 'D:\xaylap368-tim-theo-nghia'
 $log = "$Cfg\log\tim-theo-nghia.txt"; $state = "$Cfg\log\tim-theo-nghia-trang-thai.json"; $lic = "$Cfg\log\tim-theo-nghia-giay-phep"
 $env:PYTHONIOENCODING = 'utf-8'; $env:PYTHONUTF8 = '1'   # in tiếng Việt qua ống dẫn, tránh lỗi 'charmap'
@@ -39,16 +39,16 @@ function ThongTinCard {
       elseif (Test-Path $p) { $exe = $p; break }
     }
   }
-  if (-not $exe) {
-    # Không chạy được nvidia-smi nhưng Windows vẫn liệt kê card NVIDIA: trả tên card, bước kiểm torch (--kiem-thiet-bi) sẽ quyết định.
-    $v = Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | Where-Object { $_.Name -like '*NVIDIA*' } | Select-Object -First 1
-    if ($v) { return "$($v.Name) (driver $($v.DriverVersion), theo Windows)" }
-    return $null
+  if ($exe) {
+    try {
+      $o = & $exe --query-gpu=name,driver_version,memory.total --format=csv,noheader 2>&1 | Select-Object -First 1
+      if ($LASTEXITCODE -eq 0 -and $o) { return "$o".Trim() }
+      if ($Script:DaGhiSmi -ne $true) { Ghi "nvidia-smi ($exe) khong chay duoc (ma $LASTEXITCODE): $o"; $Script:DaGhiSmi = $true }
+    } catch { if ($Script:DaGhiSmi -ne $true) { Ghi "nvidia-smi ($exe) loi: $_"; $Script:DaGhiSmi = $true } }
   }
-  try {
-    $o = & $exe --query-gpu=name,driver_version,memory.total --format=csv,noheader 2>$null | Select-Object -First 1
-    if ($LASTEXITCODE -eq 0 -and $o) { return "$o".Trim() }
-  } catch {}
+  # Không tìm thấy hoặc không chạy được nvidia-smi nhưng Windows vẫn liệt kê card NVIDIA: trả tên card, bước kiểm torch (--kiem-thiet-bi) sẽ quyết định.
+  $v = Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | Where-Object { $_.Name -like '*NVIDIA*' } | Select-Object -First 1
+  if ($v) { return "$($v.Name) (driver $($v.DriverVersion), theo Windows)" }
   return $null
 }
 # Cài torch bản CUDA chính thức (thử cu130, cu129, cu128); card chạy được thì giữ, không thì cài lại bản CPU. Trả 'cuda' hoặc 'cpu'.

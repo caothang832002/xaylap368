@@ -9,7 +9,7 @@
 $ErrorActionPreference = 'Continue'
 $Cfg = 'D:\xaylap368-demo-cau-hinh'; $Base = 'D:\xaylap368-tim-theo-nghia'; $Dir = 'D:\xaylap368-demo'; $log = "$Cfg\log\tim-theo-nghia.txt"
 $Src = Join-Path $PSScriptRoot 'tim-theo-nghia'
-$CanBanCai = '4'   # khớp $CaiDatBan trong cai-dat.ps1
+$CanBanCai = '5'   # khớp $CaiDatBan trong cai-dat.ps1
 $node = 'C:\Program Files\nodejs\node.exe'
 function Ghi($m) { "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') $m" | Add-Content $log -Encoding UTF8 }
 function TienTrinh { Get-CimInstance Win32_Process -Filter "Name='python.exe' OR Name='pythonw.exe'" | Where-Object { $_.CommandLine -like '*may-nhung.py*' -and $_.CommandLine -notlike '*--do-thoi-gian*' -and $_.CommandLine -notlike '*--kiem-thiet-bi*' } }
