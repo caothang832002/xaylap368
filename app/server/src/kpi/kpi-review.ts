@@ -106,6 +106,26 @@ export async function approvalWaitersOf(prisma: PrismaService, card: { id: strin
   return [...new Set([...waiting.direct, ...waiting.delegates.map((d) => d.userId)])];
 }
 
+/**
+ * M7-2c: trong các bộ `cardIds`, bộ nào đang có phiên M14 mở (`open`) và phiên nào đang chờ `userId` (`waiting`), trực tiếp hoặc được ủy quyền
+ * — cùng quy tắc với `approvalWaitersOf` nhưng vai trò và ủy quyền chỉ đọc một lần. Chỉ cần ủy quyền giao cho chính người này.
+ */
+async function openApprovalsOf(prisma: PrismaService, userId: string, cardIds: string[]): Promise<{ open: Set<string>; waiting: Set<string> }> {
+  const open = new Set<string>();
+  const waiting = new Set<string>();
+  if (!cardIds.length) return { open, waiting };
+  const requests = await prisma.approvalRequest.findMany({ where: { docType: 'KPI', docId: { in: cardIds }, status: 'DANG_DUYET' }, include: { steps: true } });
+  if (!requests.length) return { open, waiting };
+  const roles = await activeRoleAssignments(prisma);
+  const delegations = await prisma.approvalDelegation.findMany({ where: { delegateId: userId, status: 'HIEU_LUC' } });
+  for (const request of requests) {
+    open.add(request.docId);
+    const people = await waitingUsers(prisma, request as Parameters<typeof waitingUsers>[1], roles, undefined, delegations as Parameters<typeof waitingUsers>[4]);
+    if (people.direct.includes(userId) || people.delegates.some((d) => d.userId === userId)) waiting.add(request.docId);
+  }
+  return { open, waiting };
+}
+
 export interface KpiReviewReminder {
   loai: 'CONG_VIEC';
   id: string;
@@ -135,26 +155,38 @@ export async function kpiReviewReminders(prisma: PrismaService, me: UserContext,
   const config = await kpiCaNhanConfig(prisma);
   const day = vnDate(at);
   const reviews = await prisma.kpiPersonalReview.findMany({ where: { scorecardId: { in: cards.map((c) => c.id) } }, select: { scorecardId: true, round: true, step: true } });
-  const out: KpiReviewReminder[] = [];
-  for (const card of cards) {
-    const done = new Set(reviews.filter((r) => r.scorecardId === card.id && r.round === card.reviewRound).map((r) => r.step as ReviewStep));
-    const step = pendingStep(config, done);
-    if (!step) continue;
+  const doneOf = new Map<string, Set<ReviewStep>>();
+  for (const r of reviews) {
+    const key = `${r.scorecardId}:${r.round}`;
+    doneOf.set(key, (doneOf.get(key) ?? new Set()).add(r.step as ReviewStep));
+  }
+  const overdue = cards.flatMap((card) => {
+    const step = pendingStep(config, doneOf.get(`${card.id}:${card.reviewRound}`) ?? new Set());
+    if (!step) return [];
     const toIso = card.toDate.toISOString().slice(0, 10);
     const deadline = stepDeadlines(config, toIso)[step];
-    if (at.getTime() <= deadline.getTime()) continue;
-    let responsible: string[] = [];
-    if (step === 'TU_DANH_GIA') {
-      const employee = await prisma.employee.findUnique({ where: { id: card.employeeId! }, select: { userId: true } });
-      responsible = employee?.userId ? [employee.userId] : [];
-    } else if (step === 'QUAN_LY_DANH_GIA') {
-      const manager = await directManagerUserIdOf(prisma, card.employeeId);
-      responsible = [manager, card.managerDelegateId].filter((v): v is string => !!v);
-    } else {
-      responsible = await approvalWaitersOf(prisma, card);
+    return at.getTime() <= deadline.getTime() ? [] : [{ card, step, toIso, deadline }];
+  });
+  if (!overdue.length) return [];
+  // M7-2c: hàm này chạy cho TỪNG người nhận nhắc và xét bộ quá hạn của cả công ty, nên nhân viên, quản lý, phiên duyệt, vai trò, ủy quyền
+  // đọc chung một lần, không đọc lại theo từng bộ.
+  const employees = new Map((await prisma.employee.findMany({ where: { id: { in: [...new Set(overdue.map((o) => o.card.employeeId!))] } }, select: { id: true, fullName: true, userId: true, managerId: true } })).map((e) => [e.id, e]));
+  const managerIds = [...new Set(overdue.filter((o) => o.step === 'QUAN_LY_DANH_GIA').flatMap((o) => employees.get(o.card.employeeId!)?.managerId ?? []))];
+  const managerUsers = new Map(managerIds.length ? (await prisma.employee.findMany({ where: { id: { in: managerIds } }, select: { id: true, userId: true } })).map((e) => [e.id, e.userId]) : []);
+  const approvals = await openApprovalsOf(prisma, me.userId, overdue.filter((o) => o.step === 'DUYET').map((o) => o.card.id));
+  const out: KpiReviewReminder[] = [];
+  for (const { card, step, toIso, deadline } of overdue) {
+    const employee = employees.get(card.employeeId!);
+    let mine: boolean;
+    if (step === 'TU_DANH_GIA') mine = employee?.userId === me.userId;
+    else if (step === 'QUAN_LY_DANH_GIA') mine = card.managerDelegateId === me.userId || (!!employee?.managerId && managerUsers.get(employee.managerId) === me.userId);
+    else if (approvals.open.has(card.id)) mine = approvals.waiting.has(card.id);
+    else {
+      // Chưa có phiên M14 (hiếm): người duyệt dự kiến, như `approvalWaitersOf`.
+      const route = await personalApprovalRouteOf(prisma, card.employeeId);
+      mine = route.kind === 'TRUONG_DON_VI' && route.userId === me.userId;
     }
-    if (!responsible.includes(me.userId)) continue;
-    const employee = await prisma.employee.findUnique({ where: { id: card.employeeId! }, select: { fullName: true, userId: true } });
+    if (!mine) continue;
     const whose = employee?.userId === me.userId ? 'của bạn' : `của ${employee?.fullName ?? 'nhân viên'}`;
     const fromIso = card.fromDate.toISOString().slice(0, 10);
     out.push({
