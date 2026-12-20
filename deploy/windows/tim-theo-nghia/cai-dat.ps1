@@ -8,9 +8,10 @@
 # (docs/32). Không tải gì khác, không gửi tệp của kho hồ sơ ra ngoài.
 param([switch]$NangCap)
 $ErrorActionPreference = 'Continue'
-$CaiDatBan = '3'
+$CaiDatBan = '4'
 $Cfg = 'D:\xaylap368-demo-cau-hinh'; $Base = 'D:\xaylap368-tim-theo-nghia'
 $log = "$Cfg\log\tim-theo-nghia.txt"; $state = "$Cfg\log\tim-theo-nghia-trang-thai.json"; $lic = "$Cfg\log\tim-theo-nghia-giay-phep"
+$env:PYTHONIOENCODING = 'utf-8'; $env:PYTHONUTF8 = '1'   # in tiếng Việt qua ống dẫn, tránh lỗi 'charmap'
 $env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')
 function Ghi($m) { "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') $m" | Add-Content $log -Encoding UTF8 }
 function TrangThai($buoc, $them) {
@@ -32,12 +33,18 @@ function ThongTinCard {
   $c = Get-Command nvidia-smi -ErrorAction SilentlyContinue
   if ($c) { $exe = $c.Source }
   else {
-    foreach ($p in @("$env:WINDIR\System32\nvidia-smi.exe", "$env:ProgramFiles\NVIDIA Corporation\NVSMI\nvidia-smi.exe", "$env:WINDIR\System32\DriverStore\FileRepository")) {
+    # PowerShell 32 bit thấy System32 thành SysWOW64, nên thử cả Sysnative.
+    foreach ($p in @("$env:WINDIR\Sysnative\nvidia-smi.exe", "$env:WINDIR\System32\nvidia-smi.exe", "$env:ProgramFiles\NVIDIA Corporation\NVSMI\nvidia-smi.exe", "$env:WINDIR\Sysnative\DriverStore\FileRepository", "$env:WINDIR\System32\DriverStore\FileRepository")) {
       if ($p -like '*FileRepository') { $f = Get-ChildItem $p -Filter nvidia-smi.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1; if ($f) { $exe = $f.FullName; break } }
       elseif (Test-Path $p) { $exe = $p; break }
     }
   }
-  if (-not $exe) { return $null }
+  if (-not $exe) {
+    # Không chạy được nvidia-smi nhưng Windows vẫn liệt kê card NVIDIA: trả tên card, bước kiểm torch (--kiem-thiet-bi) sẽ quyết định.
+    $v = Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | Where-Object { $_.Name -like '*NVIDIA*' } | Select-Object -First 1
+    if ($v) { return "$($v.Name) (driver $($v.DriverVersion), theo Windows)" }
+    return $null
+  }
   try {
     $o = & $exe --query-gpu=name,driver_version,memory.total --format=csv,noheader 2>$null | Select-Object -First 1
     if ($LASTEXITCODE -eq 0 -and $o) { return "$o".Trim() }
@@ -47,7 +54,7 @@ function ThongTinCard {
 # Cài torch bản CUDA chính thức (thử cu130, cu129, cu128); card chạy được thì giữ, không thì cài lại bản CPU. Trả 'cuda' hoặc 'cpu'.
 function CaiTorchTheoCard($vpy) {
   $card = ThongTinCard
-  if (-not $card) { Ghi 'Khong thay card NVIDIA (nvidia-smi): giu torch ban CPU.'; return 'cpu' }
+  if (-not $card) { Ghi 'Khong thay card NVIDIA (nvidia-smi va Win32_VideoController): giu torch ban CPU.'; return 'cpu' }
   Ghi "Thay card: $card. Cai torch ban CUDA."
   $kiem = & $vpy "$Base\may-nhung.py" --kiem-thiet-bi 2>$null | Select-Object -Last 1
   if ($LASTEXITCODE -eq 0) { Ghi "torch hien tai da dung duoc card: $kiem"; return 'cuda' }
