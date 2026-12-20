@@ -8,7 +8,7 @@
 # (docs/32). Không tải gì khác, không gửi tệp của kho hồ sơ ra ngoài.
 param([switch]$NangCap)
 $ErrorActionPreference = 'Continue'
-$CaiDatBan = '2'
+$CaiDatBan = '3'
 $Cfg = 'D:\xaylap368-demo-cau-hinh'; $Base = 'D:\xaylap368-tim-theo-nghia'
 $log = "$Cfg\log\tim-theo-nghia.txt"; $state = "$Cfg\log\tim-theo-nghia-trang-thai.json"; $lic = "$Cfg\log\tim-theo-nghia-giay-phep"
 $env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')
@@ -20,6 +20,7 @@ function TrangThai($buoc, $them) {
     $o.ramTongGb = [math]::Round($os.TotalVisibleMemorySize / 1MB, 1); $o.ramTrongGb = [math]::Round($os.FreePhysicalMemory / 1MB, 1)
     $o.oDTrongGb = [math]::Round((Get-PSDrive D).Free / 1GB, 1)
     $o.cpu = (Get-CimInstance Win32_Processor | Select-Object -First 1).Name
+    $o.cardHeThong = ((Get-CimInstance Win32_VideoController | ForEach-Object { "$($_.Name) (driver $($_.DriverVersion))" }) -join '; ')
   } catch {}
   if ($them) { foreach ($k in $them.Keys) { $o[$k] = $them[$k] } }
   $o | ConvertTo-Json | Set-Content $state -Encoding UTF8
@@ -29,7 +30,13 @@ function TienTrinh { Get-CimInstance Win32_Process -Filter "Name='python.exe' OR
 function ThongTinCard {
   $exe = $null
   $c = Get-Command nvidia-smi -ErrorAction SilentlyContinue
-  if ($c) { $exe = $c.Source } elseif (Test-Path "$env:WINDIR\System32\nvidia-smi.exe") { $exe = "$env:WINDIR\System32\nvidia-smi.exe" }
+  if ($c) { $exe = $c.Source }
+  else {
+    foreach ($p in @("$env:WINDIR\System32\nvidia-smi.exe", "$env:ProgramFiles\NVIDIA Corporation\NVSMI\nvidia-smi.exe", "$env:WINDIR\System32\DriverStore\FileRepository")) {
+      if ($p -like '*FileRepository') { $f = Get-ChildItem $p -Filter nvidia-smi.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1; if ($f) { $exe = $f.FullName; break } }
+      elseif (Test-Path $p) { $exe = $p; break }
+    }
+  }
   if (-not $exe) { return $null }
   try {
     $o = & $exe --query-gpu=name,driver_version,memory.total --format=csv,noheader 2>$null | Select-Object -First 1
@@ -120,7 +127,9 @@ try {
   # 5. Đo thời gian thật (tiến trình chính đã dừng nếu vừa đổi torch; tim-theo-nghia.ps1 bật lại ở lượt sau).
   TrangThai 'do-thoi-gian' $null
   $env:HF_HOME = "$Base\mo-hinh"; $env:HF_HUB_OFFLINE = '1'
-  $do = & $vpy "$Base\may-nhung.py" --do-thoi-gian 2>$null | Select-Object -Last 1
+  $raDo = & $vpy "$Base\may-nhung.py" --do-thoi-gian 2>&1 | ForEach-Object { "$_" }
+  $do = $raDo | Where-Object { $_ -like '{*' } | Select-Object -Last 1
+  if (-not $do) { $raDo | Select-Object -Last 3 | ForEach-Object { Ghi "do thoi gian loi: $_" } }
   Ghi "Do thoi gian ($thietBi): $do"
   Set-Content "$Base\.da-cai" (Get-Date -Format s)
   # Ghi bản cài cả khi card không dùng được, để không tải lại torch (vài GB) mỗi 15 phút; muốn thử lại thì xóa tệp này.
