@@ -19,6 +19,7 @@ import type { PrismaService } from '../../prisma/prisma.service.js';
 import { loadDocAccess, visibleDocumentsWhere, type DocAccess, type StoreFolderRow } from '../access.js';
 import { docTypes, generalConfig } from '../config.js';
 import { searchDictionary } from './dictionary.js';
+import { minScoreOf } from '../semantic/config.js';
 import { activeEmbeddingProvider, DIARY_ENTITY } from '../semantic/indexer.js';
 import { scopeSqlProjectIds } from '../../access/project-scope.js';
 import { normalizeVector, type SegmentKind } from '../semantic/provider.js';
@@ -291,7 +292,15 @@ interface SemanticRow {
  * Đoạn khớp nghĩa tốt nhất của mỗi tài liệu TRONG tập `ids` (đã lọc quyền), chỉ trên tệp phiên bản mới nhất, bỏ tài liệu đã hủy tệp,
  * chỉ so với véc-tơ cùng mô hình, cùng số chiều. Điểm dưới ngưỡng không tính.
  */
-async function semanticRank(prisma: PrismaService, ids: string[], vector: number[], model: string, minScore: number, limit: number): Promise<SemanticRow[]> {
+async function semanticRank(
+  prisma: PrismaService,
+  ids: string[],
+  vector: number[],
+  model: string,
+  minScore: number,
+  limit: number,
+  minImageScore = minScore,
+): Promise<SemanticRow[]> {
   return prisma.$queryRaw<SemanticRow[]>`
     WITH latest AS (
       SELECT d."id", a."id" AS "attachmentId"
@@ -302,15 +311,21 @@ async function semanticRank(prisma: PrismaService, ids: string[], vector: number
       JOIN "Attachment" a ON a."entityType" = 'ProjectDocumentVersion' AND a."entityId" = lv."id"
       WHERE d."id" = ANY(${ids}::uuid[]) AND d."disposalStatus" <> 'DA_HUY_TEP'
     ),
-    seg AS (
-      SELECT DISTINCT ON (l."id") l."id", e."attachmentId", e."kind"::text AS "kind", e."pageNumber", e."startMs", e."endMs",
+    scored AS (
+      SELECT l."id", e."attachmentId", e."kind"::text AS "kind", e."pageNumber", e."startMs", e."endMs",
         xl_dot(e."vector", ${vector}::double precision[]) AS "score"
       FROM latest l
       JOIN "FileEmbedding" e ON e."attachmentId" = l."attachmentId"
       WHERE e."model" = ${model} AND e."dim" = ${vector.length}
-      ORDER BY l."id", "score" DESC NULLS LAST, e."pageNumber" ASC NULLS LAST, e."startMs" ASC NULLS LAST
+    ),
+    -- M28-13c: ngưỡng theo loại đoạn (ảnh, cảnh video so chữ với hình nên điểm thấp hơn chữ – chữ), lọc trước khi chọn đoạn tốt nhất.
+    seg AS (
+      SELECT DISTINCT ON (s."id") s.*
+      FROM scored s
+      WHERE s."score" >= CASE WHEN s."kind" IN ('ANH', 'VIDEO') THEN ${minImageScore / 10_000}::double precision ELSE ${minScore / 10_000}::double precision END
+      ORDER BY s."id", s."score" DESC NULLS LAST, s."pageNumber" ASC NULLS LAST, s."startMs" ASC NULLS LAST
     )
-    SELECT * FROM seg WHERE "score" >= ${minScore / 10_000} ORDER BY "score" DESC, "id" LIMIT ${limit}
+    SELECT * FROM seg ORDER BY "score" DESC, "id" LIMIT ${limit}
   `;
 }
 
@@ -487,7 +502,7 @@ export async function searchDiaryPhotos(prisma: PrismaService, me: UserContext, 
       ORDER BY a."id", "score" DESC NULLS LAST
     )
     SELECT seg.*, p."name" AS "tenDuAn" FROM seg JOIN "Project" p ON p."id" = seg."duAnId"
-    WHERE seg."score" >= ${active.config.diemToiThieu / 10_000}
+    WHERE seg."score" >= ${minScoreOf(active.config, 'ANH') / 10_000}
     ORDER BY seg."score" DESC, seg."tepId"
     LIMIT ${MAX_DIARY_PHOTOS}
   `;
@@ -536,7 +551,9 @@ async function searchStoreDocuments(
     try {
       const vector = normalizeVector(await active.provider.embedQuery(queryText));
       if (vector) {
-        semantic = await semanticRank(prisma, visibleIds, vector, active.provider.model, active.config.diemToiThieu, active.config.soKetQuaNghiaToiDa);
+        semantic = await semanticRank(
+          prisma, visibleIds, vector, active.provider.model, active.config.diemToiThieu, active.config.soKetQuaNghiaToiDa, minScoreOf(active.config, 'ANH'),
+        );
         semanticProvider = active.provider.code;
       }
     } catch {

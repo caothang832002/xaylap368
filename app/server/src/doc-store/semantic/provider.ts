@@ -132,11 +132,30 @@ const SEGMENT_KINDS: readonly SegmentKind[] = ['TRANG', 'ANH', 'AM_THANH', 'VIDE
 const QUERY_TIMEOUT_MS = 15_000;
 const FILE_TIMEOUT_MS = 30 * 60_000;
 
+/**
+ * M28-13c: tiến trình mô hình KHÔNG TRẢ LỜI (chưa chạy, đang nạp mô hình — trên máy demo mất 20–270 giây sau mỗi lần khởi động, hoặc vừa
+ * dừng để nâng cấp). Khác lỗi của chính tệp: hàng đợi để việc nằm chờ, không đốt số lần thử (trước đây ba lần thử trong ba phút lúc tiến
+ * trình đang nạp làm việc thành LỖI vĩnh viễn).
+ */
+export class ProviderUnavailableError extends Error {
+  constructor(message = 'Tiến trình mô hình chưa trả lời (chưa chạy hoặc đang nạp mô hình).') {
+    super(message);
+    this.name = 'ProviderUnavailableError';
+  }
+}
+
 async function postJson(url: string, init: RequestInit, timeoutMs: number): Promise<unknown> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(url, { ...init, signal: controller.signal, redirect: 'error' });
+    let res: Response;
+    try {
+      res = await fetch(url, { ...init, signal: controller.signal, redirect: 'error' });
+    } catch (error) {
+      // Không kết nối được (fetch ném TypeError, ví dụ ECONNREFUSED). Hết giờ chờ (AbortError) vẫn là lỗi thường của việc.
+      if (error instanceof TypeError) throw new ProviderUnavailableError();
+      throw error;
+    }
     if (!res.ok) throw new Error(`Tiến trình mô hình trả lỗi ${res.status}.`);
     return await res.json();
   } finally {

@@ -14,6 +14,9 @@
 #   - ảnh, khung hình video: clip-ViT-B-32 (sentence-transformers, trọng số OpenAI CLIP, MIT)
 #   - ghi âm: faster-whisper "small" (MIT) chuyển lời thành chữ theo đoạn 30–60 giây rồi nhúng như chữ (nạp khi cần lần đầu).
 # Trang PDF: chữ của trang do máy chủ gửi qua /nhung-nhieu-cau (đã trích ở M28-6), nên /nhung-tep với TRANG trả rỗng.
+# M28-13c (20/12/2026): máy có card NVIDIA và torch bản CUDA (cai-dat.ps1 cài khi có nvidia-smi) thì chạy hai mô hình CLIP trên card
+# ('cuda'), có thử nhỏ lúc nạp; lỗi thì quay về CPU và ghi nhật ký. Ép thiết bị bằng biến THIET_BI_MO_HINH=cpu|cuda. Ghi âm (faster-whisper)
+# vẫn chạy CPU (bản CUDA cần thêm thư viện cuBLAS/cuDNN riêng). /suc-khoe trả thêm "thietBi" và "gpu".
 import io
 import json
 import os
@@ -37,6 +40,8 @@ _text = None
 _image = None
 _whisper = None
 _label_cache = {}
+_device = 'cpu'
+_gpu = None
 
 # AI-3c: câu mở đầu ghép trước mô tả nhãn, và câu "không có lỗi" làm mốc so sánh.
 LABEL_PREFIX = 'Ảnh chụp ở công trường xây dựng: '
@@ -58,12 +63,52 @@ def ghi(msg):
             pass
 
 
+def pick_device():
+    # 'cuda' khi có card và torch bản CUDA chạy được một phép tính nhỏ; còn lại 'cpu'.
+    global _gpu
+    want = os.environ.get('THIET_BI_MO_HINH', 'auto').strip().lower()
+    if want == 'cpu':
+        return 'cpu'
+    try:
+        import torch
+        if not torch.cuda.is_available():
+            if want == 'cuda':
+                ghi('THIET_BI_MO_HINH=cuda nhưng torch không thấy card (torch ' + torch.__version__ + '), dùng CPU.')
+            return 'cpu'
+        x = torch.ones((64, 64), device='cuda')
+        float((x @ x).sum().item())
+        _gpu = torch.cuda.get_device_name(0)
+        return 'cuda'
+    except Exception as exc:  # noqa: BLE001
+        ghi(f'Không dùng được card đồ họa, dùng CPU: {exc!r}')
+        return 'cpu'
+
+
+def load_models(device):
+    from sentence_transformers import SentenceTransformer
+    text = SentenceTransformer(TEXT_MODEL, device=device)
+    image = SentenceTransformer(IMAGE_MODEL, device=device)
+    # Thử nhỏ trên đúng thiết bị: lỗi ở đây (thiếu nhân CUDA cho card mới...) thì quay về CPU.
+    text.encode(['thử'], normalize_embeddings=True)
+    from PIL import Image
+    image.encode([Image.new('RGB', (64, 64), (128, 128, 128))], normalize_embeddings=True)
+    return text, image
+
+
 def models():
-    global _text, _image
+    global _text, _image, _device
     if _text is None:
-        from sentence_transformers import SentenceTransformer
-        _text = SentenceTransformer(TEXT_MODEL, device='cpu')
-        _image = SentenceTransformer(IMAGE_MODEL, device='cpu')
+        device = pick_device()
+        try:
+            _text, _image = load_models(device)
+        except Exception as exc:  # noqa: BLE001
+            if device == 'cpu':
+                raise
+            ghi(f'Nạp mô hình trên card lỗi, quay về CPU: {exc!r}')
+            device = 'cpu'
+            _text, _image = load_models(device)
+        _device = device
+        ghi(f'Thiết bị mô hình: {_device}' + (f' ({_gpu})' if _device == 'cuda' and _gpu else ''))
     return _text, _image
 
 
@@ -240,7 +285,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if urlparse(self.path).path == '/suc-khoe':
-            return self._send(200, {'ok': True, 'moHinh': MODEL_NAME, 'daNap': _text is not None})
+            return self._send(200, {'ok': True, 'moHinh': MODEL_NAME, 'daNap': _text is not None, 'thietBi': _device,
+                                    'gpu': _gpu if _device == 'cuda' else None})
         return self._send(404, {'loi': 'Không có đường này.'})
 
     def do_POST(self):
@@ -314,6 +360,12 @@ def main():
 
 
 if __name__ == '__main__':
+    if len(sys.argv) > 1 and sys.argv[1] == '--kiem-thiet-bi':
+        # M28-13c: cai-dat.ps1 hỏi sau khi cài torch bản CUDA. Mã thoát 0 = card dùng được, 2 = chỉ CPU.
+        import torch
+        dev = pick_device()
+        print(json.dumps({'torch': torch.__version__, 'cuda': getattr(torch.version, 'cuda', None), 'thietBi': dev, 'gpu': _gpu}))
+        sys.exit(0 if dev == 'cuda' else 2)
     if len(sys.argv) > 1 and sys.argv[1] == '--do-thoi-gian':
         # Đo thời gian thật cho docs/61 mục 9 điểm 14: 64 câu tiếng Việt, 16 ảnh màu tổng hợp.
         from PIL import Image
@@ -322,6 +374,7 @@ if __name__ == '__main__':
         t = time.time(); embed_texts(cau); text_s = time.time() - t
         imgs = [Image.new('RGB', (1024, 768), (i * 15 % 255, 120, 200)) for i in range(16)]
         t = time.time(); embed_images(imgs); img_s = time.time() - t
-        print(json.dumps({'napMoHinhGiay': round(load, 1), 'cauMoiGiay': round(64 / text_s, 1), 'anhMoiGiay': round(16 / img_s, 1), 'soChieu': len(embed_texts(['thử'])[0])}))
+        print(json.dumps({'napMoHinhGiay': round(load, 1), 'cauMoiGiay': round(64 / text_s, 1), 'anhMoiGiay': round(16 / img_s, 1),
+                          'soChieu': len(embed_texts(['thử'])[0]), 'thietBi': _device, 'gpu': _gpu if _device == 'cuda' else None}))
     else:
         main()

@@ -28,6 +28,11 @@ export const TimTheoNghiaInput = z
     gioChay: z.object({ tu: timeOfDay, den: timeOfDay }).strict(),
     soDoanToiDaMoiTep: z.number().int().min(1).max(20_000),
     diemToiThieu: z.number().int().min(0).max(10_000),
+    /**
+     * M28-13c: điểm tối thiểu riêng cho đoạn ẢNH và CẢNH VIDEO (so câu chữ với hình). Mô hình chữ – ảnh (CLIP) cho độ giống chữ–ảnh thấp
+     * hơn hẳn chữ–chữ (ảnh đúng nghĩa thường chỉ 0,25–0,33), nên dùng chung ngưỡng chữ thì ảnh không bao giờ ra. Trống = dùng `diemToiThieu`.
+     */
+    diemToiThieuAnh: z.number().int().min(0).max(10_000).optional(),
     /** Số tài liệu khớp nghĩa tối đa đưa vào xếp hạng lai mỗi lượt tìm. */
     soKetQuaNghiaToiDa: z.number().int().min(1).max(1000),
     /** M28-13d: lập chỉ mục cả ảnh hiện trường đính kèm nhật ký thi công M2 (chỉ đuôi ảnh có trong `loaiTep`). Cấu hình cũ chưa có → bật. */
@@ -81,6 +86,11 @@ export function acceptedTimTheoNghia(value: unknown): Prisma.InputJsonValue {
   }
   if (body.bat && !body.diaChi) throw new BadRequestException('Muốn bật tìm theo nghĩa phải ghi địa chỉ tiến trình mô hình đã cài trên máy chủ.');
   return { ...body, loaiTep: [...new Set(body.loaiTep)] } as unknown as Prisma.InputJsonValue;
+}
+
+/** M28-13c: điểm tối thiểu (0–10.000) theo loại đoạn: ảnh, cảnh video dùng `diemToiThieuAnh` nếu có. */
+export function minScoreOf(config: Pick<TimTheoNghiaConfig, 'diemToiThieu' | 'diemToiThieuAnh'>, kind: 'TRANG' | 'ANH' | 'AM_THANH' | 'VIDEO'): number {
+  return (kind === 'ANH' || kind === 'VIDEO') && config.diemToiThieuAnh !== undefined ? config.diemToiThieuAnh : config.diemToiThieu;
 }
 
 /** Đuôi tệp (chữ thường, không dấu chấm). */

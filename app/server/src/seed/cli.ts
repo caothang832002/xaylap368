@@ -27,6 +27,7 @@ import { fetchSender, loadCameraWeek } from './fake-camera-loader.js';
 import { loadSafetyTraining } from './fake-safety-loader.js';
 import { loadBidOpportunities } from './fake-bids-loader.js';
 import { replaceOldFakePhotos } from './fake-site-photos.js';
+import { addFakeDiaryPhotos } from './fake-diary-photos.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_FILE = resolve(here, '../../../../data/gia-lap/m1-du-an-cau-duong.json');
@@ -61,6 +62,12 @@ async function main(): Promise<void> {
     if (process.env.SEED_THAY_ANH !== 'khong') {
       const thay = await replaceOldFakePhotos(prisma, { log: (m) => console.log(`  ${m}`) });
       if (thay.tep) console.log(`Đã đổi ${thay.tep} ảnh giả lập cũ sang ảnh công trường mới (${thay.banGhi} bản ghi đính kèm).`);
+    }
+    // M28-13c: nhật ký giả lập đã xác nhận chưa có ảnh nào nên tìm theo nghĩa trên demo không có ảnh để lập chỉ mục — gắn vài ảnh công
+    // trường giả lập vào nhật ký mới nhất của một số dự án. Chạy lại không thêm. SEED_ANH_NHAT_KY=khong để tắt.
+    if (process.env.SEED_ANH_NHAT_KY !== 'khong') {
+      const anh = await addFakeDiaryPhotos(prisma, { log: (m) => console.log(`  ${m}`) });
+      if (anh.anh) console.log(`Đã gắn ${anh.anh} ảnh công trường giả lập vào ${anh.nhatKy} nhật ký của ${anh.duAn} dự án (để tìm theo nghĩa có ảnh nhật ký).`);
     }
     // Tài khoản nạp dữ liệu: quản trị giả lập, tạo thẳng trong CSDL nếu chưa có.
     const adminName = 'nap-du-lieu.gialap';

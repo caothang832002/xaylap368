@@ -6,7 +6,7 @@ import { CurrentUser } from '../../auth/auth.guard.js';
 import { requirePermission } from '../../common/guards.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { timTheoNghiaConfig } from './config.js';
-import { activeEmbeddingProvider, enqueueMissingEmbeddings, inIndexWindow, runEmbeddingQueue } from './indexer.js';
+import { activeEmbeddingProvider, BACKFILL_KEY, enqueueMissingEmbeddings, inIndexWindow, requeueFailedOnce, runEmbeddingQueue } from './indexer.js';
 
 @Controller()
 export class SemanticSearchController {
@@ -17,9 +17,12 @@ export class SemanticSearchController {
     requirePermission(me, 'KHO_HO_SO_CAU_HINH', null);
     const config = await timTheoNghiaConfig(this.prisma);
     const active = await activeEmbeddingProvider(this.prisma);
-    const [byStatus, segments, errors] = await Promise.all([
+    const [byStatus, segments, byKind, backfill, errors] = await Promise.all([
       this.prisma.embeddingJob.groupBy({ by: ['status'], _count: { _all: true } }),
       this.prisma.fileEmbedding.count(),
+      // M28-13c: số đoạn theo loại (trang, ảnh, đoạn ghi âm, cảnh video) và dấu lập bù.
+      this.prisma.fileEmbedding.groupBy({ by: ['kind'], _count: { _all: true } }),
+      this.prisma.appSetting.findUnique({ where: { key: BACKFILL_KEY } }),
       this.prisma.embeddingJob.findMany({
         where: { status: 'LOI' },
         orderBy: { finishedAt: 'desc' },
@@ -36,6 +39,8 @@ export class SemanticSearchController {
       moHinh: config.moHinh,
       viec: { cho: count('CHO'), dangChay: count('DANG_CHAY'), xong: count('XONG'), loi: count('LOI') },
       soDoan: segments,
+      soDoanTheoLoai: Object.fromEntries(byKind.map((row) => [row.kind, row._count._all])),
+      lapBu: backfill?.value ?? null,
       loiGanNhat: errors.map((row) => ({ tepId: row.attachmentId, tenTep: row.attachment.fileName, loi: row.error, luc: row.finishedAt })),
       thongBao: active ? null : 'Tìm theo nghĩa chưa chạy: chưa bật, chưa cài tiến trình mô hình trên máy chủ, hoặc chức năng AI đang tắt. Tìm toàn văn vẫn chạy bình thường.',
     };
@@ -47,6 +52,7 @@ export class SemanticSearchController {
     requirePermission(me, 'KHO_HO_SO_CAU_HINH', null);
     const active = await activeEmbeddingProvider(this.prisma);
     if (!active) return { xepViec: 0, daChay: 0, thongBao: 'Tìm theo nghĩa chưa chạy: chưa bật hoặc chưa cài tiến trình mô hình trên máy chủ.' };
+    await requeueFailedOnce(this.prisma);
     const queued = await enqueueMissingEmbeddings(this.prisma);
     const summary = await runEmbeddingQueue(this.prisma, new Date());
     return { xepViec: queued, daChay: summary.processed, xong: summary.done, loi: summary.failed, thuLai: summary.retried, thongBao: null };
