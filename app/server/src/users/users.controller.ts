@@ -4,7 +4,8 @@ import { BadRequestException, Body, ConflictException, Controller, Delete, Forbi
 import { z } from 'zod';
 import { AccessLogService } from '../access/access-log.service.js';
 import { EXTERNAL_ROLE_LABELS, EXTERNAL_ROLES, isExternalRole } from '../access/external-access.js';
-import { GRANTABLE_PERMISSIONS } from '../access/permissions.js';
+import { GRANT_COMPANIONS, GRANTABLE_PERMISSIONS, type Permission } from '../access/permissions.js';
+import { expandUserAssignments } from '../access/region-scope.js';
 import { REGION_UNIT_TYPES } from '../access/region-scope.js';
 import type { UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
@@ -118,8 +119,28 @@ export class UsersController {
     if (!assignment) throw new NotFoundException('Không tìm thấy vai trò cần gỡ.');
     await this.prisma.roleAssignment.delete({ where: { id: assignment.id } });
     await this.accessLog.recordPermissionChange(me, 'GO_VAI_TRO', user, { vaiTro: assignment.role, ...(assignment.orgUnitId ? { donViId: assignment.orgUnitId } : {}) }, assignment.projectId);
+    if (assignment.role === 'DOI_TRUONG') await this.dropTeamPurchaseGrants(me, user);
     await onRoleChanged(this.prisma, id, assignment.projectId, me.userId);
     return { daGo: true };
+  }
+
+  private async teamProjects(userId: string): Promise<Set<string>> {
+    const rows = await this.prisma.roleAssignment.findMany({ where: { userId, role: 'DOI_TRUONG' }, select: { userId: true, role: true, projectId: true, orgUnitId: true } });
+    return new Set((await expandUserAssignments(this.prisma, rows)).map((r) => r.projectId).filter((p): p is string => p !== null));
+  }
+
+  private async leadsTeamAt(userId: string, projectId: string): Promise<boolean> {
+    return (await this.teamProjects(userId)).has(projectId);
+  }
+
+  /** M32-15c: thôi làm đội trưởng của dự án thì quyền lập đơn mua cấp riêng ở dự án đó hết theo, có ghi nhật ký. */
+  private async dropTeamPurchaseGrants(me: UserContext, user: { id: string; username: string }): Promise<void> {
+    const still = await this.teamProjects(user.id);
+    const grants = await this.prisma.permissionGrant.findMany({ where: { userId: user.id, permission: 'DON_MUA_LAP' } });
+    for (const grant of grants.filter((g) => !still.has(g.projectId))) {
+      await this.prisma.permissionGrant.deleteMany({ where: { userId: user.id, projectId: grant.projectId, permission: { in: ['DON_MUA_LAP', ...(GRANT_COMPANIONS.DON_MUA_LAP ?? [])] } } });
+      await this.accessLog.recordPermissionChange(me, 'THU_QUYEN_RIENG', user, { quyen: 'DON_MUA_LAP' }, grant.projectId);
+    }
   }
 
   @Post('nguoi-dung/:id/quyen-cap-rieng')
@@ -130,11 +151,19 @@ export class UsersController {
     // M8-2: tài khoản ngoài không được cấp riêng quyền xem đơn giá giao thầu, giá kho.
     if (user.external) throw new BadRequestException('Không cấp quyền riêng cho tài khoản ngoài.');
     await this.ensureProject(input.duAnId);
-    const grant = await this.prisma.permissionGrant.upsert({
-      where: { userId_projectId_permission: { userId: id, projectId: input.duAnId, permission: input.quyen } },
-      create: { userId: id, projectId: input.duAnId, permission: input.quyen, grantedById: me.userId },
-      update: {},
-    });
+    // M32-15c: quyền lập đơn mua chỉ cấp cho đội trưởng của chính dự án (bậc "đội tự quyết" cũng chỉ nhận đội trưởng của dự án).
+    if (input.quyen === 'DON_MUA_LAP' && !(await this.leadsTeamAt(id, input.duAnId))) {
+      throw new BadRequestException('Chỉ cấp quyền lập đơn mua cho đội trưởng của chính dự án này. Hãy gán vai trò Đội trưởng ở dự án trước.');
+    }
+    const [grant] = await this.prisma.$transaction(
+      [input.quyen, ...(GRANT_COMPANIONS[input.quyen as Permission] ?? [])].map((permission) =>
+        this.prisma.permissionGrant.upsert({
+          where: { userId_projectId_permission: { userId: id, projectId: input.duAnId, permission } },
+          create: { userId: id, projectId: input.duAnId, permission, grantedById: me.userId },
+          update: {},
+        }),
+      ),
+    );
     await this.accessLog.recordPermissionChange(me, 'CAP_QUYEN_RIENG', user, { quyen: input.quyen }, input.duAnId);
     return grant;
   }
@@ -145,7 +174,9 @@ export class UsersController {
     const user = await this.userOr404(id);
     const grant = zUuid.safeParse(grantId).success ? await this.prisma.permissionGrant.findFirst({ where: { id: grantId, userId: id } }) : null;
     if (!grant) throw new NotFoundException('Không tìm thấy quyền cần thu.');
-    await this.prisma.permissionGrant.delete({ where: { id: grant.id } });
+    // Quyền đi kèm thu cùng quyền chính; thu riêng quyền đi kèm thì quyền chính cũng hết.
+    const main = (Object.keys(GRANT_COMPANIONS) as Permission[]).find((p) => p === grant.permission || GRANT_COMPANIONS[p]?.includes(grant.permission as Permission));
+    await this.prisma.permissionGrant.deleteMany({ where: { userId: id, projectId: grant.projectId, permission: { in: main ? [main, ...(GRANT_COMPANIONS[main] ?? [])] : [grant.permission] } } });
     await this.accessLog.recordPermissionChange(me, 'THU_QUYEN_RIENG', user, { quyen: grant.permission }, grant.projectId);
     await evictLostObjectAccess(this.prisma, id, me.userId);
     return { daThu: true };

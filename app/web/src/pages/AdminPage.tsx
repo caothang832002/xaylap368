@@ -7,6 +7,7 @@
 //   khoản đó khóa vĩnh viễn nên không còn nút gán vai trò, đặt lại mật khẩu, mở khóa, gia hạn.
 // M21-11b: thẻ Sản lượng (AdminOutputConfig.tsx) — cấu hình sanLuong, hao hụt cho phép (SAN_LUONG_CAU_HINH).
 // M32-6: thẻ Cấu hình mẫu, Mã công trình (AdminConfigTemplates.tsx) — CAU_HINH_MAU_NAP.
+// M32-15c: cấp và thu quyền lập đơn mua của đội trưởng theo từng dự án (thẻ Người dùng).
 // M12-7c: thẻ Chi phí, lịch (AdminCostConfig.tsx) — khoản mục, cấu hình chi phí, lịch làm việc (CHI_PHI_CAU_HINH).
 // Giao diện không tự quyết quyền: mọi thao tác do máy chủ kiểm và từ chối; thẻ chỉ ẩn bớt cho gọn.
 // M32-8b: thẻ Bố cục báo cáo (ReportLayoutAdmin.tsx) — bố cục Excel/màn hình của báo cáo dựng sẵn (BAO_CAO_MAU_SUA).
@@ -14,7 +15,7 @@
 import { useState, type ReactNode } from 'react';
 import { api } from '../api';
 import {
-  accessLogQuery, ADMIN_TAB_LABELS, deniedAdminTabText, detailText, EMPTY_LOG_FILTERS, EXTERNAL_ROLE_CODES, formatDateTime, scopeText, visibleAdminTabs,
+  accessLogQuery, ADMIN_TAB_LABELS, deniedAdminTabText, detailText, GRANT_LABELS, grantableOrderProjects, isTeamLead, ORDER_GRANT, shownGrants, EMPTY_LOG_FILTERS, EXTERNAL_ROLE_CODES, formatDateTime, scopeText, visibleAdminTabs,
   type AccessLogFilters, type AccessLogPage, type AccessLogRow, type AdminTab, type ExternalRoleOption, type ExternalUserRow, type ProjectOption, type ScopeSetting, type UserRow,
 } from '../admin/model';
 import { ActionButton, errorText, Status, useLoad, type Me } from '../components/common';
@@ -144,7 +145,7 @@ function LockButtons({ user, isSelf, onLock, onDone }: { user: UserRow; isSelf: 
 
 // ------------------------------------------------------------ Thẻ Người dùng
 
-type UserDialog = { kind: 'khoa' | 'vai-tro' | 'mat-khau'; user: UserRow } | null;
+type UserDialog = { kind: 'khoa' | 'vai-tro' | 'mat-khau' | 'lap-don-mua'; user: UserRow } | null;
 
 function AssignRoleDialog({ user, projects, onClose, onDone }: { user: UserRow; projects: readonly ProjectOption[]; onClose: () => void; onDone: () => void }) {
   const [role, setRole] = useState('');
@@ -164,6 +165,27 @@ function AssignRoleDialog({ user, projects, onClose, onDone }: { user: UserRow; 
         <option value="">Toàn công ty</option>
         <ProjectOptions projects={projects} />
       </SelectInput>
+    </FormDialog>
+  );
+}
+
+/** M32-15c: cấp quyền lập đơn mua cho đội trưởng ở từng dự án. Máy chủ kiểm lại người này có là đội trưởng của dự án không. */
+function GrantOrderDialog({ user, projects, onClose, onDone }: { user: UserRow; projects: readonly ProjectOption[]; onClose: () => void; onDone: () => void }) {
+  const open = grantableOrderProjects(user, projects);
+  const [projectId, setProjectId] = useState(open.length === 1 ? open[0].id : '');
+  return (
+    <FormDialog title={`Cấp quyền lập đơn mua cho ${user.username}`} submitLabel="Cấp quyền" onClose={onClose} onDone={onDone} submit={() => api.post(`/nguoi-dung/${user.id}/quyen-cap-rieng`, { duAnId: projectId, quyen: ORDER_GRANT })}>
+      <p>
+        {user.fullName} sẽ lập, trình và xem được đơn mua của dự án, <strong>kể cả giá mua</strong>. Đơn trong hạn mức đội tự quyết được ghi nhận ngay, đơn lớn hơn vẫn phải duyệt.
+      </p>
+      {open.length === 0 ? (
+        <Notice passive>Người này đã có quyền lập đơn mua ở mọi dự án đang làm đội trưởng.</Notice>
+      ) : (
+        <SelectInput label="Dự án" required value={projectId} onChange={(e) => setProjectId(e.target.value)} hint="Chỉ cấp được ở dự án người này làm đội trưởng.">
+          <option value="">— Chọn dự án —</option>
+          <ProjectOptions projects={open} />
+        </SelectInput>
+      )}
     </FormDialog>
   );
 }
@@ -235,6 +257,17 @@ function UsersTab({ me }: { me: (Me & { id?: string }) | null }) {
                 </ActionButton>
               </li>
             ))}
+            {shownGrants(u).map((g) => {
+              const label = `${GRANT_LABELS[g.permission] ?? g.permission} (${scopeText(g.projectId, projects, null)})`;
+              return (
+                <li key={g.id}>
+                  Cấp riêng: {label}{' '}
+                  <ActionButton variant="chu" small confirm={`Thu quyền ${label} của ${u.username}?`} action={() => api.delete(`/nguoi-dung/${u.id}/quyen-cap-rieng/${g.id}`)} onDone={users.reload}>
+                    Thu
+                  </ActionButton>
+                </li>
+              );
+            })}
           </ul>
         ),
     },
@@ -249,6 +282,11 @@ function UsersTab({ me }: { me: (Me & { id?: string }) | null }) {
           <Button variant="chu" small onClick={() => setDialog({ kind: 'vai-tro', user: u })} aria-label={`Gán vai trò cho ${u.username}`}>
             Gán vai trò
           </Button>{' '}
+          {u.active && isTeamLead(u) && (
+            <Button variant="chu" small onClick={() => setDialog({ kind: 'lap-don-mua', user: u })} aria-label={`Cấp quyền lập đơn mua cho ${u.username}`}>
+              Cấp quyền lập đơn mua
+            </Button>
+          )}{' '}
           {u.id !== me?.id && (
             <Button variant="chu" small onClick={() => setDialog({ kind: 'mat-khau', user: u })} aria-label={`Đặt lại mật khẩu cho ${u.username}`}>
               Đặt lại mật khẩu
@@ -267,7 +305,7 @@ function UsersTab({ me }: { me: (Me & { id?: string }) | null }) {
           const internal = list.filter((u) => !u.external);
           return (
             <Card title={`Người dùng trong công ty (${internal.length})`}>
-              <p className="ui-chu-phu">Mọi thay đổi ở đây (thêm tài khoản, gán và gỡ vai trò, khóa, mở khóa, đặt lại mật khẩu) đều được ghi vào nhật ký truy cập.</p>
+              <p className="ui-chu-phu">Mọi thay đổi ở đây (thêm tài khoản, gán và gỡ vai trò, cấp và thu quyền riêng, khóa, mở khóa, đặt lại mật khẩu) đều được ghi vào nhật ký truy cập.</p>
               <PagedDataTable caption="Người dùng trong công ty" columns={columns} rows={internal} rowKey={(u) => u.id} rowTone={(u) => (u.active ? undefined : 'loi')} empty={{ title: 'Chưa có người dùng nào.' }} />
             </Card>
           );
@@ -275,6 +313,7 @@ function UsersTab({ me }: { me: (Me & { id?: string }) | null }) {
       </Status>
       {dialog?.kind === 'khoa' && <LockDialog user={dialog.user} onClose={() => setDialog(null)} onDone={users.reload} />}
       {dialog?.kind === 'vai-tro' && <AssignRoleDialog user={dialog.user} projects={projects} onClose={() => setDialog(null)} onDone={users.reload} />}
+      {dialog?.kind === 'lap-don-mua' && <GrantOrderDialog user={dialog.user} projects={projects} onClose={() => setDialog(null)} onDone={users.reload} />}
       {dialog?.kind === 'mat-khau' && <ResetPasswordDialog user={dialog.user} onClose={() => setDialog(null)} onDone={users.reload} />}
     </>
   );

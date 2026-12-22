@@ -326,3 +326,30 @@ describe('M8-5: thẻ Nhật ký truy cập', () => {
     expect(calls.map((c) => c.url)).toEqual(['/api/toi']);
   });
 });
+
+describe('M32-15c: cấp quyền lập đơn mua cho đội trưởng', () => {
+  const LEAD = user('u-dt', 'doitruong.gl', 'Đội trưởng giả lập', { roles: [{ id: 'r20', role: 'DOI_TRUONG', projectId: 'p1' }] });
+
+  it('nút chỉ có ở đội trưởng, chỉ chọn được dự án đang làm đội trưởng, nói rõ người được cấp thấy giá mua', async () => {
+    const server = mockServer({ '/api/toi': ADMIN, '/api/du-an': PROJECTS, '/api/don-vi': [], '/api/nguoi-dung': [...USERS, LEAD], 'POST /api/nguoi-dung/u-dt/quyen-cap-rieng': { id: 'g1' } });
+    render(<AdminPage tab="nguoi-dung" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Cấp quyền lập đơn mua cho doitruong.gl' }));
+    expect(screen.queryByRole('button', { name: 'Cấp quyền lập đơn mua cho giamdoc.gl' })).toBeNull();
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('kể cả giá mua')).toBeInTheDocument();
+    const select = within(dialog).getByLabelText(/Dự án/);
+    expect(within(select).getAllByRole('option').map((o) => (o as HTMLOptionElement).value)).toEqual(['', 'p1']);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cấp quyền' }));
+    await waitFor(() => expect(bodyOf(server.calls, 'POST', '/api/nguoi-dung/u-dt/quyen-cap-rieng')).toEqual({ duAnId: 'p1', quyen: 'DON_MUA_LAP' }));
+  });
+
+  it('quyền đã cấp hiện một dòng, bấm Thu thì gửi lệnh thu đúng quyền', async () => {
+    vi.stubGlobal('confirm', () => true);
+    const granted = { ...LEAD, grants: [{ id: 'g1', projectId: 'p1', permission: 'DON_MUA_LAP' }, { id: 'g2', projectId: 'p1', permission: 'DON_MUA_XEM' }] };
+    const server = mockServer({ '/api/toi': ADMIN, '/api/du-an': PROJECTS, '/api/don-vi': [], '/api/nguoi-dung': [granted], 'DELETE /api/nguoi-dung/u-dt/quyen-cap-rieng/g1': { daThu: true } });
+    render(<AdminPage tab="nguoi-dung" />);
+    expect(await screen.findAllByText(/Cấp riêng: Lập và xem đơn mua/)).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Thu' }));
+    await waitFor(() => expect(server.calls.some((c) => c.method === 'DELETE' && c.url === '/api/nguoi-dung/u-dt/quyen-cap-rieng/g1')).toBe(true));
+  });
+});

@@ -102,6 +102,26 @@ export interface UserRow {
   grants: { id: string; projectId: string; permission: string }[];
 }
 
+/** M32-15c (docs/67 mục 11 điểm 3): quyền cấp riêng cho một người ở một dự án. */
+export const ORDER_GRANT = 'DON_MUA_LAP';
+export const GRANT_LABELS: Record<string, string> = {
+  DON_MUA_LAP: 'Lập và xem đơn mua',
+  KHO_XEM_GIA: 'Xem giá vật tư trong kho',
+  XEM_DON_GIA_GIAO_THAU: 'Xem đơn giá giao thầu',
+};
+
+/** Quyền đi kèm (xem đơn mua) đã nằm trong nhãn của quyền lập nên không hiện thành dòng riêng. */
+export const shownGrants = (user: UserRow) => (user.grants ?? []).filter((g) => g.permission !== 'DON_MUA_XEM');
+
+export const isTeamLead = (user: UserRow) => user.roles.some((r) => r.role === 'DOI_TRUONG' && (r.projectId || r.orgUnitId));
+
+/** Dự án cấp được: nơi người này làm đội trưởng và chưa được cấp. Đội trưởng gán theo khu vực thì liệt kê mọi dự án, máy chủ kiểm lại. */
+export function grantableOrderProjects(user: UserRow, projects: readonly ProjectOption[]): ProjectOption[] {
+  const lead = user.roles.filter((r) => r.role === 'DOI_TRUONG');
+  const had = new Set((user.grants ?? []).filter((g) => g.permission === ORDER_GRANT).map((g) => g.projectId));
+  return projects.filter((p) => !had.has(p.id) && lead.some((r) => r.orgUnitId || r.projectId === p.id));
+}
+
 export interface ExternalUserRow extends UserRow {
   tenDoiTac: string | null;
   daHetHan: boolean;

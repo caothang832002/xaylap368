@@ -505,8 +505,14 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
 /** Vai trò được thấy toàn bộ dữ liệu dùng chung (đối tác, ngân hàng, sổ bảo lãnh) — mục 5. */
 export const COMPANY_WIDE_SHARED_DATA_ROLES: readonly Role[] = ['QUAN_TRI', 'BAN_GIAM_DOC', 'KE_TOAN_TRUONG'];
 
-/** Quyền được phép cấp riêng cho một người trên một dự án. */
-export const GRANTABLE_PERMISSIONS: readonly Permission[] = ['XEM_DON_GIA_GIAO_THAU', 'KHO_XEM_GIA'];
+/**
+ * Quyền được phép cấp riêng cho một người trên một dự án. M32-15c (docs/67 mục 11 điểm 3): thêm DON_MUA_LAP — chỉ cấp cho đội trưởng của
+ * chính dự án đó, để đội tự quyết đơn mua trong hạn mức; không đổi quyền gốc của vai trò DOI_TRUONG.
+ */
+export const GRANTABLE_PERMISSIONS: readonly Permission[] = ['XEM_DON_GIA_GIAO_THAU', 'KHO_XEM_GIA', 'DON_MUA_LAP'];
+
+/** M32-15c: quyền đi kèm, cấp và thu cùng lúc (lập đơn mua mà không xem được đơn thì không dùng được). */
+export const GRANT_COMPANIONS: Partial<Record<Permission, readonly Permission[]>> = { DON_MUA_LAP: ['DON_MUA_XEM'] };
 
 export function isPermission(value: string): value is Permission {
   return (PERMISSIONS as readonly string[]).includes(value);
