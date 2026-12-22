@@ -1,10 +1,11 @@
 {
-  "xuatLuc": "2026-12-22T04:11:06.505Z",
-  "soPhieu": 20,
+  "xuatLuc": "2026-12-22T04:26:05.133Z",
+  "soPhieu": 21,
   "canTraLoi": [
     "GY-0020",
     "GY-0023",
-    "GY-0025"
+    "GY-0025",
+    "GY-0026"
   ],
   "phieu": [
     {
@@ -126,6 +127,12 @@
       "trangThai": "MO_LAI",
       "loai": "LOI",
       "tieuDe": "Dánh sách các cột ô chức năng nhiều quá, ko ko gọn, ko thuận tiện để sử dụng"
+    },
+    {
+      "ma": "GY-0026",
+      "trangThai": "MOI",
+      "loai": "LOI",
+      "tieuDe": "Bài 7. Mô hình BIM- mục 2 lỗi"
     }
   ]
 }

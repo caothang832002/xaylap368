@@ -1,0 +1,40 @@
+{
+  "ma": "GY-0026",
+  "canTraLoi": true,
+  "loai": "LOI",
+  "tieuDe": "Bài 7. Mô hình BIM- mục 2 lỗi",
+  "noiDung": "bên\r\ncạnh hiện tên cấu kiện bằng\r\ntiếng Việt có dấu (ví dụ dầm\r\nSuper-T nhịp 1)\r\n\r\nZoom lên không thấy  hiện tên cấu kiện",
+  "trangThai": "MOI",
+  "mucUuTien": "P3",
+  "anhHuong": null,
+  "coCachKhac": null,
+  "phienBanSua": null,
+  "soLanMoLai": 0,
+  "lyDoMoLai": null,
+  "haiLong": null,
+  "nguoiGui": {
+    "hoTen": "Pháp chế giả lập",
+    "vaiTro": [
+      "PHAP_CHE"
+    ]
+  },
+  "nguCanh": {
+    "trang": "du-an/20aed689-a7b0-4cc0-bb4e-6ed6c554504b/mo-hinh/d36cfeb4-97ae-4321-b7d2-e24fa0f59a10",
+    "duongDan": "https://368.bonben.us/#/du-an/20aed689-a7b0-4cc0-bb4e-6ed6c554504b/mo-hinh/d36cfeb4-97ae-4321-b7d2-e24fa0f59a10",
+    "trinhDuyet": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36",
+    "manHinh": "1875x995",
+    "phienBan": null
+  },
+  "taoLuc": "2026-12-22T04:17:24.860Z",
+  "hanTraLoi": "2026-12-23T04:17:00.000Z",
+  "hanSua": "2027-01-02T04:17:00.000Z",
+  "tep": [
+    {
+      "ten": "Untitled.png",
+      "loai": "image/png",
+      "kichThuoc": 253303,
+      "tep": "tep/a0f18811-Untitled.png"
+    }
+  ],
+  "tin": []
+}
