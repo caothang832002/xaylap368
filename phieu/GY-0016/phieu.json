@@ -4,14 +4,14 @@
   "loai": "LOI",
   "tieuDe": "xác nhận góp ý chưa ổn không được",
   "noiDung": "test lại chưa ổn phản hồi theo góp ý thì báo \" không tìm thấy phiếu góp ý\"",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "DA_DONG",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": "f2a3dd9",
   "soLanMoLai": 0,
   "lyDoMoLai": null,
-  "haiLong": null,
+  "haiLong": 5,
   "nguoiGui": {
     "hoTen": "Ngô Hữu Quý",
     "vaiTro": [

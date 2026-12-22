@@ -1,16 +1,16 @@
 {
   "ma": "GY-0023",
-  "canTraLoi": false,
+  "canTraLoi": true,
   "loai": "LOI",
   "tieuDe": "Bài 9. Tem vị trí (mã QR)- mục 2, mục 3 lỗi",
   "noiDung": "in tem thì nó ko ra tang in tem\r\nnó ra trang trắng\r\n\r\nMở tem → Gắn mục: gắn một\r\nảnh, một bản vẽ, một biên\r\nbản nghiệm thu -> không gán đc ảnh bản vẽ",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "MO_LAI",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": "457b8e4",
-  "soLanMoLai": 0,
-  "lyDoMoLai": null,
+  "soLanMoLai": 1,
+  "lyDoMoLai": "4. Với hồ sơ: chọn loại \"Hồ sơ\", gõ \"ban giao mat bang\", bấm \"Tìm hồ sơ\", chọn rồi bấm \"Gắn\".\nChưa có mục này",
   "haiLong": null,
   "nguoiGui": {
     "hoTen": "Pháp chế giả lập",
@@ -66,6 +66,29 @@
       "noiBo": false,
       "noiDung": "Phần còn lại của phiếu này đã làm xong: biên bản lập ở mục \"Nghiệm thu\" giờ gắn thẳng được vào tem vị trí. Bản demo cập nhật trong khoảng 30 phút, sau đó các em tải lại trang rồi thử nốt bước 2 của bài 9:\n1. Đăng nhập kt.na01.gialap, chọn dự án GLC-NA-01, vào \"Tem vị trí\", bấm tên tem trong \"Danh sách tem\", kéo xuống khung \"Gắn mục\".\n2. Ở ô \"Loại mục\", chọn \"Biên bản nghiệm thu (mục Nghiệm thu)\".\n3. Ở ô \"Chọn mục cần gắn\", chọn biên bản rồi bấm \"Gắn\".\n4. Quét lại mã QR của tem: phần \"Biên bản nghiệm thu\" hiện số, ngày, trạng thái; bấm vào số để mở biên bản.\n\nBiên bản đã hủy không có trong danh sách chọn. Được rồi thì các em xác nhận ở phiếu này; chưa được thì bấm \"Chưa ổn\" và gửi ảnh màn hình nhé.",
       "tep": []
+    },
+    {
+      "luc": "2026-12-22T01:23:27.408Z",
+      "tu": "NGUOI_GUI",
+      "nguoiViet": "Pháp chế giả lập",
+      "noiBo": false,
+      "noiDung": "Chưa ổn: 4. Với hồ sơ: chọn loại \"Hồ sơ\", gõ \"ban giao mat bang\", bấm \"Tìm hồ sơ\", chọn rồi bấm \"Gắn\".\nChưa có mục này",
+      "tep": []
+    },
+    {
+      "luc": "2026-12-22T01:23:38.437Z",
+      "tu": "NGUOI_GUI",
+      "nguoiViet": "Pháp chế giả lập",
+      "noiBo": false,
+      "noiDung": "4. Với hồ sơ: chọn loại \"Hồ sơ\", gõ \"ban giao mat bang\", bấm \"Tìm hồ sơ\", chọn rồi bấm \"Gắn\".\r\nChưa có mục này",
+      "tep": [
+        {
+          "ten": "ban giao mat bang.PNG",
+          "loai": "image/png",
+          "kichThuoc": 44735,
+          "tep": "tep/ec54258a-ban_giao_mat_bang.PNG"
+        }
+      ]
     }
   ]
 }

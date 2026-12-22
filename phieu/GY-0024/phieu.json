@@ -4,14 +4,14 @@
   "loai": "LOI",
   "tieuDe": "Bài 9. Tem vị trí (mã QR) - mục 4 lỗi",
   "noiDung": "Dùng camera điện thoại quét\r\nmã QR thì nó hiện như ảnh đính kèm",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "DA_DONG",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": "21f20e3",
   "soLanMoLai": 0,
   "lyDoMoLai": null,
-  "haiLong": null,
+  "haiLong": 5,
   "nguoiGui": {
     "hoTen": "Pháp chế giả lập",
     "vaiTro": [

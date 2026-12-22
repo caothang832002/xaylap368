@@ -1,16 +1,16 @@
 {
   "ma": "GY-0020",
-  "canTraLoi": false,
+  "canTraLoi": true,
   "loai": "LOI",
   "tieuDe": "Lỗi 9h",
   "noiDung": "Tìm hồ sơ → gõ không\r\ndấu, ví dụ \"bien ban\r\nnghiem thu\" -> nhưng ko ra kết quả",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "MO_LAI",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": "ee56e68",
-  "soLanMoLai": 1,
-  "lyDoMoLai": "Vẫn ko tìm thấy",
+  "soLanMoLai": 2,
+  "lyDoMoLai": "Vẫn ko tìm thấy\nKết quả ko ra",
   "haiLong": null,
   "nguoiGui": {
     "hoTen": "Ngô Hữu Quý",
@@ -91,6 +91,29 @@
       "noiBo": false,
       "noiDung": "Anh đã cho sửa xong phần tìm biên bản nghiệm thu. Bản demo cập nhật trong khoảng 30 phút, sau đó các em thử lại bài 9h:\n1. Tải lại trang, ở menu bên trái vào nhóm \"Văn phòng\", bấm \"Tìm hồ sơ\".\n2. Gõ: bien ban nghiem thu, rồi bấm \"Tìm\".\n3. Kết quả có thêm phần \"Biên bản ở mục Nghiệm thu\". Bấm \"Mở biên bản\" để xem từng biên bản.\nTài liệu trong kho chưa gắn loại nhưng có tên là biên bản nghiệm thu cũng được tìm ra. Nếu gõ cụm này ở ô tìm trên cùng, phần mềm không còn hiểu nhầm là lập biên bản mới; các em bấm dòng \"Tìm trong hồ sơ: …\" để sang trang Tìm hồ sơ.\nKết quả chỉ gồm biên bản của các dự án mà tài khoản được xem. Vẫn chưa ra thì các em bấm \"Chưa ổn\" và gửi ảnh màn hình nhé.",
       "tep": []
+    },
+    {
+      "luc": "2026-12-22T01:40:14.349Z",
+      "tu": "NGUOI_GUI",
+      "nguoiViet": "Ngô Hữu Quý",
+      "noiBo": false,
+      "noiDung": "Chưa ổn: Vẫn ko tìm thấy\nKết quả ko ra",
+      "tep": []
+    },
+    {
+      "luc": "2026-12-22T01:40:32.390Z",
+      "tu": "NGUOI_GUI",
+      "nguoiViet": "Ngô Hữu Quý",
+      "noiBo": false,
+      "noiDung": "Vẫn ko tìm thấy\r\nKết quả ko ra",
+      "tep": [
+        {
+          "ten": "ban giao mat bang.PNG",
+          "loai": "image/png",
+          "kichThuoc": 66047,
+          "tep": "tep/5c0158a9-ban_giao_mat_bang.PNG"
+        }
+      ]
     }
   ]
 }

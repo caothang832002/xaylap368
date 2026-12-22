@@ -1,7 +1,11 @@
 {
-  "xuatLuc": "2026-12-20T12:11:08.861Z",
-  "soPhieu": 25,
-  "canTraLoi": [],
+  "xuatLuc": "2026-12-22T03:56:55.312Z",
+  "soPhieu": 21,
+  "canTraLoi": [
+    "GY-0020",
+    "GY-0023",
+    "GY-0025"
+  ],
   "phieu": [
     {
       "ma": "GY-0001",
@@ -28,26 +32,14 @@
       "tieuDe": "Test 1: Acc giám đốc"
     },
     {
-      "ma": "GY-0005",
-      "trangThai": "DA_DONG",
-      "loai": "LOI",
-      "tieuDe": "- Tài khoản nhacungcap.na01.gialap đăng nhập lỗi"
-    },
-    {
       "ma": "GY-0006",
       "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "[Lỗi bảo mật / Phân quyền API — Bài 3, bước 3]- Thủ kho bị lộ đơn giá hợp đồng"
     },
     {
-      "ma": "GY-0007",
-      "trangThai": "DA_DONG",
-      "loai": "LOI",
-      "tieuDe": "Lỗi test- cụ thể check video"
-    },
-    {
       "ma": "GY-0008",
-      "trangThai": "CHO_XAC_NHAN",
+      "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "8b. Lỗi - Ko ổn định ( mic ko ổn định, lúc nhận được lúc ko )"
     },
@@ -70,12 +62,6 @@
       "tieuDe": "8d. Lỗi ko gửi được BÁO SỰ CỐ ( chọn lại sự cố -> chụp ảnh -> mô tả -> KO GỬI ĐƯỢC ) thông báo như ảnh"
     },
     {
-      "ma": "GY-0012",
-      "trangThai": "DA_DONG",
-      "loai": "LOI",
-      "tieuDe": "Lỗi phân quyền - Giám đốc (tgd.cty.gialap) bị chặn không tạo được ghim lỗi trên Ảnh 360 ở dự án GL-CAU-01"
-    },
-    {
       "ma": "GY-0013",
       "trangThai": "DA_DONG",
       "loai": "LOI",
@@ -88,14 +74,8 @@
       "tieuDe": "tài khoản này không được phân quyền xác nhận nhật ký"
     },
     {
-      "ma": "GY-0015",
-      "trangThai": "DA_DONG",
-      "loai": "LOI",
-      "tieuDe": "Sản lượng cần check không biết hiển thị ở mục nào?"
-    },
-    {
       "ma": "GY-0016",
-      "trangThai": "CHO_XAC_NHAN",
+      "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "xác nhận góp ý chưa ổn không được"
     },
@@ -119,7 +99,7 @@
     },
     {
       "ma": "GY-0020",
-      "trangThai": "CHO_XAC_NHAN",
+      "trangThai": "MO_LAI",
       "loai": "LOI",
       "tieuDe": "Lỗi 9h"
     },
@@ -131,25 +111,25 @@
     },
     {
       "ma": "GY-0022",
-      "trangThai": "CHO_XAC_NHAN",
+      "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "Tạo tem QR ko quét đc"
     },
     {
       "ma": "GY-0023",
-      "trangThai": "CHO_XAC_NHAN",
+      "trangThai": "MO_LAI",
       "loai": "LOI",
       "tieuDe": "Bài 9. Tem vị trí (mã QR)- mục 2, mục 3 lỗi"
     },
     {
       "ma": "GY-0024",
-      "trangThai": "CHO_XAC_NHAN",
+      "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "Bài 9. Tem vị trí (mã QR) - mục 4 lỗi"
     },
     {
       "ma": "GY-0025",
-      "trangThai": "CHO_XAC_NHAN",
+      "trangThai": "MO_LAI",
       "loai": "LOI",
       "tieuDe": "Dánh sách các cột ô chức năng nhiều quá, ko ko gọn, ko thuận tiện để sử dụng"
     }
