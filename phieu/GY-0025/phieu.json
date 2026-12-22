@@ -1,14 +1,14 @@
 {
   "ma": "GY-0025",
-  "canTraLoi": true,
+  "canTraLoi": false,
   "loai": "LOI",
   "tieuDe": "Dánh sách các cột ô chức năng nhiều quá, ko ko gọn, ko thuận tiện để sử dụng",
   "noiDung": "Dánh sách các cột ô chức năng nhiều quá, ko ko gọn, ko thuận tiện để sử dụng\r\nko thân thiện với ng dùng",
-  "trangThai": "MO_LAI",
+  "trangThai": "CHO_XAC_NHAN",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
-  "phienBanSua": null,
+  "phienBanSua": "5f0525a",
   "soLanMoLai": 1,
   "lyDoMoLai": "Áp dụng cho tất cả tài khoản anh nhé\nHiện có đc mỗi ở tk giám đốc thôi ạ",
   "haiLong": null,
@@ -75,6 +75,14 @@
           "tep": "tep/70983a77-ban_giao_mat_bang.PNG"
         }
       ]
+    },
+    {
+      "luc": "2026-12-22T05:56:04.543Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Anh đã cho áp dụng menu gọn cho mọi tài khoản trong công ty, mỗi vai trò có bộ mục hay dùng riêng. Thanh cuộn ngang ở menu cũng đã bỏ.\n\nSau khoảng 30 phút các em thử lại:\n1. Bấm F5, đăng nhập kt.na01.gialap: menu chỉ còn các mục hay dùng của kỹ thuật hiện trường.\n2. Cần mục khác thì bấm \"Tất cả chức năng\" ở cuối menu, bấm lại lần nữa là về menu gọn.\n3. Thử thêm vài tài khoản: thủ kho, chỉ huy trưởng, kế toán.\n\nVai trò nào thiếu mục hay dùng hoặc thừa mục, các em ghi tên vai trò và tên mục giúp anh. Tài khoản ngoài (chủ đầu tư, tư vấn, nhà cung cấp) vốn chỉ có vài mục nên giữ như cũ.",
+      "tep": []
     }
   ]
 }
