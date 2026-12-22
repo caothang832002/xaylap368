@@ -132,12 +132,13 @@ try {
   Set-Content "$New\.da-dung" $remote
 
   # 4. Đổi bản: dừng máy chủ và web (đường hầm vẫn chạy, người dùng thấy trang chờ), cập nhật bảng dữ liệu, đổi thư mục, chạy.
+  # Xóa bản cũ hơn (vài trăm nghìn tệp node_modules, hơn một phút) TRƯỚC khi dừng web: lượt 22/12 12:58 web dừng 125 giây chủ yếu vì bước này.
+  if (Test-Path $Old) { Remove-Item $Old -Recurse -Force }
   $tDung = Get-Date
   DungTienTrinh -GiuDuongHam
   BatTrangCho
   Push-Location "$New\app\server"; & $npm run db:deploy *>> $npmLog; $ok = $LASTEXITCODE -eq 0; Pop-Location
   if (-not $ok) { Ghi 'Cap nhat bang du lieu loi, chay lai ban cu.'; ChayLai; return }
-  if (Test-Path $Old) { Remove-Item $Old -Recurse -Force }
   if (-not (DoiTen $Dir $Old)) { ChayLai; return }
   if (-not (DoiTen $New $Dir)) { DoiTen $Old $Dir | Out-Null; ChayLai; return }
   $env:NODE_ENV = 'production'
