@@ -12,6 +12,7 @@ import {
 import { BimClashSection } from '../bim/BimClashSection';
 import { BimDiffSection } from '../bim/BimDiffSection';
 import { BimProgressSection } from '../bim/BimProgressSection';
+import { elementName } from '../bim/IfcNameTag';
 import { CDE_STATE_TONE, EMPTY_APPROVE_FORM, toApprovePayload, type ApproveForm } from '../dossier/model';
 import { formatDate } from '../format';
 import { href } from '../router';
@@ -203,7 +204,7 @@ export function BimModelPage({ projectId, modelId }: { projectId: string; modelI
                   ))}
                 </select>
               </label>
-              {expressId !== null && <p>Đang chọn phần tử #{expressId}.</p>}
+              {expressId !== null && <p>Đang chọn: <strong>{elementName(model.phanTu.find((item) => item.expressId === expressId), expressId)}</strong> (#{expressId}).</p>}
               <div className="ui-thanh">
                 <SelectInput label="Tồn tại" value={issueId} onChange={(event) => setIssueId(event.target.value)}>
                   <option value="">—</option>
@@ -267,7 +268,7 @@ export function BimModelPage({ projectId, modelId }: { projectId: string; modelI
               )}
               {showViewer && (
                 <Suspense fallback={<p>Đang tải bộ xem…</p>}>
-                  <IfcViewport modelId={modelId} onPick={setExpressId} colors={progressColors} />
+                  <IfcViewport modelId={modelId} onPick={setExpressId} colors={progressColors} selectedId={expressId} nameOf={(id) => elementName(model.phanTu.find((item) => item.expressId === id), id)} />
                 </Suspense>
               )}
               {!getToken() && <Notice passive>Chưa có phiên đăng nhập trong bộ nhớ thì bộ xem không tải được tệp.</Notice>}

@@ -3,7 +3,7 @@
 // sáng và chế độ tối tùy chọn), không đổi chức năng hay đường dẫn.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setToken } from '../../app/web/src/api';
 import { Card } from '../../app/web/src/components/ui';
@@ -172,6 +172,7 @@ describe('GD-4: bảng màu, nền, thanh menu, thẻ, bo góc, bóng, khoảng 
     const activeLink = within(nav).getByRole('link', { name: 'Hôm nay' });
     expect(activeLink).toHaveClass('bo-cuc-menu-muc', 'active');
     expect(activeLink).toHaveAttribute('aria-current', 'page');
+    fireEvent.click(screen.getByRole('button', { name: 'Tất cả chức năng' })); // GY-0025b: vai trò nào cũng mở menu gọn trước
     expect(within(nav).getByRole('link', { name: 'Tổng quan' })).toHaveAttribute('href', '#/tong-quan');
     expect(within(nav).getByRole('link', { name: 'Dự án' })).toHaveAttribute('href', '#/du-an');
     const cardHeading = screen.getByRole('heading', { level: 2, name: 'Khối thử nghiệm' });

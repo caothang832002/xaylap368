@@ -1,0 +1,19 @@
+/* GY-0026: tên cấu kiện nổi ở góc trên khung xem mô hình; nền khung luôn sáng nên nhãn dùng màu cố định, đọc được ở cả hai giao diện. */
+.bim-khung {
+  position: relative;
+}
+
+.bim-ten {
+  position: absolute;
+  top: var(--kc-3);
+  left: var(--kc-3);
+  max-width: calc(100% - 2 * var(--kc-3));
+  display: grid;
+  gap: 2px;
+  padding: var(--kc-2) var(--kc-3);
+  border-radius: var(--bo-goc);
+  background: rgb(18 48 44 / 92%);
+  color: #ffffff;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}

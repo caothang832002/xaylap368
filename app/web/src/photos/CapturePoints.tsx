@@ -5,6 +5,7 @@ import { api } from '../api';
 import { ActionButton, Status, useLoad, usePermission } from '../components/common';
 import { Button, Card, DataTable, DateInput, EmptyState, Field, Notice, SelectInput, TextInput } from '../components/ui';
 import { pinBasisPoints } from '../dossier/drawing-pins';
+import type { SharedLook } from './Photo360View';
 import { RevisionPicker } from './RevisionPicker';
 
 const Photo360View = lazy(() => import('./Photo360View').then((mod) => ({ default: mod.Photo360View })));
@@ -57,6 +58,8 @@ export function CapturePoints({ projectId }: { projectId: string }) {
   const [leftDay, setLeftDay] = useState('');
   const [rightDay, setRightDay] = useState('');
   const [pair, setPair] = useState<Compare | null>(null);
+  // GY-0028: một hướng nhìn chung cho hai ảnh đang so.
+  const [look] = useState<SharedLook>(() => ({ yaw: 0, pitch: 0 }));
   const [single, setSingle] = useState<{ id: string; label: string } | null>(null);
   const dayBoard = useLoad(async () => {
     if (!viewDay) return null;
@@ -266,9 +269,9 @@ export function CapturePoints({ projectId }: { projectId: string }) {
         )}
         {openViewers && (
           <Suspense fallback={<p>Đang tải bộ xem…</p>}>
-            <div className="ui-luoi-o">
-              {pair?.trai && <Photo360View photoId={pair.trai.id} label={`Ngày trước ${dayText(pair.trai.ngay)}`} />}
-              {pair?.phai && <Photo360View photoId={pair.phai.id} label={`Ngày sau ${dayText(pair.phai.ngay)}`} />}
+            <div className={pair ? 'p360-so-sanh' : undefined}>
+              {pair?.trai && <Photo360View photoId={pair.trai.id} label={`Ngày trước ${dayText(pair.trai.ngay)}`} look={look} />}
+              {pair?.phai && <Photo360View photoId={pair.phai.id} label={`Ngày sau ${dayText(pair.phai.ngay)}`} look={look} />}
               {single && <Photo360View photoId={single.id} label={single.label} />}
             </div>
           </Suspense>

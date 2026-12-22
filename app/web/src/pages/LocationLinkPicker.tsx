@@ -24,7 +24,7 @@ const EMPTY: Record<LinkKind, { title: string; hint: string }> = {
   ANH_360: { title: 'Dự án chưa có ảnh 360', hint: 'Tải ảnh ở mục Ảnh 360 trước.' },
   BAN_VE: { title: 'Dự án chưa có bản vẽ', hint: 'Thêm bản vẽ ở mục Hồ sơ dự án trước.' },
   NGHIEM_THU: { title: 'Dự án chưa có biên bản nghiệm thu', hint: 'Lập biên bản ở mục Nghiệm thu trước.' },
-  HO_SO: { title: 'Không có hồ sơ khớp', hint: 'Thử từ khóa khác, gõ không dấu cũng được.' },
+  HO_SO: { title: 'Không có hồ sơ khớp trong dự án này', hint: 'Thử từ khóa khác, gõ không dấu cũng được. Hồ sơ mới thì tải lên ở mục Hồ sơ dự án trước. Biên bản lập ở mục Nghiệm thu thì chọn loại "Biên bản nghiệm thu".' },
   LOI: { title: 'Dự án chưa có lỗi, tồn tại', hint: 'Ghi ở mục Đề trình, tồn tại trước.' },
 };
 
@@ -76,7 +76,7 @@ export function LocationLinkPicker({ projectId, tagId, linked, onLinked }: { pro
       </SelectInput>
       {kind === 'HO_SO' && (
         <form className="ui-thanh" onSubmit={(e) => { e.preventDefault(); setTargetId(''); setKeyword(draft.trim()); }}>
-          <TextInput label="Tìm hồ sơ của dự án" value={draft} onChange={(e) => setDraft(e.target.value)} hint="Ví dụ: bien ban nghiem thu" />
+          <TextInput label="Tìm hồ sơ của dự án" value={draft} onChange={(e) => setDraft(e.target.value)} hint="Ví dụ: ban giao mat bang" />
           <Button type="submit" variant="phu">Tìm hồ sơ</Button>
         </form>
       )}

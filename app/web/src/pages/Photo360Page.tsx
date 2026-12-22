@@ -33,6 +33,7 @@ import { EvidencePhotos } from '../evidence/EvidencePhotos';
 import { PhotoLabelSuggest } from '../ai/PhotoLabelSuggest';
 import { ISSUE_SEVERITY_LABELS, ISSUE_SEVERITY_TONE, ISSUE_STATUS_LABELS, ISSUE_STATUS_TONE, overdueText, requiredReason } from '../fieldwork/model';
 import { formatDate } from '../format';
+import type { SharedLook } from '../photos/Photo360View';
 import { href } from '../router';
 import {
   bpToSphericalDeg,
@@ -121,6 +122,8 @@ export function Photo360Page({ projectId }: { projectId: string }) {
   const [left, setLeft] = useState('');
   const [right, setRight] = useState('');
   const [openCompareView, setOpenCompareView] = useState(false);
+  // GY-0028: một hướng nhìn chung cho hai ảnh đang so.
+  const [compareLook] = useState<SharedLook>(() => ({ yaw: 0, pitch: 0 }));
 
   const photos = board.data?.anh ?? [];
   const activePhotoId = selectedPhotoId && photos.some((p) => p.id === selectedPhotoId) ? selectedPhotoId : (photos[0]?.id ?? '');
@@ -139,7 +142,8 @@ export function Photo360Page({ projectId }: { projectId: string }) {
     { id: 'co-dinh', label: 'Điểm chụp cố định' },
   ];
 
-  const shots = board.data?.diem.find((group) => group.ten === compareSpot)?.anh ?? [];
+  const shotsOf = (spotName: string) => [...(board.data?.diem.find((group) => group.ten === spotName)?.anh ?? [])].sort((a, b) => String(a.ngay).localeCompare(String(b.ngay)));
+  const shots = shotsOf(compareSpot);
 
   return (
     <section>
@@ -210,8 +214,10 @@ export function Photo360Page({ projectId }: { projectId: string }) {
                   value={compareSpot}
                   onChange={(event) => {
                     setCompareSpot(event.target.value);
-                    setLeft('');
-                    setRight('');
+                    // GY-0028: chọn sẵn ngày đầu và ngày mới nhất, để không so nhầm một ngày với chính nó.
+                    const days = shotsOf(event.target.value);
+                    setLeft(days[0]?.id ?? '');
+                    setRight(days.length > 1 ? days[days.length - 1]!.id : '');
                   }}
                 >
                   <option value="">—</option>
@@ -227,7 +233,7 @@ export function Photo360Page({ projectId }: { projectId: string }) {
                       <option value="">—</option>
                       {shots.map((shot) => (
                         <option key={shot.id} value={shot.id}>
-                          {String(shot.ngay).slice(0, 10)}
+                          {formatDate(shot.ngay)}
                           {shot.canhBaoTyLe ? ' (tỷ lệ lệch)' : ''}
                         </option>
                       ))}
@@ -236,7 +242,7 @@ export function Photo360Page({ projectId }: { projectId: string }) {
                       <option value="">—</option>
                       {shots.map((shot) => (
                         <option key={shot.id} value={shot.id}>
-                          {String(shot.ngay).slice(0, 10)}
+                          {formatDate(shot.ngay)}
                         </option>
                       ))}
                     </SelectInput>
@@ -245,9 +251,10 @@ export function Photo360Page({ projectId }: { projectId: string }) {
                 {(left || right) && !openCompareView && <ActionButton action={async () => setOpenCompareView(true)}>Mở bộ xem 360</ActionButton>}
                 {openCompareView && (
                   <Suspense fallback={<p>Đang tải bộ xem…</p>}>
-                    <div className="ui-luoi-o">
-                      {left && <Photo360View photoId={left} label="Bên trái" />}
-                      {right && <Photo360View photoId={right} label="Bên phải" />}
+                    {left && right && <p className="ui-chu-phu">{left === right ? 'Hai bên đang chọn cùng một ngày, hãy đổi một bên.' : 'Kéo xoay một ảnh, ảnh kia xoay theo cùng hướng.'}</p>}
+                    <div className="p360-so-sanh">
+                      {left && <Photo360View photoId={left} label="Bên trái" look={compareLook} />}
+                      {right && <Photo360View photoId={right} label="Bên phải" look={compareLook} />}
                     </div>
                   </Suspense>
                 )}

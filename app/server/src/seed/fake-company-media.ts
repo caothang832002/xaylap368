@@ -364,6 +364,55 @@ export interface MediaCount {
   album: number;
 }
 
+/** Dấu hiệu dự án đã có hồ sơ mẫu (GY-0023c). */
+export const SAMPLE_DOC_NAME = 'Biên bản bàn giao mặt bằng thi công';
+
+export type ProjectDocsSpec = Pick<MediaSpec, 'code' | 'projectName' | 'projectId' | 'today' | 'from' | 'to' | 'ownerName' | 'seed'>;
+
+/**
+ * Hồ sơ mẫu của một dự án: 6 tài liệu, một tài liệu có hai phiên bản. GY-0023c: dự án tạo trước khi có thư mục hồ sơ (M27-1, 30/11) không
+ * có thư mục nào nên trước đây bước này lặng lẽ bỏ qua (tìm "ban giao mat bang" ở GLC-NA-01 ra 0) — nay bổ sung thư mục từ mẫu trước
+ * (không đổi thư mục đã có). Tài liệu trùng tên đã có trong đúng thư mục thì không tạo lại.
+ */
+export async function loadProjectDocs(api: ApiClient, engineer: string, manager: string, s: ProjectDocsSpec): Promise<{ id: string; ten: string }[]> {
+  if (!api.upload) throw new Error('Lệnh nạp cần gửi được tệp (hồ sơ giả lập).');
+  const upload = api.upload.bind(api);
+  const call = (method: string, path: string, body?: unknown) => api.call(method, path, body ?? {}, engineer);
+  const day = (n: number) => addDays(s.today, n);
+  const base = `/du-an/${s.projectId}/ho-so`;
+  const tree = async () => (await call('GET', `${base}/thu-muc`)) as Json[];
+  let folders = await tree();
+  if (!folders.some((f) => f.loai !== 'TU_GOM')) {
+    await api.call('POST', `${base}/bo-sung-tu-mau`, {}, manager);
+    folders = await tree();
+  }
+  const legal = folders.find((f) => f.loai !== 'TU_GOM' && /pháp lý/i.test(f.ten)) ?? folders.find((f) => f.loai !== 'TU_GOM');
+  const technical = folders.find((f) => f.loai !== 'TU_GOM' && /tiêu chuẩn|kỹ thuật/i.test(f.ten)) ?? legal;
+  if (!legal || !technical) throw new Error(`Dự án giả lập ${s.code} không có thư mục hồ sơ để nạp tài liệu.`);
+  const docs: { id: string; ten: string }[] = [];
+  const pdfDoc = async (folderId: string, ten: string, meta: Record<string, string>, lines: string[]): Promise<{ id: string; moi: boolean }> => {
+    const have = ((await call('GET', `${base}/thu-muc/${folderId}`)) as Json).taiLieu.find((d: Json) => d.ten === ten);
+    if (have) return { id: have.id, moi: false };
+    const bytes = await renderTextPdf(`${ten} — ${s.code} (GIẢ LẬP)`, [`Dự án: ${s.projectName}`, ...lines, 'Tài liệu giả lập, không có giá trị pháp lý.']);
+    const row = await upload(`${base}/tai-lieu`, { thuMucId: folderId, ten, ...meta }, { name: `${plain(ten).replace(/[^A-Za-z0-9]+/g, '-').toLowerCase()}-${s.code}.pdf`, type: 'application/pdf', content: bytes }, engineer);
+    const id = row.id ?? row.taiLieu?.id;
+    docs.push({ id, ten });
+    return { id, moi: true };
+  };
+  await pdfDoc(legal.id, 'Quyết định phê duyệt thiết kế bản vẽ thi công', { soVanBan: `${150 + (s.seed % 500)}/QĐ-BQLDA`, ngayVanBan: day(-70), noiBanHanh: s.ownerName, chieu: 'DEN', trichYeu: 'Phê duyệt thiết kế bản vẽ thi công và dự toán (giả lập)', nguoiKy: 'Giám đốc ban QLDA (giả lập)' }, ['Phê duyệt hồ sơ thiết kế bản vẽ thi công các hạng mục chính.']);
+  await pdfDoc(legal.id, SAMPLE_DOC_NAME, { soVanBan: `BB-${s.code}-01`, ngayVanBan: day(-68), noiBanHanh: s.ownerName, chieu: 'DEN', trichYeu: `Bàn giao mặt bằng ${chainageText(s.from)} – ${chainageText(s.to)} (giả lập)` }, [`Phạm vi bàn giao: ${chainageText(s.from)} – ${chainageText(s.to)}.`, 'Các bên đã kiểm tra mốc tọa độ, cao độ tại hiện trường.']);
+  await pdfDoc(technical.id, 'Chỉ dẫn kỹ thuật của dự án', { noiBanHanh: 'Tư vấn thiết kế (giả lập)', chieu: 'DEN' }, ['Yêu cầu vật liệu, thi công và nghiệm thu áp dụng cho gói thầu.']);
+  await pdfDoc(technical.id, 'Quy trình kiểm tra chất lượng nội bộ', { chieu: 'NOI_BO', noiBanHanh: 'Ban chỉ huy công trường 368 (giả lập)' }, ['Trình tự tự kiểm tra trước khi mời tư vấn giám sát nghiệm thu.']);
+  const surveyName = 'Khảo sát và biện pháp thi công';
+  const sub = folders.find((f) => f.ten === surveyName) ?? (await call('POST', `${base}/thu-muc`, { ten: surveyName, chaId: technical.id }));
+  await pdfDoc(sub.id, 'Báo cáo khảo sát địa chất bổ sung', { ngayVanBan: day(-50), noiBanHanh: 'Đơn vị khảo sát (giả lập)', chieu: 'DEN' }, ['Kết quả 6 lỗ khoan bổ sung dọc tuyến; mực nước ngầm ổn định.']);
+  const method = await pdfDoc(sub.id, 'Biện pháp thi công tổng thể', { ngayVanBan: day(-45), chieu: 'DI', noiBanHanh: 'Công ty CP Xây lắp 368 (giả lập)' }, ['Trình tự thi công, bố trí mặt bằng công trường, an toàn giao thông.']);
+  if (!method.moi) return docs;
+  const v2 = await renderTextPdf(`Biện pháp thi công tổng thể — ${s.code} — phiên bản 2 (GIẢ LẬP)`, [`Dự án: ${s.projectName}`, 'Cập nhật theo ý kiến tư vấn giám sát: bổ sung rào chắn và đèn cảnh báo ban đêm.', 'Tài liệu giả lập, không có giá trị pháp lý.']);
+  await upload(`${base}/tai-lieu/${method.id}/phien-ban`, { ghiChu: 'Cập nhật theo ý kiến tư vấn giám sát (giả lập)' }, { name: `bien-phap-thi-cong-v2-${s.code}.pdf`, type: 'application/pdf', content: v2 }, engineer);
+  return docs;
+}
+
 export async function loadProjectMedia(api: ApiClient, a: MediaActors, s: MediaSpec): Promise<MediaCount> {
   if (!api.upload) throw new Error('Lệnh nạp cần gửi được tệp (ảnh, bản vẽ giả lập).');
   const upload = api.upload.bind(api);
@@ -503,33 +552,8 @@ export async function loadProjectMedia(api: ApiClient, a: MediaActors, s: MediaS
   }
 
   // 4. Hồ sơ dự án.
-  const folders = (await call(a.engineer, 'GET', `/du-an/${s.projectId}/ho-so/thu-muc`)) as Json[];
-  const legal = folders.find((f) => f.loai !== 'TU_GOM' && /pháp lý/i.test(f.ten)) ?? folders.find((f) => f.loai !== 'TU_GOM');
-  const technical = folders.find((f) => f.loai !== 'TU_GOM' && /tiêu chuẩn|kỹ thuật/i.test(f.ten)) ?? legal;
-  const docs: { id: string; ten: string }[] = [];
-  const pdfDoc = async (folderId: string, ten: string, meta: Record<string, string>, lines: string[]) => {
-    const bytes = await renderTextPdf(`${ten} — ${s.code} (GIẢ LẬP)`, [`Dự án: ${s.projectName}`, ...lines, 'Tài liệu giả lập, không có giá trị pháp lý.']);
-    const row = await upload(`/du-an/${s.projectId}/ho-so/tai-lieu`, { thuMucId: folderId, ten, ...meta }, { name: `${plain(ten).replace(/[^A-Za-z0-9]+/g, '-').toLowerCase()}-${s.code}.pdf`, type: 'application/pdf', content: bytes }, a.engineer);
-    docs.push({ id: row.id ?? row.taiLieu?.id, ten });
-    count.hoSo++;
-    return row.id ?? row.taiLieu?.id;
-  };
-  if (legal) {
-    await pdfDoc(legal.id, 'Quyết định phê duyệt thiết kế bản vẽ thi công', { soVanBan: `${150 + (s.seed % 500)}/QĐ-BQLDA`, ngayVanBan: day(-70), noiBanHanh: s.ownerName, chieu: 'DEN', trichYeu: 'Phê duyệt thiết kế bản vẽ thi công và dự toán (giả lập)', nguoiKy: 'Giám đốc ban QLDA (giả lập)' }, ['Phê duyệt hồ sơ thiết kế bản vẽ thi công các hạng mục chính.']);
-    await pdfDoc(legal.id, 'Biên bản bàn giao mặt bằng thi công', { soVanBan: `BB-${s.code}-01`, ngayVanBan: day(-68), noiBanHanh: s.ownerName, chieu: 'DEN', trichYeu: `Bàn giao mặt bằng ${chainageText(s.from)} – ${chainageText(s.to)} (giả lập)` }, [`Phạm vi bàn giao: ${chainageText(s.from)} – ${chainageText(s.to)}.`, 'Các bên đã kiểm tra mốc tọa độ, cao độ tại hiện trường.']);
-  }
-  if (technical) {
-    await pdfDoc(technical.id, 'Chỉ dẫn kỹ thuật của dự án', { noiBanHanh: 'Tư vấn thiết kế (giả lập)', chieu: 'DEN' }, ['Yêu cầu vật liệu, thi công và nghiệm thu áp dụng cho gói thầu.']);
-    await pdfDoc(technical.id, 'Quy trình kiểm tra chất lượng nội bộ', { chieu: 'NOI_BO', noiBanHanh: 'Ban chỉ huy công trường 368 (giả lập)' }, ['Trình tự tự kiểm tra trước khi mời tư vấn giám sát nghiệm thu.']);
-  }
-  const parent = technical ?? legal;
-  if (parent) {
-    const sub = await call(a.engineer, 'POST', `/du-an/${s.projectId}/ho-so/thu-muc`, { ten: 'Khảo sát và biện pháp thi công', chaId: parent.id });
-    await pdfDoc(sub.id, 'Báo cáo khảo sát địa chất bổ sung', { ngayVanBan: day(-50), noiBanHanh: 'Đơn vị khảo sát (giả lập)', chieu: 'DEN' }, ['Kết quả 6 lỗ khoan bổ sung dọc tuyến; mực nước ngầm ổn định.']);
-    const method = await pdfDoc(sub.id, 'Biện pháp thi công tổng thể', { ngayVanBan: day(-45), chieu: 'DI', noiBanHanh: 'Công ty CP Xây lắp 368 (giả lập)' }, ['Trình tự thi công, bố trí mặt bằng công trường, an toàn giao thông.']);
-    const v2 = await renderTextPdf(`Biện pháp thi công tổng thể — ${s.code} — phiên bản 2 (GIẢ LẬP)`, [`Dự án: ${s.projectName}`, 'Cập nhật theo ý kiến tư vấn giám sát: bổ sung rào chắn và đèn cảnh báo ban đêm.', 'Tài liệu giả lập, không có giá trị pháp lý.']);
-    await upload(`/du-an/${s.projectId}/ho-so/tai-lieu/${method}/phien-ban`, { ghiChu: 'Cập nhật theo ý kiến tư vấn giám sát (giả lập)' }, { name: `bien-phap-thi-cong-v2-${s.code}.pdf`, type: 'application/pdf', content: v2 }, a.engineer);
-  }
+  const docs = await loadProjectDocs(api, a.engineer, a.director, s);
+  count.hoSo += docs.length;
 
   // 5. Tem vị trí gắn bản vẽ, ảnh 360, hồ sơ, lỗi, ảnh hiện trường.
   const tagNodes = [

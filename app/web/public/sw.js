@@ -86,7 +86,8 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
   // Trang tiến độ xây dựng phần mềm (scripts/bao-cao-tien-do) là trang riêng, luôn lấy mới, không lưu đè vỏ ứng dụng.
-  if (url.pathname === '/tien-do.html') return;
+  // GY-0020b: /phien-ban.json cho trang đang mở biết đã có bản mới, phải luôn hỏi máy chủ.
+  if (url.pathname === '/tien-do.html' || url.pathname === '/phien-ban.json') return;
 
   if (request.mode === 'navigate') {
     event.respondWith(

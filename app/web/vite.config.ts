@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync } from 'node:fs';
+import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
@@ -19,8 +19,27 @@ function copyIfcWasm() {
   };
 }
 
+/** GY-0020b: ghi /phien-ban.json gồm tệp mã và kiểu dáng chính của bản đóng gói, để trang đang mở biết đã có bản mới (src/ux/new-version.ts). */
+function versionFile() {
+  let content = '';
+  return {
+    name: 'xl368-phien-ban',
+    apply: 'build' as const,
+    transformIndexHtml: {
+      order: 'post' as const,
+      handler(html: string) {
+        const main = [...html.matchAll(/<(?:script|link rel="stylesheet")[^>]*(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1]);
+        content = JSON.stringify({ tep: main });
+      },
+    },
+    writeBundle(options: { dir?: string }) {
+      if (options.dir && content) writeFileSync(resolve(options.dir, 'phien-ban.json'), content);
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), copyIfcWasm()],
+  plugins: [react(), copyIfcWasm(), versionFile()],
   resolve: {
     // tsconfig ánh xạ three/web-ifc sang tệp kiểu mỏng để tsc không nạp khai báo khổng lồ.
     // Khi đóng gói phải dùng gói thật, nếu không bộ xem mất hình.

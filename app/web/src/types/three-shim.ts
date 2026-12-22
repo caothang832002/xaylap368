@@ -20,3 +20,6 @@ export const Box3: any = undefined;
 export const SphereGeometry: any = undefined;
 export const TextureLoader: any = undefined;
 export const DoubleSide: any = undefined;
+export const LineSegments: any = undefined;
+export const EdgesGeometry: any = undefined;
+export const LineBasicMaterial: any = undefined;

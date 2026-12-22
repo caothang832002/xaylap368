@@ -131,6 +131,12 @@ export function setUnauthorizedHandler(handler: (() => void) | null): void {
   onUnauthorized = handler;
 }
 
+/** Số lệnh ghi (gửi dữ liệu, tệp) đang chạy. GY-0020b: còn lệnh ghi thì không tự tải lại trang khi có bản mới. */
+let writesInFlight = 0;
+export function pendingWrites(): number {
+  return writesInFlight;
+}
+
 async function request<T>(method: string, path: string, body?: unknown, fetchImpl: typeof fetch = fetch): Promise<T> {
   const headers: Record<string, string> = {};
   const token = getToken();
@@ -149,8 +155,15 @@ async function request<T>(method: string, path: string, body?: unknown, fetchImp
     headers['Content-Type'] = 'application/json';
     payload = JSON.stringify(body);
   }
-  const response = await fetchImpl(`/api${path}`, { method, headers, body: payload });
-  const text = await response.text();
+  let response: Response;
+  let text: string;
+  if (method !== 'GET') writesInFlight += 1;
+  try {
+    response = await fetchImpl(`/api${path}`, { method, headers, body: payload });
+    text = await response.text();
+  } finally {
+    if (method !== 'GET') writesInFlight -= 1;
+  }
   const data = text ? (JSON.parse(text) as unknown) : null;
   if (!response.ok) {
     if (response.status === 401) {

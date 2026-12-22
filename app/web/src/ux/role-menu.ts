@@ -1,4 +1,4 @@
-// UX mục A.1 và A.6: bốn bộ menu ngắn theo vai trò. Mục còn lại nằm ở "Tất cả chức năng".
+// UX mục A.1 và A.6: menu ngắn theo vai trò. GY-0025b (góp ý 22/12): mọi vai trò trong công ty đều có menu ngắn. Mục còn lại nằm ở "Tất cả chức năng".
 // visibleMenu vẫn lọc theo quyền như cũ; máy chủ vẫn là nơi quyết định.
 import type { Me } from '../components/common';
 import { FolderOpen } from 'lucide-react';
@@ -74,15 +74,58 @@ export function hoSoMenuItem(): MenuItem {
   };
 }
 
+/**
+ * GY-0025b: menu ngắn của các vai trò không thuộc bốn nhóm trên. Bộ mục là đề xuất theo quyền của từng vai trò, 368 góp ý thì sửa ở đây.
+ * Các vai trò này không có thẻ riêng ở trang Hôm nay nên không thêm vào RoleFamily.
+ */
+export const PRIMARY_OF_ROLE: Record<string, readonly string[]> = {
+  QUAN_TRI: ['hom-nay', 'du-an', 'quan-tri', 'nhan-su', 'bao-cao', 'nhac-han', 'tin-nhan'],
+  KY_THUAT_HIEN_TRUONG: ['hom-nay', 'nhat-ky', 'nghiem-thu', 'tien-do', 'hien-truong', 'an-toan-hien-truong', 'tem-vi-tri'],
+  THU_KHO: ['hom-nay', 'vat-tu-kho', 'cong-cu', 'nhan-ve', 'chuyen-xe', 'viec-cua-toi', 'tin-nhan'],
+  PHONG_VAT_TU: ['hom-nay', 'vat-tu-kho', 'hoa-don-dien-tu', 'cong-cu', 'hop-dong', 'bao-cao', 'nhac-han'],
+  PHONG_THIET_BI: ['hom-nay', 'may-thi-cong', 'dieu-phoi', 'chuyen-xe', 'cong-cu', 'bao-cao', 'nhac-han'],
+  TRAM_TRUONG: ['hom-nay', 'tram-tron', 'chuyen-xe', 'vat-tu-kho', 'may-thi-cong', 'viec-cua-toi', 'tin-nhan'],
+  PHONG_HOP_DONG: ['hom-nay', 'hop-dong', 'thay-doi', 'thanh-toan', 'bao-lanh', 'bao-cao', 'nhac-han'],
+  PHONG_KE_HOACH: ['hom-nay', 'dau-thau', 'ho-so-nang-luc', 'tien-do', 'san-luong', 'hop-dong', 'bao-cao'],
+  PHAP_CHE: ['hom-nay', 'hop-dong', 'thay-doi', 'bao-lanh', 'bao-hiem-bao-hanh', 'nhac-han', 'bao-cao'],
+  PHONG_NHAN_SU: ['hom-nay', 'nhan-su', 'hop-dong-lao-dong', 'cham-cong-vp', 'don-nghi', 'bang-luong', 'nang-luc-dao-tao'],
+  PHONG_TONG_HOP: ['hom-nay', 'van-thu', 'nhan-su', 'don-nghi', 'cuoc-hop', 'lich', 'tin-nhan'],
+  VAN_THU: ['hom-nay', 'van-thu', 'tim-ho-so', 'viec-cua-toi', 'cuoc-hop', 'lich', 'tin-nhan'],
+  CAN_BO_AN_TOAN: ['hom-nay', 'an-toan', 'an-toan-hien-truong', 'hien-truong', 'camera', 'nhat-ky', 'nhac-han'],
+  CAN_BO_CHAT_LUONG: ['hom-nay', 'chat-luong', 'nghiem-thu', 'hien-truong', 'nhat-ky', 'tem-vi-tri', 'nhac-han'],
+};
+
+/** Vai trò chưa có bộ riêng (vai trò thêm sau này): vẫn có menu ngắn chung. */
+const PRIMARY_COMMON: readonly string[] = ['hom-nay', 'viec-cua-toi', 'du-an', 'lich', 'tin-nhan', 'bao-cao', 'nhac-han'];
+
+/**
+ * Menu ngắn của người đang đăng nhập ở dự án đang chọn. Bốn nhóm vai trò rộng đi trước (như trang Hôm nay); còn lại theo vai trò đầu tiên
+ * có trong bảng. Tài khoản ngoài chỉ có vài mục nên giữ nguyên (null).
+ */
+export function shortMenuAt(me: Me | null, projectId: string | null, visible: readonly MenuItem[]): MenuItem[] | null {
+  if (!me || me.taiKhoanNgoai) return null;
+  const family = roleFamilyAt(me, projectId);
+  if (family) return primaryMenu(family, visible);
+  const here = (me.vaiTro ?? []).filter((role) => !projectId || role.duAnId === null || role.duAnId === projectId).map((role) => role.vaiTro);
+  const all = (me.vaiTro ?? []).map((role) => role.vaiTro);
+  if (all.length === 0) return null;
+  const role = Object.keys(PRIMARY_OF_ROLE).find((code) => here.includes(code)) ?? Object.keys(PRIMARY_OF_ROLE).find((code) => all.includes(code));
+  return pickMenu(role ? PRIMARY_OF_ROLE[role]! : PRIMARY_COMMON, visible);
+}
+
 /** 6–8 mục người đó thấy ngay. Mục không có quyền thì bỏ. */
 export function primaryMenu(family: RoleFamily, visible: readonly MenuItem[]): MenuItem[] {
+  return pickMenu(PRIMARY_IDS[family], visible);
+}
+
+function pickMenu(ids: readonly string[], visible: readonly MenuItem[]): MenuItem[] {
   const byId = new Map(visible.map((item) => [item.id, item]));
   const out: MenuItem[] = [];
   const push = (item: MenuItem | undefined) => {
     if (!item || out.some((row) => row.id === item.id) || out.length >= 8) return;
     out.push(item);
   };
-  for (const id of PRIMARY_IDS[family]) push(byId.get(id));
+  for (const id of ids) push(byId.get(id));
   push(hoSoMenuItem());
   for (const id of PAD_IDS) push(byId.get(id));
   return out;

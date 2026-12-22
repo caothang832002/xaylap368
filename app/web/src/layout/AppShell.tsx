@@ -13,7 +13,7 @@ import { mobileBarItems, projectOfRoute, roleText, visibleMenu, type MenuItem } 
 import { GlobalSearch } from '../ux/GlobalSearch';
 import { Onboarding, openOnboarding } from '../ux/Onboarding';
 import { GLOSSARY } from '../ux/glossary';
-import { primaryMenu, ROLE_MOBILE_IDS, roleFamilyAt } from '../ux/role-menu';
+import { ROLE_MOBILE_IDS, roleFamilyAt, shortMenuAt } from '../ux/role-menu';
 import { Dialog } from '../components/ui';
 import { WORKING_PROJECT_KEY, WorkingProjectContext } from './working-project';
 import { AssistantDrawer, AssistantTopbarLink, canUseAssistant } from '../assistant/AssistantShell';
@@ -24,6 +24,7 @@ import { loadSavedProjects, saveProjects } from '../offline/me-cache';
 import { useDiaryOffline } from '../diary/prefetch';
 import { SyncStatus } from '../offline/SyncStatus';
 import { useProjectHealthMap } from '../projects/health-model';
+import { useNewVersion } from '../ux/new-version';
 import { routeKeyOf, usePageTransition } from '../motion/usePageTransition';
 import { useMenuIndicator } from '../motion/useMenuIndicator';
 
@@ -85,6 +86,8 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
   // GD-23b: chuyển trang lướt vào và khung chọn menu trượt theo mục chọn (chỉ chạy khi html.co-hieu-ung).
   const mainRef = usePageTransition<HTMLElement>(routeKeyOf(route));
   const menuRef = useMenuIndicator();
+  // GY-0020b: tab mở lâu ngày vẫn chạy giao diện cũ sau khi có bản mới.
+  const { version: newVersion, reloadNow } = useNewVersion(routeKeyOf(route));
 
   // GD-15: đèn sức khỏe dự án cho ô chọn (tài khoản ngoài không có tổng quan nên không gọi). Lỗi thì không có chấm đèn.
   const lights = useProjectHealthMap(me !== null && me.taiKhoanNgoai !== true);
@@ -177,7 +180,10 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
   // theo đội trưởng, không theo kế toán ở dự án khác.
   const family = roleFamilyAt(me, projectId);
   const flat = catalog.flatMap((group) => group.items);
-  const primary = family ? primaryMenu(family, flat) : null;
+  // GY-0025b: mọi vai trò trong công ty đều có menu ngắn, không chỉ giám đốc, chỉ huy, kế toán, đội trưởng.
+  const short = shortMenuAt(me, projectId, flat);
+  // Mục đang có số chờ (tin chưa đọc, chứng từ chờ duyệt) mà không nằm trong menu ngắn thì hiện thêm, để không bỏ sót.
+  const primary = short && [...short, ...flat.filter((item) => countOf(item) && !short.some((row) => row.id === item.id))];
   const groups = primary && !showAll ? [{ title: 'Việc của bạn', items: primary }] : catalog;
   const items = flat;
   const isActive = (item: MenuItem) => item.pages.includes(route.page);
@@ -382,6 +388,12 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
           </div>
         </header>
 
+        {newVersion && (
+          <div className="bo-cuc-ban-moi ui-khong-in" role="status">
+            <span>Phần mềm vừa có bản mới. Đang nhập dở thì lưu trước rồi tải lại.</span>
+            <button type="button" className="ui-nut ui-nut-phu ui-nut-nho" onClick={reloadNow}>Tải lại</button>
+          </div>
+        )}
         <main ref={mainRef} className="khung bo-cuc-noi-dung">
           <WorkingProjectContext.Provider value={projectId}>
             {/* GD-18: thẻ làm quen chỉ hiện ở trang Hôm nay, không đẩy nội dung các trang khác xuống. */}

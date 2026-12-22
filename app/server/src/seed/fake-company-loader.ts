@@ -17,7 +17,7 @@ import { formatQuantity, parseQuantity } from '../money/money.js';
 import { loadTemplates } from '../config-templates/template-schema.js';
 import { resolveDate, type ApiClient } from './fake-data-loader.js';
 import { loadProjectProcurement, PROCUREMENT_TRADES } from './fake-company-procurement.js';
-import { chainageMeters, loadProjectMedia } from './fake-company-media.js';
+import { chainageMeters, loadProjectDocs, loadProjectMedia } from './fake-company-media.js';
 import { loadProjectTechDocs } from './fake-company-tech-docs.js';
 import { loadProjectSiteOps, loadSiteOpsCompany, SITE_OPS_COMPANY_UNIT } from './fake-company-site-ops.js';
 import { capabilityUnits, loadCapabilityCompany, loadCapabilityProject, type CapabilityContext } from './fake-company-capability.js';
@@ -137,7 +137,7 @@ export const PROJECT_UNIT_PREFIXES = [
 ] as const;
 
 /** Tiền tố các phần nạp từ đợt GL-8 trở đi (luôn nối sau cùng). Thêm đợt mới thì thêm tiền tố vào đây. */
-export const LATE_UNIT_PREFIXES = ['mua-hang:', 'anh:', 'cong-truong:', 'van-phong:', 'tai-chinh:', 'cong-tac:' /* GD-22a */, 'camera:' /* GD-22d */, 'ho-so-ky-thuat:' /* GD-22b */, 'nang-luc:' /* GD-22c */, 'bo-sung-gd25b:' /* GD-25b */] as const;
+export const LATE_UNIT_PREFIXES = ['mua-hang:', 'anh:', 'cong-truong:', 'van-phong:', 'tai-chinh:', 'cong-tac:' /* GD-22a */, 'camera:' /* GD-22d */, 'ho-so-ky-thuat:' /* GD-22b */, 'nang-luc:' /* GD-22c */, 'bo-sung-gd25b:' /* GD-25b */, 'bo-sung-gy0023:' /* GY-0023c */] as const;
 
 /**
  * Các phần nạp từ đợt GL-8 trở đi. Bài kiểm thử dùng hàm này thay cho danh sách viết cứng, để thêm đợt dữ liệu mới không phải sửa lại
@@ -146,6 +146,9 @@ export const LATE_UNIT_PREFIXES = ['mua-hang:', 'anh:', 'cong-truong:', 'van-pho
 export function lateUnits(units: readonly string[]): string[] {
   return units.filter((u) => LATE_UNIT_PREFIXES.some((x) => u.startsWith(x)));
 }
+
+/** GY-0023c: phần nạp bù hồ sơ mẫu (một phần cho mọi dự án có phần tiền). */
+export const GY0023_UNIT = 'bo-sung-gy0023:cong-ty';
 
 export function companyUnits(data: Json): string[] {
   return [
@@ -201,6 +204,8 @@ export function companyUnits(data: Json): string[] {
     ...cameraProjects(data).map((p: Json) => `camera:${p.ma}`),
     // GD-22b: mô hình BIM, ghim lỗi trên ảnh 360 mặc định, hồ sơ hoàn thành của dự án có phần tiền (sau ảnh GL-8b). Nối sau cùng.
     ...moneyProjects(data).map((p: Json) => `ho-so-ky-thuat:${p.ma}`),
+    // GY-0023c: hồ sơ mẫu cho dự án tạo trước khi có thư mục hồ sơ (phần anh: đã nạp nhưng bỏ qua hồ sơ). Dự án đủ hồ sơ thì không làm gì.
+    ...(moneyProjects(data).length > 0 ? [GY0023_UNIT] : []),
     // GD-25b: tài khoản ngoài thêm vào tệp sau khi máy đã nạp dự án, yêu cầu báo giá đang nhận cho nhà cung cấp (fake-company-gd25b.ts).
     // Đặt trước phần năng lực để phần năng lực vẫn là phần cuối như bài kiểm thử GD-22c; máy đã nạp xong vẫn nạp phần này ở lượt sau.
     GD25B_UNIT,
@@ -446,6 +451,7 @@ class CompanyContext {
     else if (unit.startsWith('cong-truong:')) return this.siteOps(unit.slice('cong-truong:'.length));
     else if (unit.startsWith('van-phong:')) return this.office(unit.slice('van-phong:'.length));
     else if (unit.startsWith('nang-luc:')) return this.capability(unit.slice('nang-luc:'.length));
+    else if (unit === GY0023_UNIT) return this.projectDocs();
     else if (unit === GD25B_UNIT) return this.gd25bTopUp();
     else if (unit.startsWith('tai-chinh:')) return this.finance(unit.slice('tai-chinh:'.length));
     else if (unit.startsWith('camera:')) return this.projectCamera(unit.slice('camera:'.length));
@@ -1879,18 +1885,39 @@ class CompanyContext {
     const users = (await this.call(this.admin, 'GET', '/nguoi-dung')) as { id: string; username: string }[];
     const idOf = (u: Json | undefined) => (u ? (users.find((x) => x.username === this.username(u))?.id ?? null) : null);
     const external = this.data.nguoiDung.find((u: Json) => u.taiKhoanNgoai && ['TU_VAN_GIAM_SAT', 'CHU_DAU_TU'].includes(u.vaiTro) && u.duAn.includes(code));
-    const owner = this.data.doiTac.find((d: Json) => d.khoa === p.chuDauTu);
-    const range = [p.lyTrinh?.tu, p.lyTrinh?.den].map((t: string) => chainageMeters(t));
-    const from = range[0] ?? 0;
-    const to = range[1] !== null && range[1]! > from ? range[1]! : from + 1000;
     await loadProjectMedia(this.api, {
       engineer,
       siteManager: await this.token(this.username(this.actor('CHI_HUY_TRUONG', code))),
       director: await this.token(this.username(this.actor('GIAM_DOC_DU_AN', code))),
     }, {
-      code, projectName: p.ten, projectId: project.id, today: isoDay(this.opts.today), from, to, actual: (p.kichBan?.tienDoThucTePhanTram ?? 30) / 100,
-      ownerName: owner ? owner.ten : 'Chủ đầu tư (giả lập)', siteManagerId: idOf(this.actor('CHI_HUY_TRUONG', code))!, externalViewerId: idOf(external), seed: hash(code) % 1000,
+      ...this.docsSpec(p, project.id), actual: (p.kichBan?.tienDoThucTePhanTram ?? 30) / 100,
+      siteManagerId: idOf(this.actor('CHI_HUY_TRUONG', code))!, externalViewerId: idOf(external),
     });
+    return 'XONG';
+  }
+
+  /** Thông tin dự án dùng chung của phần ảnh, bản vẽ (GL-8b) và phần hồ sơ mẫu (GY-0023c). */
+  private docsSpec(p: Json, projectId: string) {
+    const owner = this.data.doiTac.find((d: Json) => d.khoa === p.chuDauTu);
+    const range = [p.lyTrinh?.tu, p.lyTrinh?.den].map((t: string) => chainageMeters(t));
+    const from = range[0] ?? 0;
+    const to = range[1] !== null && range[1]! > from ? range[1]! : from + 1000;
+    return { code: p.ma as string, projectName: p.ten as string, projectId, today: isoDay(this.opts.today), from, to, ownerName: (owner ? owner.ten : 'Chủ đầu tư (giả lập)') as string, seed: hash(p.ma) % 1000 };
+  }
+
+  /**
+   * GY-0023c: nạp hồ sơ mẫu còn thiếu của các dự án có phần tiền (xem `loadProjectDocs`). Dự án chưa nạp thì bỏ qua. Không đổi, không xóa
+   * gì đã có; chạy lại không tạo trùng.
+   */
+  private async projectDocs(): Promise<'XONG'> {
+    for (const p of moneyProjects(this.data)) {
+      const project = await this.projectByCode(p.ma);
+      if (!project) continue;
+      const engineer = await this.token(this.username(this.actor('KY_THUAT_HIEN_TRUONG', p.ma)));
+      const director = await this.token(this.username(this.actor('GIAM_DOC_DU_AN', p.ma)));
+      const added = await loadProjectDocs(this.api, engineer, director, this.docsSpec(p, project.id));
+      if (added.length) this.opts.log?.(`GY-0023c: đã thêm ${added.length} hồ sơ mẫu cho ${p.ma}.`);
+    }
     return 'XONG';
   }
 

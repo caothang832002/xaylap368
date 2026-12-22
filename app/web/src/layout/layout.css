@@ -93,8 +93,22 @@
   box-shadow: none;
 }
 
+/* GY-0020b: dòng báo có bản mới, ngay dưới thanh trên. */
+.bo-cuc-ban-moi {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kc-3);
+  padding: var(--kc-2) var(--kc-4);
+  border-bottom: 1px solid var(--vien);
+  background: var(--be-mat);
+  color: var(--chu);
+}
+
 .bo-cuc-menu-danh-sach {
   flex: 1;
+  /* GY-0025b: tên mục dài thì xuống dòng, không để hiện thanh cuộn ngang. */
+  overflow-x: hidden;
   overflow-y: auto;
   padding: var(--kc-4) var(--kc-3);
 }
@@ -403,6 +417,13 @@ a.bo-cuc-menu-muc.active:hover {
 .bo-cuc-menu-nhom li {
   display: flex;
   align-items: center;
+  min-width: 0;
+}
+
+.bo-cuc-menu-nhom .bo-cuc-menu-chu {
+  min-width: 0;
+  line-height: 1.3;
+  white-space: normal;
 }
 
 .bo-cuc-menu-nhom li > .bo-cuc-menu-muc {

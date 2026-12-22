@@ -5,6 +5,12 @@ import * as THREE from 'three';
 import { getToken } from '../api';
 import { bpToSpherePoint, clampBp, PIN_360_KIND_LABELS, PIN_360_SHORT_LABELS, pinMarkerClass, type Photo360Pin } from './pin-model';
 
+/** GY-0028: hướng nhìn dùng chung của các ảnh đang so. Kéo xoay một ảnh thì ảnh kia xoay cùng hướng. */
+export interface SharedLook {
+  yaw: number;
+  pitch: number;
+}
+
 interface ProjectedPin {
   pin: Photo360Pin;
   leftPct: number;
@@ -19,6 +25,7 @@ export function Photo360View({
   pickMode = false,
   onSelectPin,
   onPickPoint,
+  look,
 }: {
   photoId: string;
   label: string;
@@ -27,6 +34,8 @@ export function Photo360View({
   pickMode?: boolean;
   onSelectPin?: (pin: Photo360Pin) => void;
   onPickPoint?: (coords: { xPhanVan: number; yPhanVan: number }) => void;
+  /** Cùng một đối tượng truyền cho hai bộ xem thì hai ảnh xoay theo nhau (so cùng một điểm). */
+  look?: SharedLook;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const pinsRef = useRef(pins);
@@ -77,8 +86,8 @@ export function Photo360View({
     let moved = false;
     let startX = 0;
     let startY = 0;
-    let yaw = 0;
-    let pitch = 0;
+    // Không truyền `look` thì mỗi bộ xem giữ hướng riêng như trước.
+    const view: SharedLook = look ?? { yaw: 0, pitch: 0 };
 
     const onDown = (event: PointerEvent) => {
       dragging = true;
@@ -94,8 +103,8 @@ export function Photo360View({
       if (Math.abs(dx) > 4 || Math.abs(dy) > 4) moved = true;
       startX = event.clientX;
       startY = event.clientY;
-      yaw += dx * 0.005;
-      pitch = Math.max(-Math.PI / 2 + 0.05, Math.min(Math.PI / 2 - 0.05, pitch + dy * 0.005));
+      view.yaw += dx * 0.005;
+      view.pitch = Math.max(-Math.PI / 2 + 0.05, Math.min(Math.PI / 2 - 0.05, view.pitch + dy * 0.005));
     };
 
     const onUp = (event: PointerEvent) => {
@@ -144,12 +153,12 @@ export function Photo360View({
     const spin = () => {
       if (stopped) return;
       if (lookTargetRef.current) {
-        yaw = lookTargetRef.current.yaw;
-        pitch = lookTargetRef.current.pitch;
+        view.yaw = lookTargetRef.current.yaw;
+        view.pitch = lookTargetRef.current.pitch;
         lookTargetRef.current = null;
       }
-      camera.rotation.y = yaw;
-      camera.rotation.x = pitch;
+      camera.rotation.y = view.yaw;
+      camera.rotation.x = view.pitch;
       renderer.render(scene, camera);
       updateOverlay();
       frame = requestAnimationFrame(spin);
@@ -186,7 +195,7 @@ export function Photo360View({
       if (url) URL.revokeObjectURL(url);
       if (renderer.domElement.parentNode === node) node.removeChild(renderer.domElement);
     };
-  }, [photoId, label]);
+  }, [photoId, label, look]);
 
   return (
     <div>

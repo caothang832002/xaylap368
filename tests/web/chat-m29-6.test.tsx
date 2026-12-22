@@ -223,6 +223,9 @@ describe('M29-6: menu và đường dẫn', () => {
     });
     render(<AppShell me={ME} route={{ page: 'du-an' }} onLogout={() => undefined}>{null}</AppShell>);
     expect(await screen.findByLabelText('5 tin chưa đọc')).toHaveTextContent('5');
+    // GY-0025b: menu gọn vẫn hiện mục Tin nhắn khi có tin chưa đọc.
+    expect(screen.getByText('Việc của bạn')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Tất cả chức năng' })); // GY-0025b: vai trò nào cũng mở menu gọn trước
     expect(screen.getByText('Văn phòng')).toBeInTheDocument();
   });
 });
