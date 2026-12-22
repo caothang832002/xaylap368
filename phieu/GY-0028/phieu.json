@@ -4,14 +4,14 @@
   "loai": "LOI",
   "tieuDe": "Bài 8. Ảnh 360: so cùng một điểm và ghim lỗi- mục 2",
   "noiDung": "Bài 8. Ảnh 360: so cùng một điểm và ghim lỗi- mục 2\r\nKéo xoay một ảnh -> Ảnh còn lại không xoay",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "DA_DONG",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": "5f0525a",
   "soLanMoLai": 0,
   "lyDoMoLai": null,
-  "haiLong": null,
+  "haiLong": 5,
   "nguoiGui": {
     "hoTen": "Pháp chế giả lập",
     "vaiTro": [
