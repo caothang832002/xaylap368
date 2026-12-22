@@ -1,0 +1,8 @@
+{
+  "ma": "GY-0035",
+  "maTraLoi": "GY-0035-20261222-1740",
+  "noiDung": "Phần nhập các trường vẫn có, nhưng nằm tận dưới danh sách vai trò dài nên các em không thấy. Anh đã đưa phần \"Các trường\" lên trước danh sách vai trò, và sửa lại tên mục trong tài liệu thành \"Biểu mẫu nội bộ\" cho khớp với màn hình.\n\nSau khoảng 30 phút các em bấm F5 rồi thử lại:\n1. Quản trị → Biểu mẫu nội bộ → Lập biểu mẫu. Mã ghi SO-BE-TONG, tên \"Sổ theo dõi đổ bê tông\".\n2. Phần \"Các trường\": bấm \"Thêm trường\" cho đủ 4 trường là ngày, cấu kiện, khối lượng (loại số, đơn vị m3), ghi chú.\n3. Phần \"Vai trò được nhập\": chọn \"Kỹ thuật hiện trường\".\n4. Bấm \"Lập biểu mẫu\".",
+  "noiBo": false,
+  "trangThai": "CHO_XAC_NHAN",
+  "phienBanSua": "183c6f11"
+}

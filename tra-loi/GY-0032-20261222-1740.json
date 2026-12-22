@@ -1,0 +1,8 @@
+{
+  "ma": "GY-0032",
+  "maTraLoi": "GY-0032-20261222-1740",
+  "noiDung": "Danh sách trống vì tài liệu các em thêm vào phiếu là BB-GLC-NA-03-01, thuộc dự án GLC-NA-03. Phiếu chỉ gửi được cho tài khoản ngoài của đúng dự án của tài liệu, mà tài khoản tư vấn giám sát trong bài thuộc GLC-NA-01. Phần mềm chỉ báo \"Không có ai phù hợp\" nên các em không biết sai ở đâu, anh đã sửa câu báo cho rõ.\n\nSau khoảng 30 phút các em thử lại:\n1. Bỏ tài liệu cũ khỏi phiếu. Ở ô tìm tài liệu gõ \"bàn giao mặt bằng\", bấm Tìm, thêm dòng có cột Kho ghi GLC-NA-01.\n2. Tìm tiếp \"phê duyệt thiết kế\", cũng thêm dòng của GLC-NA-01.\n3. Ở ô người nhận chọn \"Tư vấn giám sát giả lập Vega\". Bây giờ gõ tên đăng nhập tvgs.na01.gialap cũng ra.",
+  "noiBo": false,
+  "trangThai": "CHO_XAC_NHAN",
+  "phienBanSua": "183c6f11"
+}
