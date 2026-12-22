@@ -1,14 +1,14 @@
 {
   "ma": "GY-0032",
-  "canTraLoi": true,
+  "canTraLoi": false,
   "loai": "LOI",
   "tieuDe": "Bài 13. Phiếu chuyển giao tài liệu cho bên ngoài- mục 1",
   "noiDung": "Ko tìm thấy ng để nhận phiếu\r\n\r\nĐiền gì nó cũng hiện ko tìm thấy ai",
-  "trangThai": "MOI",
+  "trangThai": "CHO_XAC_NHAN",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
-  "phienBanSua": null,
+  "phienBanSua": "183c6f11",
   "soLanMoLai": 0,
   "lyDoMoLai": null,
   "haiLong": null,
@@ -36,5 +36,14 @@
       "tep": "tep/373ec2f9-qq.PNG"
     }
   ],
-  "tin": []
+  "tin": [
+    {
+      "luc": "2026-12-22T10:41:03.353Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Danh sách trống vì tài liệu các em thêm vào phiếu là BB-GLC-NA-03-01, thuộc dự án GLC-NA-03. Phiếu chỉ gửi được cho tài khoản ngoài của đúng dự án của tài liệu, mà tài khoản tư vấn giám sát trong bài thuộc GLC-NA-01. Phần mềm chỉ báo \"Không có ai phù hợp\" nên các em không biết sai ở đâu, anh đã sửa câu báo cho rõ.\n\nSau khoảng 30 phút các em thử lại:\n1. Bỏ tài liệu cũ khỏi phiếu. Ở ô tìm tài liệu gõ \"bàn giao mặt bằng\", bấm Tìm, thêm dòng có cột Kho ghi GLC-NA-01.\n2. Tìm tiếp \"phê duyệt thiết kế\", cũng thêm dòng của GLC-NA-01.\n3. Ở ô người nhận chọn \"Tư vấn giám sát giả lập Vega\". Bây giờ gõ tên đăng nhập tvgs.na01.gialap cũng ra.",
+      "tep": []
+    }
+  ]
 }

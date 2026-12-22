@@ -1,12 +1,7 @@
 {
-  "xuatLuc": "2026-12-22T10:26:03.629Z",
+  "xuatLuc": "2026-12-22T10:41:04.472Z",
   "soPhieu": 19,
-  "canTraLoi": [
-    "GY-0032",
-    "GY-0033",
-    "GY-0034",
-    "GY-0035"
-  ],
+  "canTraLoi": [],
   "phieu": [
     {
       "ma": "GY-0001",
@@ -100,25 +95,25 @@
     },
     {
       "ma": "GY-0032",
-      "trangThai": "MOI",
+      "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "Bài 13. Phiếu chuyển giao tài liệu cho bên ngoài- mục 1"
     },
     {
       "ma": "GY-0033",
-      "trangThai": "MOI",
+      "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "Bài 14. Bản vẽ: bốn trạng thái và so sánh chồng lớp"
     },
     {
       "ma": "GY-0034",
-      "trangThai": "MOI",
+      "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "Bài 15. Mức sẵn sàng hồ sơ thanh toán và Điều hành kỹ thuật"
     },
     {
       "ma": "GY-0035",
-      "trangThai": "MOI",
+      "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "Bài 16. Sổ theo dõi nội bộ tự thiết kế- mục 1"
     }

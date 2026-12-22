@@ -1,14 +1,14 @@
 {
   "ma": "GY-0033",
-  "canTraLoi": true,
+  "canTraLoi": false,
   "loai": "LOI",
   "tieuDe": "Bài 14. Bản vẽ: bốn trạng thái và so sánh chồng lớp",
   "noiDung": "Không biết mục nào để test",
-  "trangThai": "MOI",
+  "trangThai": "CHO_XAC_NHAN",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
-  "phienBanSua": null,
+  "phienBanSua": "183c6f11",
   "soLanMoLai": 0,
   "lyDoMoLai": null,
   "haiLong": null,
@@ -36,5 +36,14 @@
       "tep": "tep/74c2d1be-qq.PNG"
     }
   ],
-  "tin": []
+  "tin": [
+    {
+      "luc": "2026-12-22T10:41:03.363Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Bài này tài liệu viết quá tắt, anh đã viết lại. Trong ảnh các em đã vào đúng thẻ \"Bản vẽ\", chỉ còn thiếu bước mở bản vẽ ra:\n\nBước 1 (kt.na01.gialap): kéo xuống danh mục, bấm số hiệu GLC-NA-01-MB-01. Kéo xuống dưới, mở \"Thêm phiên bản\": loại Điều chỉnh, ký hiệu C, ghi nội dung thay đổi, bấm \"Thêm phiên bản\". Ở phiên bản C vừa thêm, chọn một tệp PDF bất kỳ. Phiên bản C phải ghi \"Đang soạn\".\nBước 2: ngay trong phiên bản C, bấm \"Chia sẻ để xem xét\".\nBước 3 (gdda.cum1.gialap): mở lại bản vẽ đó, ghi số văn bản, ngày duyệt cho phiên bản C.\nBước 4: cũng ở trang bản vẽ, phần \"So sánh chồng lớp\", chọn hai phiên bản có tệp PDF.\n\nAnh cũng thêm một dòng chỉ dẫn ngay trên trang, khoảng 30 phút nữa có.",
+      "tep": []
+    }
+  ]
 }
