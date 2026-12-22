@@ -1,11 +1,12 @@
 {
-  "xuatLuc": "2026-12-22T04:41:04.572Z",
-  "soPhieu": 21,
+  "xuatLuc": "2026-12-22T04:56:04.212Z",
+  "soPhieu": 22,
   "canTraLoi": [
     "GY-0020",
     "GY-0023",
     "GY-0025",
-    "GY-0026"
+    "GY-0026",
+    "GY-0027"
   ],
   "phieu": [
     {
@@ -133,6 +134,12 @@
       "trangThai": "MOI",
       "loai": "LOI",
       "tieuDe": "Bài 7. Mô hình BIM- mục 2 lỗi"
+    },
+    {
+      "ma": "GY-0027",
+      "trangThai": "MOI",
+      "loai": "LOI",
+      "tieuDe": "Bài 7- Bài thử luồng duyệt của 368"
     }
   ]
 }
