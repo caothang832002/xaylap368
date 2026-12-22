@@ -1,0 +1,7 @@
+{
+  "ma": "GY-0027",
+  "maTraLoi": "GY-0027-20261222-1445",
+  "noiDung": "Chỗ này lỗi ở tài liệu: anh chưa ghi lập đơn ở đâu, và demo cũng chưa chuẩn bị đủ cho bài 7. Tài khoản quản trị trong ảnh không phải nơi lập đơn. Anh đã chuẩn bị xong, các em bỏ qua bước 0, làm luôn bài 7a:\n\n1. Đăng nhập vattu.tp.gialap. Ở ô chọn dự án phía trên, chọn GLC-NA-01.\n2. Menu bên trái \"Vật tư kho\" → thẻ \"Đơn mua\" → bấm mở \"Lập đơn mua\".\n3. Chọn một nhà cung cấp, để trống ô thuế suất. Ở dòng Thép cuộn CB240 D6 (đề xuất DX-0003) ghi số lượng 1, đơn giá 15000000.\n4. Bấm \"Lưu nháp đơn mua\", rồi bấm \"Trình duyệt\" ở đơn vừa lưu.\n5. Đăng nhập bdh.khuvuc.gialap → \"Chờ tôi duyệt\": phải thấy đơn, duyệt xong là đơn xong.\n\nCác bài sau lập đơn y như vậy, chỉ đổi số:\n- 7b: số lượng 1, đơn giá 20000000; rồi một đơn đơn giá 20000001.\n- 7c: số lượng 2, đơn giá 25000000 (đơn 50 triệu).\n- 7i: tạm bỏ qua, vì đội trưởng chưa được cấp quyền lập đơn mua.\n\nCác em đừng bấm \"Nạp\" ở Cấu hình mẫu nữa. File PDF các em đang mở là bản cũ, bản mới đã có các bước này.",
+  "noiBo": false,
+  "trangThai": "CHO_XAC_NHAN"
+}
