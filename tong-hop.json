@@ -1,7 +1,9 @@
 {
-  "xuatLuc": "2026-12-22T06:41:04.341Z",
-  "soPhieu": 23,
-  "canTraLoi": [],
+  "xuatLuc": "2026-12-22T06:56:06.640Z",
+  "soPhieu": 24,
+  "canTraLoi": [
+    "GY-0029"
+  ],
   "phieu": [
     {
       "ma": "GY-0001",
@@ -140,6 +142,12 @@
       "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "Bài 8. Ảnh 360: so cùng một điểm và ghim lỗi- mục 2"
+    },
+    {
+      "ma": "GY-0029",
+      "trangThai": "MOI",
+      "loai": "LOI",
+      "tieuDe": "Bài 8. Ảnh 360: so cùng một điểm và ghim lỗ- mục  3"
     }
   ]
 }
