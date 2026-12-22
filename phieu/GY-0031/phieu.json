@@ -1,14 +1,14 @@
 {
   "ma": "GY-0031",
-  "canTraLoi": true,
+  "canTraLoi": false,
   "loai": "LOI",
   "tieuDe": "Bài 8. Ảnh 360: so cùng một điểm và ghim lỗi- mục cuối",
   "noiDung": "Thẻ Đặt ảnh 360 Không còn ô gõ mã\r\nphiên bản; chọn bản vẽ\r\ntrong danh sách rồi\r\nchọn phiên bản (bản\r\nđang dùng được chọn\r\nsẵn\r\n\r\nChỗ này test như nào?\r\nKhông thấy mục để test đâu cả",
-  "trangThai": "MOI",
+  "trangThai": "CHO_XAC_NHAN",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
-  "phienBanSua": null,
+  "phienBanSua": "c5dbf838",
   "soLanMoLai": 0,
   "lyDoMoLai": null,
   "haiLong": null,
@@ -36,5 +36,14 @@
       "tep": "tep/afd5fe7c-1.PNG"
     }
   ],
-  "tin": []
+  "tin": [
+    {
+      "luc": "2026-12-22T09:11:04.704Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Các em không thấy thẻ \"Đặt ảnh 360\" là vì tài liệu ghi sai tài khoản, anh đã sửa lại. Thẻ này chỉ có ở người được sửa bản vẽ: chỉ huy trưởng, kỹ thuật hiện trường và quản trị. Giám đốc chỉ xem ảnh nên không có thẻ này là đúng.\n\nCác em thử lại bước 5 như sau:\n1. Đăng nhập kythuat.gialap, chọn dự án GL-CAU-01 → \"Ảnh 360\" → thẻ \"Đặt ảnh 360\".\n2. Kiểm tra: không có ô gõ mã phiên bản, chỉ có ô chọn bản vẽ trong danh sách rồi chọn phiên bản, và phiên bản đang dùng được chọn sẵn. Đúng như vậy là đạt, không cần tải ảnh lên.\n\nTrong ảnh các em gửi còn có dòng \"Không tìm thấy dự án.\" nằm lại dưới ô tìm kiếm. Đó là lỗi nhỏ, anh đã sửa, khoảng 30 phút nữa có trên web.",
+      "tep": []
+    }
+  ]
 }
