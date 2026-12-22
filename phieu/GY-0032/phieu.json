@@ -1,0 +1,40 @@
+{
+  "ma": "GY-0032",
+  "canTraLoi": true,
+  "loai": "LOI",
+  "tieuDe": "Bài 13. Phiếu chuyển giao tài liệu cho bên ngoài- mục 1",
+  "noiDung": "Ko tìm thấy ng để nhận phiếu\r\n\r\nĐiền gì nó cũng hiện ko tìm thấy ai",
+  "trangThai": "MOI",
+  "mucUuTien": "P3",
+  "anhHuong": null,
+  "coCachKhac": null,
+  "phienBanSua": null,
+  "soLanMoLai": 0,
+  "lyDoMoLai": null,
+  "haiLong": null,
+  "nguoiGui": {
+    "hoTen": "Pháp chế giả lập",
+    "vaiTro": [
+      "PHAP_CHE"
+    ]
+  },
+  "nguCanh": {
+    "trang": "gop-y/e3bdd396-8e00-47d1-ae5f-f0f8882d55e1",
+    "duongDan": "https://368.bonben.us/#/gop-y/e3bdd396-8e00-47d1-ae5f-f0f8882d55e1",
+    "trinhDuyet": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+    "manHinh": "2133x1103",
+    "phienBan": null
+  },
+  "taoLuc": "2026-12-22T09:43:19.541Z",
+  "hanTraLoi": "2026-12-23T09:43:00.000Z",
+  "hanSua": "2027-01-02T09:43:00.000Z",
+  "tep": [
+    {
+      "ten": "qq.PNG",
+      "loai": "image/png",
+      "kichThuoc": 324496,
+      "tep": "tep/373ec2f9-qq.PNG"
+    }
+  ],
+  "tin": []
+}
