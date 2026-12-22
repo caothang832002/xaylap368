@@ -1,7 +1,9 @@
 {
-  "xuatLuc": "2026-12-22T08:41:05.105Z",
-  "soPhieu": 17,
-  "canTraLoi": [],
+  "xuatLuc": "2026-12-22T08:56:04.904Z",
+  "soPhieu": 16,
+  "canTraLoi": [
+    "GY-0031"
+  ],
   "phieu": [
     {
       "ma": "GY-0001",
@@ -20,18 +22,6 @@
       "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "8b. Lỗi - Ko ổn định ( mic ko ổn định, lúc nhận được lúc ko )"
-    },
-    {
-      "ma": "GY-0009",
-      "trangThai": "DA_DONG",
-      "loai": "LOI",
-      "tieuDe": "8b. Lỗi - Ko ổn định ( mic ko ổn định, lúc nhận được lúc ko )"
-    },
-    {
-      "ma": "GY-0011",
-      "trangThai": "DA_DONG",
-      "loai": "LOI",
-      "tieuDe": "8d. Lỗi ko gửi được BÁO SỰ CỐ ( chọn lại sự cố -> chụp ảnh -> mô tả -> KO GỬI ĐƯỢC ) thông báo như ảnh"
     },
     {
       "ma": "GY-0016",
@@ -104,6 +94,12 @@
       "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "nút Hỏi trợ lý (trợ lý AI)"
+    },
+    {
+      "ma": "GY-0031",
+      "trangThai": "MOI",
+      "loai": "LOI",
+      "tieuDe": "Bài 8. Ảnh 360: so cùng một điểm và ghim lỗi- mục cuối"
     }
   ]
 }
