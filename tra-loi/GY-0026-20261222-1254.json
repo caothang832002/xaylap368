@@ -1,0 +1,8 @@
+{
+  "ma": "GY-0026",
+  "maTraLoi": "GY-0026-20261222-1254",
+  "noiDung": "Đúng là lỗi: trước đây bấm vào cấu kiện chỉ hiện mã số ở tận phía trên nên các em không thấy tên. Anh đã sửa, tên giờ hiện ngay trên khung xem mô hình.\n\nSau khoảng 30 phút các em thử lại bài 7, bước 2:\n1. Bấm F5, mở mô hình cầu của dự án GL-CAU-01, bấm \"Mở bộ xem 3D\".\n2. Đưa chuột tới một khối (chưa cần bấm): tên cấu kiện hiện ở góc trên bên trái khung.\n3. Bấm vào dầm: tên hiện chữ đậm, khối đang chọn có viền đỏ.\n\nPhóng to thôi thì tên không tự hiện, phải đưa chuột tới hoặc bấm vào khối.",
+  "noiBo": false,
+  "trangThai": "CHO_XAC_NHAN",
+  "phienBanSua": "5f0525a"
+}
