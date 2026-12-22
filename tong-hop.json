@@ -1,9 +1,7 @@
 {
-  "xuatLuc": "2026-12-22T07:41:06.280Z",
-  "soPhieu": 21,
-  "canTraLoi": [
-    "GY-0030"
-  ],
+  "xuatLuc": "2026-12-22T07:56:05.777Z",
+  "soPhieu": 17,
+  "canTraLoi": [],
   "phieu": [
     {
       "ma": "GY-0001",
@@ -16,12 +14,6 @@
       "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "Một số lỗi khi giao việc"
-    },
-    {
-      "ma": "GY-0003",
-      "trangThai": "DA_DONG",
-      "loai": "LOI",
-      "tieuDe": "Test 02 tài khoản kế toán trưởng"
     },
     {
       "ma": "GY-0008",
@@ -42,28 +34,10 @@
       "tieuDe": "8d. Lỗi ko gửi được BÁO SỰ CỐ ( chọn lại sự cố -> chụp ảnh -> mô tả -> KO GỬI ĐƯỢC ) thông báo như ảnh"
     },
     {
-      "ma": "GY-0013",
-      "trangThai": "DA_DONG",
-      "loai": "LOI",
-      "tieuDe": "Lỗi Lập nhật ký hôm nay"
-    },
-    {
-      "ma": "GY-0014",
-      "trangThai": "DA_DONG",
-      "loai": "LOI",
-      "tieuDe": "tài khoản này không được phân quyền xác nhận nhật ký"
-    },
-    {
       "ma": "GY-0016",
       "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "xác nhận góp ý chưa ổn không được"
-    },
-    {
-      "ma": "GY-0018",
-      "trangThai": "DA_DONG",
-      "loai": "LOI",
-      "tieuDe": "Không tìm thấy chỗ ghi thu"
     },
     {
       "ma": "GY-0020",
@@ -127,7 +101,7 @@
     },
     {
       "ma": "GY-0030",
-      "trangThai": "MOI",
+      "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "nút Hỏi trợ lý (trợ lý AI)"
     }
