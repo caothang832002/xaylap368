@@ -1,16 +1,16 @@
 {
   "ma": "GY-0027",
-  "canTraLoi": false,
+  "canTraLoi": true,
   "loai": "LOI",
   "tieuDe": "Bài 7- Bài thử luồng duyệt của 368",
   "noiDung": "Không thấy  Cấu hình mẫu đâu",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "MO_LAI",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": null,
-  "soLanMoLai": 0,
-  "lyDoMoLai": null,
+  "soLanMoLai": 1,
+  "lyDoMoLai": "Không có chỗ lập đơn",
   "haiLong": null,
   "nguoiGui": {
     "hoTen": "Pháp chế giả lập",
@@ -44,6 +44,29 @@
       "noiBo": false,
       "noiDung": "Trong ảnh các em đang đăng nhập tài khoản giám đốc nên không thấy thẻ \"Cấu hình mẫu\". Thẻ này chỉ tài khoản quản trị \"quantri\" mới có, giám đốc không thấy là đúng phân quyền. Mật khẩu tài khoản này để riêng, các em hỏi trực tiếp anh.\n\nChưa có mật khẩu thì các em làm luôn bài 7a:\n1. Lập đơn mua vật tư 15 triệu (gồm thuế) cho dự án đã gắn khu vực, gửi duyệt.\n2. Đơn chỉ có một bước là Ban điều hành khu vực: mẫu đã nạp sẵn, bỏ qua bước 0 và làm tiếp 7b.\n3. Đơn ra các bước khác: ghi lại các bước đang hiện, chụp màn hình gửi vào phiếu này.\n\nAnh đã ghi thêm chỗ này vào tài liệu kiểm thử cho rõ.",
       "tep": []
+    },
+    {
+      "luc": "2026-12-22T07:17:54.715Z",
+      "tu": "NGUOI_GUI",
+      "nguoiViet": "Pháp chế giả lập",
+      "noiBo": false,
+      "noiDung": "Chưa ổn: Không có chỗ lập đơn",
+      "tep": []
+    },
+    {
+      "luc": "2026-12-22T07:18:04.031Z",
+      "tu": "NGUOI_GUI",
+      "nguoiViet": "Pháp chế giả lập",
+      "noiBo": false,
+      "noiDung": "Chưa ổn: Không có chỗ lập đơn",
+      "tep": [
+        {
+          "ten": "khong co cho lap don.PNG",
+          "loai": "image/png",
+          "kichThuoc": 354055,
+          "tep": "tep/3f54f01e-khong_co_cho_lap_don.PNG"
+        }
+      ]
     }
   ]
 }

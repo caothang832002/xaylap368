@@ -1,8 +1,0 @@
-{
-  "ma": "GY-0029",
-  "maTraLoi": "GY-0029-20261222-1425",
-  "noiDung": "Các em báo đúng, đây là lỗi: phần mềm mới chỉ ghi tên người được giao lên phiếu, chưa đưa việc vào \"Việc của tôi\" của người đó. Anh đã sửa.\n\nNgoài ra, kế toán không có quyền báo đã khắc phục lỗi ở công trường, nên giao cho kế toán thì phiếu không ai xử lý được. Từ bản này, ô \"Giao người xử lý\" chỉ hiện những người báo khắc phục được: chỉ huy trưởng, kỹ thuật hiện trường, cán bộ an toàn, cán bộ chất lượng.\n\nSau khoảng 30 phút các em thử lại bài 8, bước 3 và 4:\n1. Đăng nhập cht.gialap, bấm F5, vào dự án GL-CAU-01 → \"Ảnh 360\" → \"Ghim lỗi & khắc phục\", ghim một lỗi loại An toàn và giao cho \"Kỹ thuật hiện trường giả lập\".\n2. Đăng nhập kythuat.gialap → \"Việc của tôi\" → nhóm \"Tôi làm\": phải thấy phiếu TT- vừa ghim.\n3. Bấm vào phiếu, thêm một ảnh sau khắc phục, ghi chú rồi bấm \"Báo đã sửa\". Phiếu sẽ hết khỏi \"Việc của tôi\" và chờ người lập kiểm tra.",
-  "noiBo": false,
-  "trangThai": "CHO_XAC_NHAN",
-  "phienBanSua": "0633e9f6"
-}

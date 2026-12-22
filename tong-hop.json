@@ -1,8 +1,8 @@
 {
-  "xuatLuc": "2026-12-22T07:11:04.604Z",
-  "soPhieu": 24,
+  "xuatLuc": "2026-12-22T07:26:05.426Z",
+  "soPhieu": 23,
   "canTraLoi": [
-    "GY-0029"
+    "GY-0027"
   ],
   "phieu": [
     {
@@ -40,12 +40,6 @@
       "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "8b. Lỗi - Ko ổn định ( mic ko ổn định, lúc nhận được lúc ko )"
-    },
-    {
-      "ma": "GY-0010",
-      "trangThai": "DA_DONG",
-      "loai": "LOI",
-      "tieuDe": "8a. Lỗi (mất sóng - vào lập nhật ký -> ko thấy có nút LƯU)"
     },
     {
       "ma": "GY-0011",
@@ -133,7 +127,7 @@
     },
     {
       "ma": "GY-0027",
-      "trangThai": "CHO_XAC_NHAN",
+      "trangThai": "MO_LAI",
       "loai": "LOI",
       "tieuDe": "Bài 7- Bài thử luồng duyệt của 368"
     },
@@ -145,7 +139,7 @@
     },
     {
       "ma": "GY-0029",
-      "trangThai": "MOI",
+      "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "Bài 8. Ảnh 360: so cùng một điểm và ghim lỗ- mục  3"
     }
