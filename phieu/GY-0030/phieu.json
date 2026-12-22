@@ -4,14 +4,14 @@
   "loai": "LOI",
   "tieuDe": "nút Hỏi trợ lý (trợ lý AI)",
   "noiDung": "Có người có\r\nCó người không có",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "DA_DONG",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": null,
   "soLanMoLai": 0,
   "lyDoMoLai": null,
-  "haiLong": null,
+  "haiLong": 5,
   "nguoiGui": {
     "hoTen": "Pháp chế giả lập",
     "vaiTro": [
