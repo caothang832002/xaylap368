@@ -1,0 +1,40 @@
+{
+  "ma": "GY-0028",
+  "canTraLoi": true,
+  "loai": "LOI",
+  "tieuDe": "Bài 8. Ảnh 360: so cùng một điểm và ghim lỗi- mục 2",
+  "noiDung": "Bài 8. Ảnh 360: so cùng một điểm và ghim lỗi- mục 2\r\nKéo xoay một ảnh -> Ảnh còn lại không xoay",
+  "trangThai": "MOI",
+  "mucUuTien": "P3",
+  "anhHuong": null,
+  "coCachKhac": null,
+  "phienBanSua": null,
+  "soLanMoLai": 0,
+  "lyDoMoLai": null,
+  "haiLong": null,
+  "nguoiGui": {
+    "hoTen": "Pháp chế giả lập",
+    "vaiTro": [
+      "PHAP_CHE"
+    ]
+  },
+  "nguCanh": {
+    "trang": "gop-y",
+    "duongDan": "https://368.bonben.us/#/gop-y",
+    "trinhDuyet": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36",
+    "manHinh": "1875x995",
+    "phienBan": null
+  },
+  "taoLuc": "2026-12-22T05:08:19.480Z",
+  "hanTraLoi": "2026-12-23T05:08:00.000Z",
+  "hanSua": "2027-01-02T05:08:00.000Z",
+  "tep": [
+    {
+      "ten": "Capture.PNG",
+      "loai": "image/png",
+      "kichThuoc": 451099,
+      "tep": "tep/0b1eabb1-Capture.PNG"
+    }
+  ],
+  "tin": []
+}

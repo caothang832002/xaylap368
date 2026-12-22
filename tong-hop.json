@@ -1,12 +1,13 @@
 {
-  "xuatLuc": "2026-12-22T04:56:04.212Z",
-  "soPhieu": 22,
+  "xuatLuc": "2026-12-22T05:11:05.114Z",
+  "soPhieu": 23,
   "canTraLoi": [
     "GY-0020",
     "GY-0023",
     "GY-0025",
     "GY-0026",
-    "GY-0027"
+    "GY-0027",
+    "GY-0028"
   ],
   "phieu": [
     {
@@ -140,6 +141,12 @@
       "trangThai": "MOI",
       "loai": "LOI",
       "tieuDe": "Bài 7- Bài thử luồng duyệt của 368"
+    },
+    {
+      "ma": "GY-0028",
+      "trangThai": "MOI",
+      "loai": "LOI",
+      "tieuDe": "Bài 8. Ảnh 360: so cùng một điểm và ghim lỗi- mục 2"
     }
   ]
 }
