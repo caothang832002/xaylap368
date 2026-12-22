@@ -1,0 +1,46 @@
+{
+  "ma": "GY-0030",
+  "canTraLoi": true,
+  "loai": "LOI",
+  "tieuDe": "nút Hỏi trợ lý (trợ lý AI)",
+  "noiDung": "Có người có\r\nCó người không có",
+  "trangThai": "MOI",
+  "mucUuTien": "P3",
+  "anhHuong": null,
+  "coCachKhac": null,
+  "phienBanSua": null,
+  "soLanMoLai": 0,
+  "lyDoMoLai": null,
+  "haiLong": null,
+  "nguoiGui": {
+    "hoTen": "Pháp chế giả lập",
+    "vaiTro": [
+      "PHAP_CHE"
+    ]
+  },
+  "nguCanh": {
+    "trang": "cong-viec",
+    "duongDan": "https://368.bonben.us/#/cong-viec",
+    "trinhDuyet": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+    "manHinh": "2133x1103",
+    "phienBan": null
+  },
+  "taoLuc": "2026-12-22T07:28:20.065Z",
+  "hanTraLoi": "2026-12-23T07:28:00.000Z",
+  "hanSua": "2027-01-02T07:28:00.000Z",
+  "tep": [
+    {
+      "ten": "2.PNG",
+      "loai": "image/png",
+      "kichThuoc": 219312,
+      "tep": "tep/61d8f591-2.PNG"
+    },
+    {
+      "ten": "1.PNG",
+      "loai": "image/png",
+      "kichThuoc": 225673,
+      "tep": "tep/ea9d98c1-1.PNG"
+    }
+  ],
+  "tin": []
+}

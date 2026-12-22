@@ -1,8 +1,8 @@
 {
-  "xuatLuc": "2026-12-22T07:26:05.426Z",
-  "soPhieu": 23,
+  "xuatLuc": "2026-12-22T07:41:06.280Z",
+  "soPhieu": 21,
   "canTraLoi": [
-    "GY-0027"
+    "GY-0030"
   ],
   "phieu": [
     {
@@ -22,12 +22,6 @@
       "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "Test 02 tài khoản kế toán trưởng"
-    },
-    {
-      "ma": "GY-0004",
-      "trangThai": "DA_DONG",
-      "loai": "LOI",
-      "tieuDe": "Test 1: Acc giám đốc"
     },
     {
       "ma": "GY-0008",
@@ -66,22 +60,10 @@
       "tieuDe": "xác nhận góp ý chưa ổn không được"
     },
     {
-      "ma": "GY-0017",
-      "trangThai": "DA_DONG",
-      "loai": "LOI",
-      "tieuDe": "đăng nhập để kiểm tra góp ý tự bật ra"
-    },
-    {
       "ma": "GY-0018",
       "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "Không tìm thấy chỗ ghi thu"
-    },
-    {
-      "ma": "GY-0019",
-      "trangThai": "DA_DONG",
-      "loai": "LOI",
-      "tieuDe": "bài 6: phát sinh và gia hạn"
     },
     {
       "ma": "GY-0020",
@@ -127,7 +109,7 @@
     },
     {
       "ma": "GY-0027",
-      "trangThai": "MO_LAI",
+      "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "Bài 7- Bài thử luồng duyệt của 368"
     },
@@ -142,6 +124,12 @@
       "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "Bài 8. Ảnh 360: so cùng một điểm và ghim lỗ- mục  3"
+    },
+    {
+      "ma": "GY-0030",
+      "trangThai": "MOI",
+      "loai": "LOI",
+      "tieuDe": "nút Hỏi trợ lý (trợ lý AI)"
     }
   ]
 }
