@@ -1,10 +1,11 @@
 {
-  "xuatLuc": "2026-12-22T09:56:03.460Z",
-  "soPhieu": 19,
+  "xuatLuc": "2026-12-22T10:11:03.845Z",
+  "soPhieu": 20,
   "canTraLoi": [
     "GY-0032",
     "GY-0033",
-    "GY-0034"
+    "GY-0034",
+    "GY-0035"
   ],
   "phieu": [
     {
@@ -33,7 +34,7 @@
     },
     {
       "ma": "GY-0020",
-      "trangThai": "CHO_XAC_NHAN",
+      "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "Lỗi 9h"
     },
@@ -63,7 +64,7 @@
     },
     {
       "ma": "GY-0025",
-      "trangThai": "CHO_XAC_NHAN",
+      "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "Dánh sách các cột ô chức năng nhiều quá, ko ko gọn, ko thuận tiện để sử dụng"
     },
@@ -120,6 +121,12 @@
       "trangThai": "MOI",
       "loai": "LOI",
       "tieuDe": "Bài 15. Mức sẵn sàng hồ sơ thanh toán và Điều hành kỹ thuật"
+    },
+    {
+      "ma": "GY-0035",
+      "trangThai": "MOI",
+      "loai": "LOI",
+      "tieuDe": "Bài 16. Sổ theo dõi nội bộ tự thiết kế- mục 1"
     }
   ]
 }

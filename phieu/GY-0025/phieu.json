@@ -4,14 +4,14 @@
   "loai": "LOI",
   "tieuDe": "Dánh sách các cột ô chức năng nhiều quá, ko ko gọn, ko thuận tiện để sử dụng",
   "noiDung": "Dánh sách các cột ô chức năng nhiều quá, ko ko gọn, ko thuận tiện để sử dụng\r\nko thân thiện với ng dùng",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "DA_DONG",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": "5f0525a",
   "soLanMoLai": 1,
   "lyDoMoLai": "Áp dụng cho tất cả tài khoản anh nhé\nHiện có đc mỗi ở tk giám đốc thôi ạ",
-  "haiLong": null,
+  "haiLong": 5,
   "nguoiGui": {
     "hoTen": "Ngô Hữu Quý",
     "vaiTro": [
