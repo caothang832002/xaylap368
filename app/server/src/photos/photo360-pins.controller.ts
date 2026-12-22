@@ -6,6 +6,8 @@ import { randomUUID } from 'node:crypto';
 import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { can, type UserContext } from '../access/user-context.js';
+import { rolesWithPermission } from '../approvals/approval-doc-types.js';
+import { activeRoleAssignments } from '../approvals/approval-service.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
 import { requirePermission } from '../common/guards.js';
@@ -17,6 +19,7 @@ import { seedPartyStatus } from '../fieldwork/party-status.js';
 import { ISSUE_FIX_PHOTO, ISSUE_PHOTO } from '../fieldwork/site-issues.controller.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { spotKeyOf } from './equirect.js';
+import './pin-sources.js';
 import { bpToSphericalDeg, defaultPinLocation, PIN_360_KINDS, pinKindToIssueKind, summarize360Pins, type Pin360Kind } from './photo360-pins.js';
 
 const ISSUE_STATUSES = ['MO', 'DA_SUA', 'DONG', 'HUY'] as const;
@@ -93,15 +96,13 @@ type PinRowWithRelations = {
 export class Photo360PinsController {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Danh sách tài khoản nội bộ có vai trò ở dự án (hoặc toàn công ty) để chọn người giao khắc phục. Không trả dữ liệu nhạy cảm. */
+  /** Danh sách tài khoản nội bộ có quyền báo đã sửa ở dự án (hoặc toàn công ty) để chọn người giao khắc phục. Không trả dữ liệu nhạy cảm. */
   @Get('du-an/:projectId/anh-360/nguoi-giao')
   async assignees(@CurrentUser() me: UserContext, @Param('projectId') projectId: string) {
     const scoped = this.prisma.forUser(me);
     await projectOr404(scoped, projectId);
-    const roles = await this.prisma.roleAssignment.findMany({
-      where: { OR: [{ projectId }, { projectId: null }] },
-      select: { userId: true, projectId: true },
-    });
+    // GY-0029: chỉ liệt kê người có quyền báo đã sửa (TON_TAI_SUA) ở dự án — giao cho người không có quyền thì phiếu không ai khắc phục được.
+    const roles = await this.fixerRoles(projectId);
     const userIds = [...new Set(roles.map((r) => r.userId))];
     if (!userIds.length) return [];
     // Người có vai trò ở chính dự án lên trước, rồi mới tới người có vai trò toàn công ty; giới hạn 200 cắt sau khi xếp, để người của
@@ -190,7 +191,7 @@ export class Photo360PinsController {
     const photo = await this.photoOr404(scoped, photoId);
     requirePermission(me, 'TON_TAI_MO', photo.projectId);
     const input = parseInput(CreatePinInput, body);
-    const assignee = input.nguoiXuLyId ? await this.assigneeOr400(input.nguoiXuLyId) : null;
+    const assignee = input.nguoiXuLyId ? await this.assigneeOr400(input.nguoiXuLyId, photo.projectId) : null;
 
     let createdPinId: string;
     if (input.tonTaiId) {
@@ -317,7 +318,7 @@ export class Photo360PinsController {
       throw new ConflictException('Chỉ sửa được ghim khi phiếu khắc phục đang mở.');
     }
     const input = parseInput(UpdatePinInput, body);
-    const assignee = input.nguoiXuLyId ? await this.assigneeOr400(input.nguoiXuLyId) : null;
+    const assignee = input.nguoiXuLyId ? await this.assigneeOr400(input.nguoiXuLyId, pin.projectId) : null;
 
     await scoped.$transaction(async (tx) => {
       const updated = await tx.sitePhoto360Pin.update({
@@ -369,9 +370,18 @@ export class Photo360PinsController {
     return row;
   }
 
-  private async assigneeOr400(userId: string): Promise<{ id: string; fullName: string }> {
+  /** Vai trò (đã mở theo khu vực, đội thành từng dự án) có quyền báo đã sửa tồn tại ở dự án này. */
+  private async fixerRoles(projectId: string) {
+    const fixers = new Set<string>(rolesWithPermission('TON_TAI_SUA'));
+    return (await activeRoleAssignments(this.prisma)).filter((r) => fixers.has(r.role) && (r.projectId === null || r.projectId === projectId));
+  }
+
+  private async assigneeOr400(userId: string, projectId: string): Promise<{ id: string; fullName: string }> {
     const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { id: true, fullName: true, active: true, external: true } });
     if (!user || !user.active || user.external) throw new BadRequestException('Người xử lý phải là tài khoản nội bộ đang dùng.');
+    if (!(await this.fixerRoles(projectId)).some((r) => r.userId === user.id)) {
+      throw new BadRequestException(`${user.fullName} không có quyền báo đã khắc phục ở dự án này nên không nhận việc được. Chọn chỉ huy trưởng, kỹ thuật hiện trường, cán bộ an toàn hoặc cán bộ chất lượng của dự án; tổ đội, thầu phụ thì ghi ở ô người, đơn vị chịu trách nhiệm.`);
+    }
     return { id: user.id, fullName: user.fullName };
   }
 

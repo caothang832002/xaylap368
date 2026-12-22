@@ -548,6 +548,7 @@ function PinWorkspace({
                       nguoiChiuTrachNhiem: picked ? picked.hoTen : f.nguoiChiuTrachNhiem,
                     }));
                   }}
+                  hint="Người được chọn thấy phiếu ở Việc của tôi. Danh sách chỉ có người được quyền báo đã khắc phục ở dự án này."
                 >
                   <option value="">— Chọn tài khoản nội bộ —</option>
                   {assignees.map((a) => (

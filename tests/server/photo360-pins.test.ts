@@ -291,4 +291,28 @@ describe.skipIf(!hasDatabase)('SX-1 ghim lỗi trên ảnh 360 và phiếu khắ
       })
       .expect(400);
   });
+
+  it('GY-0029: người được giao thấy phiếu ở Việc của tôi (nhóm Tôi làm) tới khi báo đã sửa; không giao cho người thiếu quyền báo sửa', async () => {
+    const accountant = await createUser(t.prisma, [{ role: 'KE_TOAN', projectId }]);
+    const base = { xPhanVan: 3000, yPhanVan: 5000, loai: 'AN_TOAN', tieuDe: 'Thiếu nắp che lỗ mở sàn (giả lập)', hanSua: dayOffset(3) };
+
+    // Kế toán không có quyền báo đã sửa: không có trong danh sách chọn, gửi thẳng cũng bị từ chối kèm lý do.
+    const list = (await api(t.app, commander).get(`/du-an/${projectId}/anh-360/nguoi-giao`).expect(200)).body as { id: string }[];
+    expect(list.map((u) => u.id)).toEqual(expect.arrayContaining([engineer.id, commander.id, safetyOfficer.id]));
+    expect(list.map((u) => u.id)).not.toContain(accountant.id);
+    const refused = await api(t.app, commander).post(`/anh-360/${photoId}/ghim`, { ...base, nguoiXuLyId: accountant.id }).expect(400);
+    expect(refused.body.message).toMatch(/không có quyền báo đã khắc phục/);
+
+    const pin = (await api(t.app, commander).post(`/anh-360/${photoId}/ghim`, { ...base, nguoiXuLyId: engineer.id }).expect(201)).body as { phieu: { id: string; so: string } };
+    const mine = async (user: TestUser) =>
+      ((await api(t.app, user).get('/viec-cua-toi').expect(200)).body as { muc: { doiTuongId: string; nhom: string; tieuDe: string; duongDan: string }[] }).muc.filter((m) => m.doiTuongId === pin.phieu.id);
+    expect(await mine(engineer)).toEqual([expect.objectContaining({ nhom: 'TOI_LAM', tieuDe: `${pin.phieu.so}: ${base.tieuDe}`, duongDan: `du-an/${projectId}/hien-truong/ton-tai/${pin.phieu.id}` })]);
+    // Người khác cùng dự án và người dự án khác không thấy.
+    expect(await mine(teamLead)).toEqual([]);
+    expect(await mine(outsider)).toEqual([]);
+
+    // Báo đã sửa xong thì hết việc của người được giao.
+    await t.prisma.siteIssue.update({ where: { id: pin.phieu.id }, data: { status: 'DA_SUA' } });
+    expect(await mine(engineer)).toEqual([]);
+  });
 });
