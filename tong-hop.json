@@ -1,6 +1,6 @@
 {
-  "xuatLuc": "2026-12-22T03:56:55.312Z",
-  "soPhieu": 21,
+  "xuatLuc": "2026-12-22T04:11:06.505Z",
+  "soPhieu": 20,
   "canTraLoi": [
     "GY-0020",
     "GY-0023",
@@ -30,12 +30,6 @@
       "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "Test 1: Acc giám đốc"
-    },
-    {
-      "ma": "GY-0006",
-      "trangThai": "DA_DONG",
-      "loai": "LOI",
-      "tieuDe": "[Lỗi bảo mật / Phân quyền API — Bài 3, bước 3]- Thủ kho bị lộ đơn giá hợp đồng"
     },
     {
       "ma": "GY-0008",
