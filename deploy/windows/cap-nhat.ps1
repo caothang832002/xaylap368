@@ -8,7 +8,9 @@ $node = 'C:\Program Files\nodejs\node.exe'; $npm = 'C:\Program Files\nodejs\npm.
 $env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')
 Set-Location $Cfg
 function Ghi($m) { "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') $m" | Add-Content $log -Encoding UTF8 }
-function DungTienTrinh { Get-CimInstance Win32_Process -Filter "Name='node.exe' OR Name='cloudflared.exe'" | Where-Object { $_.CommandLine -like '*xaylap368-demo*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep 3 }
+# -GiuDuongHam: chỉ dừng máy chủ và web, để nguyên đường hầm Cloudflare. Trước 22/12/2026 mỗi lần lên bản mới dừng cả đường hầm rồi nạp dữ liệu
+# giả lập mới chạy lại, nên người dùng thấy "Error 1033" vài phút, ngày hơn chục lần.
+function DungTienTrinh([switch]$GiuDuongHam) { $loc = if ($GiuDuongHam) { "Name='node.exe'" } else { "Name='node.exe' OR Name='cloudflared.exe'" }; Get-CimInstance Win32_Process -Filter $loc | Where-Object { $_.CommandLine -like '*xaylap368-demo*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep 3 }
 function KhoiDong { & powershell -NoProfile -ExecutionPolicy Bypass -File "$Cfg\chay-demo.ps1" }
 function DoiTen($tu, $den) {
   for ($i = 0; $i -lt 10; $i++) {
@@ -38,6 +40,15 @@ function NapThem($S) {
 }
 # 11/12/2026: đường hầm Cloudflare (368.bonben.us) có thể tự tắt khi mạng lỗi lúc khởi động; máy chủ trong vẫn chạy nên DangChay không thấy.
 function DuongHamChay { @(Get-CimInstance Win32_Process -Filter "Name='cloudflared.exe'" | Where-Object { $_.CommandLine -like '*xaylap368-demo*' }).Count -gt 0 }
+function DsDuongHam { @(Get-CimInstance Win32_Process -Filter "Name='cloudflared.exe'" | Where-Object { $_.CommandLine -like '*xaylap368-demo*' } | Sort-Object CreationDate -Descending) }
+# chay-demo.ps1 bật thêm một đường hầm trong khi đường hầm cũ còn chạy (hai cái cùng phục vụ được): chờ cái mới nối xong rồi tắt cái cũ.
+function DonDuongHam { if ((DsDuongHam).Count -gt 1) { Start-Sleep 15; DsDuongHam | Select-Object -Skip 1 | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue } } }
+# Trang chờ tiếng Việt ở cổng 8080 trong lúc đổi bản (deploy/windows/trang-cho.cjs).
+$script:trangCho = $null
+function BatTrangCho { try { $script:trangCho = Start-Process $node -ArgumentList "`"$PSScriptRoot\trang-cho.cjs`"", '8080', 'xaylap368-demo-trang-cho' -WindowStyle Hidden -PassThru } catch { Ghi "Trang cho khong bat duoc: $_" } }
+function TatTrangCho { if ($script:trangCho) { Stop-Process -Id $script:trangCho.Id -Force -ErrorAction SilentlyContinue; $script:trangCho = $null; Start-Sleep 1 } }
+# Chạy lại demo sau khi đổi bản: tắt trang chờ, chạy, dọn đường hầm thừa.
+function ChayLai { TatTrangCho; KhoiDong; DonDuongHam }
 function MoiTruong($S) {
   $env:DATABASE_URL = "postgresql://postgres:$($S.pg)@localhost:5432/xaylap368"
   $env:AUTH_SECRET = $S.auth; $env:CHO_PHEP_NAP_GIA_LAP = 'co'; $env:SEED_PASSWORD = $S.seed
@@ -60,7 +71,7 @@ try {
     if (Test-Path "$New\.da-dung") { if (DoiTen $New $Dir) { Copy-Item "$Dir\.da-dung" "$Cfg\phien-ban.txt" -Force; Ghi 'Khoi phuc: dung ban moi da dung xong.' } }
     elseif (Test-Path "$Old\app\server\dist\main.js") { if (DoiTen $Old $Dir) { Ghi 'Khoi phuc: quay ve ban cu.' } }
     KhoiDong; Start-Sleep 20
-  } elseif (-not (DangChay)) { Ghi 'Ban dang chay khong tra loi, khoi dong lai.'; KhoiDong; Start-Sleep 20 } elseif (-not (DuongHamChay)) { Ghi 'Duong ham Cloudflare khong chay, khoi dong lai demo.'; DungTienTrinh; KhoiDong; Start-Sleep 20 }
+  } elseif (-not (DangChay)) { Ghi 'Ban dang chay khong tra loi, khoi dong lai.'; DungTienTrinh -GiuDuongHam; ChayLai; Start-Sleep 20 } elseif (-not (DuongHamChay)) { Ghi 'Duong ham Cloudflare khong chay, khoi dong lai demo.'; DungTienTrinh; KhoiDong; Start-Sleep 20 }
 
   # M33-2 (docs/68 mục 9): đồng bộ hộp thư góp ý cho trợ lý AI (luồng G). Lỗi ở đây không ảnh hưởng việc cập nhật demo.
   try { & powershell -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\gop-y-ai.ps1" } catch { Ghi "Dong bo gop y loi: $_" }
@@ -80,6 +91,15 @@ try {
     Remove-Item $hoan, $nhuong -ErrorAction SilentlyContinue
     if ((Test-Path $conNap) -and (DangChay)) { NapThem $S }
     return
+  }
+  # 22/12/2026: bản mới chỉ đổi tài liệu, bài kiểm thử, tệp triển khai (chạy thẳng từ kho) thì không dựng lại, web không phải dừng.
+  if ($cur) {
+    $doi = @(git -C $Repo diff --name-only $cur $remote 2>$null); $docDuoc = $LASTEXITCODE -eq 0
+    if ($docDuoc -and -not ($doi | Where-Object { $_ -notmatch '^"?(docs/|tests/|deploy/|\.github/|[^/]*\.md$)' })) {
+      Set-Content "$Cfg\phien-ban.txt" $remote; Ghi "Ban $remote chi doi tai lieu, kiem thu, trien khai: khong dung lai demo."
+      Remove-Item $hoan, $nhuong -ErrorAction SilentlyContinue
+      return
+    }
   }
   Ghi "Co ban moi $remote (dang chay '$cur'). Bat dau dung ban moi."
 
@@ -111,26 +131,32 @@ try {
   if (-not $ok) { Ghi 'Dung ban moi loi, giu nguyen ban dang chay.'; return }
   Set-Content "$New\.da-dung" $remote
 
-  # 4. Đổi bản: dừng, cập nhật bảng dữ liệu, đổi thư mục, nạp dữ liệu giả mới, chạy.
-  DungTienTrinh
+  # 4. Đổi bản: dừng máy chủ và web (đường hầm vẫn chạy, người dùng thấy trang chờ), cập nhật bảng dữ liệu, đổi thư mục, chạy.
+  $tDung = Get-Date
+  DungTienTrinh -GiuDuongHam
+  BatTrangCho
   Push-Location "$New\app\server"; & $npm run db:deploy *>> $npmLog; $ok = $LASTEXITCODE -eq 0; Pop-Location
-  if (-not $ok) { Ghi 'Cap nhat bang du lieu loi, chay lai ban cu.'; KhoiDong; return }
+  if (-not $ok) { Ghi 'Cap nhat bang du lieu loi, chay lai ban cu.'; ChayLai; return }
   if (Test-Path $Old) { Remove-Item $Old -Recurse -Force }
-  if (-not (DoiTen $Dir $Old)) { KhoiDong; return }
-  if (-not (DoiTen $New $Dir)) { DoiTen $Old $Dir | Out-Null; KhoiDong; return }
+  if (-not (DoiTen $Dir $Old)) { ChayLai; return }
+  if (-not (DoiTen $New $Dir)) { DoiTen $Old $Dir | Out-Null; ChayLai; return }
   $env:NODE_ENV = 'production'
-  $env:SEED_TRANG_THAI_FILE = $conNap
-  Push-Location "$Dir\app\server"; & $node dist/seed/cli.js *>> $npmLog; Pop-Location
-  $env:SEED_TRANG_THAI_FILE = $null
-  KhoiDong; Start-Sleep 20
-  # 11/12/2026: máy bận thì bản mới mở chậm hơn 20 giây (13:45 và 18:56 bị quay về bản cũ oan); chờ thêm tối đa 2 phút.
-  for ($i = 0; $i -lt 10 -and -not (DangChay); $i++) { Start-Sleep 10 }
-  if (DangChay) { Set-Content "$Cfg\phien-ban.txt" $remote; Ghi "Da len ban $remote, chay binh thuong." }
+  ChayLai
+  # 11/12/2026: máy bận thì bản mới mở chậm hơn 20 giây (13:45 và 18:56 bị quay về bản cũ oan); chờ tối đa khoảng 2 phút rưỡi.
+  for ($i = 0; $i -lt 50 -and -not (DangChay); $i++) { Start-Sleep 3 }
+  if (DangChay) {
+    Set-Content "$Cfg\phien-ban.txt" $remote; Ghi "Da len ban $remote, chay binh thuong. Web dung $([int]((Get-Date) - $tDung).TotalSeconds) giay."
+    # Nạp dữ liệu giả lập mới SAU khi web đã chạy lại (như NapThem): bước này mất vài phút, trước đây web phải chờ.
+    $env:SEED_TRANG_THAI_FILE = $conNap
+    Push-Location "$Dir\app\server"; & $node dist/seed/cli.js *>> $npmLog; Pop-Location
+    $env:SEED_TRANG_THAI_FILE = $null
+  }
   else {
     Ghi 'Ban moi khong chay, quay lai ban cu.'
-    DungTienTrinh
+    DungTienTrinh -GiuDuongHam
+    BatTrangCho
     if (DoiTen $Dir 'D:\xaylap368-demo-hong') { DoiTen $Old $Dir | Out-Null }
-    KhoiDong
+    ChayLai
     Remove-Item 'D:\xaylap368-demo-hong' -Recurse -Force -ErrorAction SilentlyContinue
     Set-Content "$Cfg\phien-ban.txt" $remote   # không thử lại bản hỏng này; chờ bản sau
   }
