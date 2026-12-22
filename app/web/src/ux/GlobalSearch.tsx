@@ -123,7 +123,7 @@ export function GlobalSearch({ projects, projectId, items, go, me = null }: { pr
         <ul className="ux-tim-ket-qua" aria-label="Kết quả tìm">
           {hits.map((hit) => (
             <li key={`${hit.kind}:${hit.path}:${hit.label}`}>
-              <a href={href(hit.path)} onClick={() => { setHits([]); setQuery(''); }}>
+              <a href={href(hit.path)} onClick={() => { searchGen.current += 1; setHits([]); setQuery(''); setNote(null); }}>
                 <span className="ux-tim-loai">{KIND_LABEL[hit.kind]}</span>
                 {hit.label}
               </a>

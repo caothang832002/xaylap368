@@ -48,6 +48,19 @@ describe('GY-0020: ô tìm trên cùng', () => {
     expect(screen.queryByText(/Bạn không có quyền/)).toBeNull();
   });
 
+  it('GY-0031: bấm vào một dòng kết quả thì dòng báo "Không tìm thấy dự án." cũng mất, không nằm lại trên trang mới', async () => {
+    mockServer(EMPTY);
+    render(<GlobalSearch projects={[]} projectId="p1" items={ITEMS} go={vi.fn()} me={giamDoc} />);
+    submit('dat anh 360');
+    expect(await screen.findByText('Không tìm thấy dự án.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('link', { name: /Tìm trong hồ sơ: dat anh 360/ }));
+    expect(screen.getByLabelText('Tìm dự án')).toHaveValue('');
+    // Chờ cả các lượt tìm còn đang chạy trả về: dòng báo không hiện lại.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByText('Không tìm thấy dự án.')).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Kết quả tìm' })).toBeNull();
+  });
+
   it('người không có mục Tìm hồ sơ trong menu thì không có dòng này', () => {
     expect(docSearchHit('bien ban nghiem thu', [])).toBeNull();
     expect(docSearchHit(' ', ITEMS)).toBeNull();
