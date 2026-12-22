@@ -383,7 +383,7 @@ interface HistoryRow { hanhDong: string; luc: string; nguoi: string | null }
  * M28-9b: ô chọn người — gõ họ tên để lọc, máy chủ chỉ trả người trong phạm vi của tài liệu (tối đa 50 người).
  * `url` là đường dẫn danh sách (chỉ định: nội bộ; chia sẻ: tài khoản ngoài).
  */
-export function PersonPicker({ url, value, onChange, label }: { url: string; value: string; onChange: (id: string) => void; label: string }) {
+export function PersonPicker({ url, value, onChange, label, emptyHint }: { url: string; value: string; onChange: (id: string) => void; label: string; /** Câu báo khi chưa gõ gì mà danh sách đã trống. */ emptyHint?: string }) {
   const [q, setQ] = useState('');
   const [typed, setTyped] = useState('');
   useEffect(() => {
@@ -396,7 +396,7 @@ export function PersonPicker({ url, value, onChange, label }: { url: string; val
     <>
       <TextInput label="Tìm theo họ tên" value={typed} onChange={(event) => setTyped(event.target.value)} hint="Chỉ hiện người trong phạm vi của tài liệu." />
       {people.error ? <Notice tone="loi">{people.error}</Notice> : (
-        <SelectInput label={label} required value={value} onChange={(event) => onChange(event.target.value)} hint={people.loading ? 'Đang tải danh sách…' : rows.length === 0 ? 'Không có ai phù hợp.' : undefined}>
+        <SelectInput label={label} required value={value} onChange={(event) => onChange(event.target.value)} hint={people.loading ? 'Đang tải danh sách…' : rows.length === 0 ? (q && !emptyHint ? 'Không có ai phù hợp.' : q ? `Không có ai phù hợp. ${emptyHint}` : emptyHint ?? 'Không có ai phù hợp.') : undefined}>
           <option value="">— Chọn người —</option>
           {rows.map((person) => (
             <option key={person.id} value={person.id}>

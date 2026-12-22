@@ -98,7 +98,8 @@ export function DossierReadinessPage() {
       header: 'Kỳ thanh toán',
       render: (r) => (
         <>
-          <a href={href(`thanh-toan/${r.kyId}`)}>
+          {/* GY-0034: kỳ còn thiếu thì mở thẳng thẻ Hồ sơ của kỳ (tài liệu nào đủ, thiếu), không dừng ở thẻ Khối lượng. */}
+          <a href={href(r.thieu.length ? `thanh-toan/${r.kyId}/ho-so` : `thanh-toan/${r.kyId}`)}>
             Kỳ {r.soKy} — HĐ {r.hopDong.so}
           </a>
           <div className="ui-chu-phu ui-chu-nho">

@@ -45,7 +45,8 @@ export async function pickablePeople(prisma: PrismaService, filter: PickFilter):
       external: filter.external,
       id: { not: filter.excludeUserId },
       ...(filter.external ? { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] } : {}),
-      ...(text ? { fullName: { contains: text, mode: 'insensitive' as const } } : {}),
+      // GY-0032: gõ tên đăng nhập cũng ra người.
+      ...(text ? { AND: [{ OR: [{ fullName: { contains: text, mode: 'insensitive' as const } }, { username: { contains: text, mode: 'insensitive' as const } }] }] } : {}),
       ...(filter.projectId || filter.roles ? { roles: { some: roleWhere } } : {}),
     },
     select: { id: true, fullName: true, roles: { where: roleWhere, select: { role: true } } },

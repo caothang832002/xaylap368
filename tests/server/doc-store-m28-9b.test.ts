@@ -157,6 +157,10 @@ describe.skipIf(!hasDatabase)('M28-9b: ô chọn người và quyền thư mục
     const projectIds = (project.body as Person[]).map((person) => person.id);
     expect(projectIds).toContain(supervisor.id);
     expect(projectIds).not.toContain(otherProjectOutsider.id);
+    // GY-0032: gõ tên đăng nhập cũng ra đúng người, vẫn chỉ trong phạm vi của tài liệu.
+    const login = (await t.prisma.user.findUniqueOrThrow({ where: { id: supervisor.id } })).username;
+    const byLogin = await api(t.app, clerk).get(`/kho-ho-so/nguoi-nhan-chia-se?thuMucId=${projectFolderId}&q=${encodeURIComponent(login)}`).expect(200);
+    expect((byLogin.body as Person[]).map((person) => person.id)).toEqual([supervisor.id]);
     // MAT: không chia sẻ được → rỗng (người tạo xem được tài liệu).
     const secret = await pick(clerk, '/kho-ho-so/nguoi-nhan-chia-se', `taiLieuId=${secretId}`);
     expect(secret.status).toBe(200);

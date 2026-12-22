@@ -6,8 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setToken } from '../../app/web/src/api';
 import {
   addPicked, incomingFilePath, itemShareState, shortHash, transmittalBody, transmittalFormProblem, transmittalListQuery, transmittalStoreKey,
-  type PickedDocument, type TransmittalDetail, type TransmittalHeader,
-} from '../../app/web/src/docstore/transmittal-model';
+  type PickedDocument, type TransmittalDetail, type TransmittalHeader, noRecipientHint } from '../../app/web/src/docstore/transmittal-model';
 import { externalPageAllowed } from '../../app/web/src/external/model';
 import { visibleMenu } from '../../app/web/src/layout/menu';
 import { DocumentTransmittals, IncomingTransmittalPage, TransmittalPage } from '../../app/web/src/pages/TransmittalPage';
@@ -168,6 +167,12 @@ describe('VC-3b: phía nội bộ', () => {
     await waitFor(() => expect(window.location.hash).toBe('#/kho-ho-so/phieu-chuyen-giao/t7'));
     const post = server.calls.find((c) => c.method === 'POST');
     expect(JSON.parse(String(post!.body))).toEqual({ nguoiNhanId: 'u9', mucDich: 'DE_THI_CONG', taiLieuIds: ['d1'], choTai: true, hetHan: '2026-12-20T23:59:59+07:00' });
+  });
+
+  it('GY-0032: tài liệu của dự án chưa có tài khoản ngoài thì nói rõ tài liệu thuộc dự án nào, không chỉ báo "Không có ai phù hợp."', () => {
+    const doc = { id: 'd1', ten: 'Biên bản', soVanBan: null, doMat: 'NOI_BO', kho: 'DU_AN:p3', tenKho: 'GLC-NA-03' };
+    expect(noRecipientHint(doc)).toMatch(/^Tài liệu đã chọn thuộc dự án GLC-NA-03: chỉ gửi được cho tài khoản ngoài của dự án đó\./);
+    expect(noRecipientHint({ ...doc, kho: 'CONG_TY', tenKho: undefined })).toBe('Chưa có tài khoản ngoài nào nhận được tài liệu này.');
   });
 
   it('VC-3b: chi tiết phiếu — danh mục có phiên bản, mã băm, số lần mở, chia sẻ bằng chữ; hủy bắt buộc lý do rồi gửi lý do', async () => {

@@ -78,6 +78,15 @@ export interface PickedDocument {
   doMat: string;
   /** Khóa kho: dự án hoặc kho công ty / đơn vị — một phiếu chỉ gồm tài liệu cùng một kho. */
   kho: string;
+  /** GY-0032: tên kho để hiện cho người lập biết tài liệu thuộc dự án nào. */
+  tenKho?: string;
+}
+
+/** GY-0032: danh sách người nhận trống thường do chọn nhầm tài liệu của dự án khác; nói rõ tài liệu đang thuộc kho nào. */
+export function noRecipientHint(doc: PickedDocument): string {
+  return doc.kho.startsWith('DU_AN:')
+    ? `Tài liệu đã chọn thuộc dự án${doc.tenKho ? ` ${doc.tenKho}` : ' riêng'}: chỉ gửi được cho tài khoản ngoài của dự án đó. Kiểm tra lại tài liệu có đúng dự án không.`
+    : 'Chưa có tài khoản ngoài nào nhận được tài liệu này.';
 }
 
 /** Khóa kho của tài liệu: dự án hoặc phạm vi công ty / đơn vị (máy chủ kiểm lại đúng đơn vị). */

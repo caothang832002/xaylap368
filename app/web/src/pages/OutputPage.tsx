@@ -9,7 +9,7 @@
 // Mọi con số do máy chủ trả; số tiền người không được xem là null → "không được xem". Nút chỉ ẩn bớt theo quyền, máy chủ vẫn quyết.
 // Giao diện theo docs/60: chỉ dùng bộ thành phần trong components/ui.
 import { FileSpreadsheet, Plus } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, downloadFile } from '../api';
 import { ActionButton, Status, useLoad, usePermission } from '../components/common';
 import {
@@ -318,7 +318,11 @@ function PlanGridEditor({ plan, contractId, editable, onSaved }: { plan: PlanDet
   const [dirty, setDirty] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
   const [pick, setPick] = useState('');
+  // Chỉ nạp lại lưới khi có dữ liệu mới từ máy chủ; lượt chạy đầu sau khi hiện không được xóa ô người dùng vừa gõ.
+  const shownPlan = useRef(plan);
   useEffect(() => {
+    if (shownPlan.current === plan) return;
+    shownPlan.current = plan;
     setRows(buildPlanGrid(plan.dong).rows);
     setDirty(false);
     setErrors([]);

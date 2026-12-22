@@ -134,6 +134,8 @@ describe('SX-7c: màn hình Quản trị → Biểu mẫu nội bộ', () => {
     fireEvent.click(screen.getByLabelText('Chỉ huy trưởng'));
 
     const ten1 = screen.getByLabelText(/^Tên trường 1/);
+    // GY-0035: phần Các trường đứng trước danh sách vai trò dài.
+    expect(ten1.compareDocumentPosition(screen.getByLabelText('Chỉ huy trưởng')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.change(ten1, { target: { value: 'Ngày kiểm tra' } });
     fireEvent.blur(ten1);
     expect((screen.getByLabelText(/^Mã trường 1/) as HTMLInputElement).value).toBe('ngay_kiem_tra');

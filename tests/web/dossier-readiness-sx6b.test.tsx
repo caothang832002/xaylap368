@@ -97,7 +97,7 @@ describe('SX-6b: màn hình bảng', () => {
     expect(within(rows[1]!).getByText('Thiếu 2/4')).toBeInTheDocument();
     expect(within(rows[1]!).getByText('Bảng xác định khối lượng')).toBeInTheDocument();
     expect(within(rows[1]!).getByText('Người duyệt A, Người duyệt B và 2 người khác')).toBeInTheDocument();
-    expect(within(rows[1]!).getByRole('link', { name: 'Kỳ 3 — HĐ HĐ-01' })).toHaveAttribute('href', '#/thanh-toan/k1');
+    expect(within(rows[1]!).getByRole('link', { name: 'Kỳ 3 — HĐ HĐ-01' })).toHaveAttribute('href', '#/thanh-toan/k1/ho-so'); // GY-0034: kỳ còn thiếu mở thẳng thẻ Hồ sơ
     expect(within(rows[2]!).getByText('Đủ hồ sơ')).toBeInTheDocument();
     expect(within(rows[2]!).queryByText(/Quá hạn/)).toBeNull();
     expect(within(rows[2]!).getByText('Không xét')).toBeInTheDocument();

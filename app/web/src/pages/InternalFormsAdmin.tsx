@@ -140,18 +140,7 @@ function FormEditor({ form, onCancel, onSaved }: { form: InternalFormView | null
           )}
         </FormSection>
 
-        <FormSection title="Vai trò được nhập">
-          {[...roles, ...extraRoles].map((r) => (
-            <CheckInput
-              key={r.code}
-              checked={d.vaiTroNhap.includes(r.code)}
-              onChange={(e) => set({ vaiTroNhap: e.target.checked ? [...d.vaiTroNhap, r.code] : d.vaiTroNhap.filter((x) => x !== r.code) })}
-            >
-              {r.label}
-            </CheckInput>
-          ))}
-        </FormSection>
-
+        {/* GY-0035: các trường đứng trước danh sách vai trò dài, để người soạn thấy ngay chỗ thêm trường. */}
         <FormSection title={`Các trường (${d.truong.length})`}>
           {d.truong.map((t, i) => (
             <FieldEditor
@@ -169,6 +158,18 @@ function FormEditor({ form, onCancel, onSaved }: { form: InternalFormView | null
               Thêm trường
             </Button>
           </div>
+        </FormSection>
+
+        <FormSection title="Vai trò được nhập">
+          {[...roles, ...extraRoles].map((r) => (
+            <CheckInput
+              key={r.code}
+              checked={d.vaiTroNhap.includes(r.code)}
+              onChange={(e) => set({ vaiTroNhap: e.target.checked ? [...d.vaiTroNhap, r.code] : d.vaiTroNhap.filter((x) => x !== r.code) })}
+            >
+              {r.label}
+            </CheckInput>
+          ))}
         </FormSection>
 
         {form && (

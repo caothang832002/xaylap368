@@ -623,6 +623,9 @@ export function DrawingsTab({ projectId, itemId }: { projectId: string; itemId: 
                 Phiên bản theo vòng đời thông tin: {cdeCountText(cdeTotals(rows))}. Chỉ bản Phát hành đang thi công mới được dùng thi công.
               </p>
             )}
+            {!itemId && rows.length > 0 && (
+              <p className="ui-chu-phu">Bấm số hiệu bản vẽ để mở{canEdit ? ', thêm phiên bản mới, tải tệp lên' : ''} và so sánh các phiên bản.</p>
+            )}
             {!itemId && catalog.data ? (
               <DrawingCatalogView projectId={projectId} catalog={catalog.data} canWatch watchers={watchers} myId={myId} onWatchChange={reloadWatchers} />
             ) : (

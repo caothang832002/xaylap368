@@ -14,7 +14,7 @@ import { vnDatePlus, type StoreScopes } from '../docstore/model';
 import type { SearchResponse } from '../docstore/search-model';
 import {
   addPicked, INCOMING_PATH, incomingFilePath, itemShareState, PURPOSE_OPTIONS, shortHash, TRANSMITTAL_PATH, TRANSMITTAL_STATUS_TEXT, TRANSMITTAL_STATUS_TONE,
-  transmittalBody, transmittalFormProblem, transmittalListQuery, transmittalStoreKey,
+  transmittalBody, transmittalFormProblem, noRecipientHint, transmittalListQuery, transmittalStoreKey,
   type PickedDocument, type TransmittalDetail, type TransmittalForm, type TransmittalHeader, type TransmittalItem, type TransmittalPurpose,
 } from '../docstore/transmittal-model';
 import { formatDate } from '../format';
@@ -63,6 +63,7 @@ export function CreateTransmittalDialog({ initial = [], maxDays, onClose, onDone
     { key: 'stt', header: 'STT', numeric: true, render: (_row, index) => index + 1 },
     { key: 'ten', header: 'Tài liệu', wide: true, render: (row) => row.ten },
     { key: 'so', header: 'Số văn bản', render: (row) => row.soVanBan || '—' },
+    { key: 'kho', header: 'Dự án', render: (row) => row.tenKho ?? '—' },
     { key: 'bo', header: 'Bỏ', render: (row) => <Button variant="chu" small onClick={() => remove(row.id)}>Bỏ khỏi phiếu</Button> },
   ];
   return (
@@ -103,7 +104,7 @@ export function CreateTransmittalDialog({ initial = [], maxDays, onClose, onDone
                   key: 'them',
                   header: 'Thêm',
                   render: (hit) => (hit.doMat === 'MAT' ? <StatusBadge tone="nhap">Mật, không gửi được</StatusBadge> : (
-                    <Button variant="chu" small onClick={() => add({ id: hit.taiLieuId, ten: hit.ten, soVanBan: hit.soVanBan, doMat: hit.doMat, kho: storeKey(hit) })}>Thêm vào phiếu</Button>
+                    <Button variant="chu" small onClick={() => add({ id: hit.taiLieuId, ten: hit.ten, soVanBan: hit.soVanBan, doMat: hit.doMat, kho: storeKey(hit), tenKho: hit.duAn?.ma })}>Thêm vào phiếu</Button>
                   )),
                 },
               ]}
@@ -117,7 +118,7 @@ export function CreateTransmittalDialog({ initial = [], maxDays, onClose, onDone
       {pickError && <Notice tone="loi">{pickError}</Notice>}
       <DataTable caption="Tài liệu trong phiếu" columns={pickedColumns} rows={picked} rowKey={(row) => row.id} empty={{ title: 'Chưa chọn tài liệu nào.' }} />
       {first ? (
-        <PersonPicker key={first.id} url={`/kho-ho-so/nguoi-nhan-chia-se?taiLieuId=${first.id}`} value={form.nguoiNhanId} onChange={(id) => set({ nguoiNhanId: id })} label="Tài khoản ngoài nhận phiếu" />
+        <PersonPicker key={first.id} url={`/kho-ho-so/nguoi-nhan-chia-se?taiLieuId=${first.id}`} value={form.nguoiNhanId} onChange={(id) => set({ nguoiNhanId: id })} label="Tài khoản ngoài nhận phiếu" emptyHint={noRecipientHint(first)} />
       ) : (
         <p className="ui-chu-phu">Chọn tài liệu trước, rồi chọn tài khoản ngoài nhận phiếu (chỉ hiện tài khoản ngoài của đúng dự án).</p>
       )}
