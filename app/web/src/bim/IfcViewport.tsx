@@ -6,7 +6,6 @@ import * as THREE from 'three';
 import { IfcAPI } from 'web-ifc';
 import { getToken } from '../api';
 import { IfcNameTag } from './IfcNameTag';
-import './bim.css';
 
 const MESH_CAP = 400;
 const UNLINKED_COLOR = '#c7ccd3';

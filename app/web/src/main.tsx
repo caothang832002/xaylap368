@@ -31,6 +31,7 @@ import './docstore/dxf.css'; // VC-6
 import './quality/eval.css';
 import './tools/tools.css';
 import './photos/photo360.css';
+import './bim/bim.css';
 import './photos/drone.css';
 import './schedule/weekly-quick.css';
 import './ux/gd16.css';
