@@ -4,14 +4,14 @@
   "loai": "LOI",
   "tieuDe": "Bài 7- Bài thử luồng duyệt của 368",
   "noiDung": "Không thấy  Cấu hình mẫu đâu",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "DA_DONG",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": null,
   "soLanMoLai": 1,
   "lyDoMoLai": "Không có chỗ lập đơn",
-  "haiLong": null,
+  "haiLong": 5,
   "nguoiGui": {
     "hoTen": "Pháp chế giả lập",
     "vaiTro": [

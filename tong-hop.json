@@ -1,5 +1,5 @@
 {
-  "xuatLuc": "2026-12-22T09:11:05.719Z",
+  "xuatLuc": "2026-12-22T09:26:03.541Z",
   "soPhieu": 16,
   "canTraLoi": [],
   "phieu": [
@@ -71,7 +71,7 @@
     },
     {
       "ma": "GY-0027",
-      "trangThai": "CHO_XAC_NHAN",
+      "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "Bài 7- Bài thử luồng duyệt của 368"
     },
@@ -95,7 +95,7 @@
     },
     {
       "ma": "GY-0031",
-      "trangThai": "CHO_XAC_NHAN",
+      "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "Bài 8. Ảnh 360: so cùng một điểm và ghim lỗi- mục cuối"
     }

@@ -4,14 +4,14 @@
   "loai": "LOI",
   "tieuDe": "Bài 8. Ảnh 360: so cùng một điểm và ghim lỗi- mục cuối",
   "noiDung": "Thẻ Đặt ảnh 360 Không còn ô gõ mã\r\nphiên bản; chọn bản vẽ\r\ntrong danh sách rồi\r\nchọn phiên bản (bản\r\nđang dùng được chọn\r\nsẵn\r\n\r\nChỗ này test như nào?\r\nKhông thấy mục để test đâu cả",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "DA_DONG",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": "c5dbf838",
   "soLanMoLai": 0,
   "lyDoMoLai": null,
-  "haiLong": null,
+  "haiLong": 5,
   "nguoiGui": {
     "hoTen": "Pháp chế giả lập",
     "vaiTro": [
