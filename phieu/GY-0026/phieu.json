@@ -4,14 +4,14 @@
   "loai": "LOI",
   "tieuDe": "Bài 7. Mô hình BIM- mục 2 lỗi",
   "noiDung": "bên\r\ncạnh hiện tên cấu kiện bằng\r\ntiếng Việt có dấu (ví dụ dầm\r\nSuper-T nhịp 1)\r\n\r\nZoom lên không thấy  hiện tên cấu kiện",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "DA_DONG",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": "5f0525a",
   "soLanMoLai": 0,
   "lyDoMoLai": null,
-  "haiLong": null,
+  "haiLong": 5,
   "nguoiGui": {
     "hoTen": "Pháp chế giả lập",
     "vaiTro": [

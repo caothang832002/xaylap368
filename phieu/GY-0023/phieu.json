@@ -4,14 +4,14 @@
   "loai": "LOI",
   "tieuDe": "Bài 9. Tem vị trí (mã QR)- mục 2, mục 3 lỗi",
   "noiDung": "in tem thì nó ko ra tang in tem\r\nnó ra trang trắng\r\n\r\nMở tem → Gắn mục: gắn một\r\nảnh, một bản vẽ, một biên\r\nbản nghiệm thu -> không gán đc ảnh bản vẽ",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "DA_DONG",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": "5f0525a",
   "soLanMoLai": 1,
   "lyDoMoLai": "4. Với hồ sơ: chọn loại \"Hồ sơ\", gõ \"ban giao mat bang\", bấm \"Tìm hồ sơ\", chọn rồi bấm \"Gắn\".\nChưa có mục này",
-  "haiLong": null,
+  "haiLong": 5,
   "nguoiGui": {
     "hoTen": "Pháp chế giả lập",
     "vaiTro": [

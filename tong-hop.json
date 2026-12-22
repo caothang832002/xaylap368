@@ -1,5 +1,5 @@
 {
-  "xuatLuc": "2026-12-22T06:56:06.640Z",
+  "xuatLuc": "2026-12-22T07:11:04.604Z",
   "soPhieu": 24,
   "canTraLoi": [
     "GY-0029"
@@ -109,7 +109,7 @@
     },
     {
       "ma": "GY-0023",
-      "trangThai": "CHO_XAC_NHAN",
+      "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "Bài 9. Tem vị trí (mã QR)- mục 2, mục 3 lỗi"
     },
@@ -127,7 +127,7 @@
     },
     {
       "ma": "GY-0026",
-      "trangThai": "CHO_XAC_NHAN",
+      "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "Bài 7. Mô hình BIM- mục 2 lỗi"
     },
