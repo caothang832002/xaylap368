@@ -22,6 +22,7 @@ import {
   reportBody,
   CHILD_REASON,
 } from '../../app/web/src/work/progress';
+import { WorkProgress } from '../../app/web/src/work/WorkProgress';
 import { mockServer } from './helpers';
 
 const ME = '11111111-1111-4111-8111-111111111111';
@@ -249,6 +250,18 @@ describe('M30-4 khối Tiến độ', () => {
     expect(await screen.findByRole('button', { name: 'Nhận' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Cập nhật tiến độ' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Cập nhật' })).toBeNull();
+  });
+
+  it('nạp lại cùng dữ liệu không xóa chữ đang gõ; giá trị đã lưu đổi thì ô nhập theo giá trị mới', () => {
+    mockServer({});
+    const task = detail();
+    const block = (data: WorkDetail) => <WorkProgress data={data} meId={ME} canAssign onSaved={() => undefined} />;
+    const view = render(block(task));
+    fireEvent.change(screen.getByLabelText('Giờ ước tính'), { target: { value: '1,5' } });
+    view.rerender(block(structuredClone(task)));
+    expect(screen.getByLabelText('Giờ ước tính')).toHaveValue('1,5');
+    view.rerender(block({ ...structuredClone(task), gioUocTinhPhut: 120 }));
+    expect(screen.getByLabelText('Giờ ước tính')).toHaveValue('2');
   });
 
   it('lưu giờ ước tính, cách tính và lịch sử chỉ đọc', async () => {

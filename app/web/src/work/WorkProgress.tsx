@@ -1,5 +1,5 @@
 // M30-4 (docs/63 mục 6.2): khối Tiến độ trong chi tiết việc, hộp thoại báo và chấm.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import { errorText } from '../components/common';
 import { Button, DataTable, DateInput, Dialog, FormActions, FormSection, Notice, SelectInput, TextArea, TextInput } from '../components/ui';
@@ -107,7 +107,13 @@ export function WorkProgress({ data, meId, canAssign, onSaved }: { data: WorkDet
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Chỉ đặt lại ô nhập khi giá trị đã lưu trên máy chủ thật sự đổi: nạp lại cùng dữ liệu (hoặc lượt chạy đầu sau khi hiện) không được xóa
+  // chữ người dùng đang gõ.
+  const savedKey = JSON.stringify([data.id, data.gioUocTinhPhut ?? null, data.cheDoTienDo, data.khoiLuongPhaiLam ?? null, data.donViKhoiLuong ?? null, data.ngayBatDau ?? null]);
+  const shownKey = useRef(savedKey);
   useEffect(() => {
+    if (shownKey.current === savedKey) return;
+    shownKey.current = savedKey;
     setHours(hourTextFromMinutes(data.gioUocTinhPhut));
     setHourError(null);
     setMode(data.cheDoTienDo);
@@ -115,7 +121,7 @@ export function WorkProgress({ data, meId, canAssign, onSaved }: { data: WorkDet
     setUnit(data.donViKhoiLuong ?? '');
     setStart('');
     setError(null);
-  }, [data]);
+  }, [data, savedKey]);
 
   const choices = modeChoicesForDraft({
     server: progress?.cach,

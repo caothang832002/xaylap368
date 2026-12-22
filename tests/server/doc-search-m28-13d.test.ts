@@ -62,6 +62,10 @@ describe.skipIf(!hasDatabase)('M28-13d: ảnh hiện trường nhật ký trong 
     return res.body as SearchBody;
   };
   const photoIds = (body: SearchBody) => (body.anhNhatKy ?? []).map((hit) => hit.tepId).sort();
+  // Ban giám đốc thấy mọi dự án, mà các tệp kiểm thử chạy song song dùng chung CSDL và có lượt lập chỉ mục chung: ảnh nhật ký của tệp kiểm
+  // thử khác có thể lọt vào kết quả đúng quyền. Với người xem toàn công ty chỉ đối chiếu ảnh của hai dự án do tệp này tạo; các vai trò theo
+  // dự án vẫn đối chiếu nguyên kết quả.
+  const ownPhotoIds = (body: SearchBody) => (body.anhNhatKy ?? []).filter((hit) => hit.duAnId === projectA || hit.duAnId === projectB).map((hit) => hit.tepId).sort();
   const mine = () => Object.values(files);
   const indexMine = async () => {
     await enqueueMissingEmbeddings(t.prisma, 1000, mine());
@@ -121,12 +125,12 @@ describe.skipIf(!hasDatabase)('M28-13d: ảnh hiện trường nhật ký trong 
     expect(a.anhNhatKy![0]!.diem).toBeGreaterThanOrEqual(DEFAULT_TIM_THEO_NGHIA.diemToiThieu);
     expect(photoIds(await find(engineerA))).toEqual([files.confirmedA, files.draftA].sort());
     expect(photoIds(await find(siteB))).toEqual([files.pendingB]);
-    expect(photoIds(await find(director))).toEqual([files.confirmedA, files.pendingB].sort());
+    expect(ownPhotoIds(await find(director))).toEqual([files.confirmedA, files.pendingB].sort());
   });
 
   it('docs/61 mục 4.8: theo bộ lọc dự án và thời gian; dự án ngoài phạm vi trả rỗng; trang 2 không lặp lại ảnh', async () => {
     expect(photoIds(await find(director, `&duAnId=${projectB}`))).toEqual([files.pendingB]);
-    expect(photoIds(await find(director, '&tuNgay=2026-11-21&denNgay=2026-11-30'))).toEqual([files.pendingB]);
+    expect(ownPhotoIds(await find(director, '&tuNgay=2026-11-21&denNgay=2026-11-30'))).toEqual([files.pendingB]);
     expect(photoIds(await find(engineerA, '&tuNgay=2026-12-01'))).toEqual([files.draftA]);
     const outside = await api(t.app, siteA).get(`/kho-ho-so/tim?q=${encodeURIComponent(desc)}&duAnId=${projectB}`);
     expect(outside.status === 200 ? (outside.body as SearchBody).anhNhatKy ?? [] : []).toEqual([]);
@@ -136,7 +140,7 @@ describe.skipIf(!hasDatabase)('M28-13d: ảnh hiện trường nhật ký trong 
 
   it('docs/61 mục 4.8: ảnh bị đánh dấu "không dùng" sau khi lập chỉ mục thì không còn ra; câu không liên quan không ra ảnh', async () => {
     await t.prisma.attachment.update({ where: { id: files.pendingB }, data: { unusedAt: new Date(), unusedReason: 'Chụp nhầm (giả lập)' } });
-    expect(photoIds(await find(director))).toEqual([files.confirmedA]);
+    expect(ownPhotoIds(await find(director))).toEqual([files.confirmedA]);
     const res = await api(t.app, director).get(`/kho-ho-so/tim?q=${encodeURIComponent(`hợp đồng thuê máy xúc ${randomUUID().slice(0, 6)}`)}`);
     expect(res.status).toBe(200);
     expect(((res.body as SearchBody).anhNhatKy ?? []).map((hit) => hit.tepId)).not.toContain(files.confirmedA);
