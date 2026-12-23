@@ -1,0 +1,46 @@
+{
+  "ma": "GY-0039",
+  "canTraLoi": true,
+  "loai": "LOI",
+  "tieuDe": "cải tiến hệ thống trông giao diện thân thiện hơn",
+  "noiDung": "Có 1 vấn đề nữa ko phải là lỗi\r\nmà là góp ý cải tiến hệ thống trông giao diện thân thiện hơn a ạ\r\nCái ghim này\r\nTùy vào cv của từng người\r\nCái nào họ thích, cái nào ho hay dùng thì họ ghim 1 cái\r\nThì nó nhảy sang bên Chỉ hiện việc của bạn\r\nThì giao diện trông thân thiện với ng dùng hơn a ạ",
+  "trangThai": "MOI",
+  "mucUuTien": "P3",
+  "anhHuong": null,
+  "coCachKhac": null,
+  "phienBanSua": null,
+  "soLanMoLai": 0,
+  "lyDoMoLai": null,
+  "haiLong": null,
+  "nguoiGui": {
+    "hoTen": "Pháp chế giả lập",
+    "vaiTro": [
+      "PHAP_CHE"
+    ]
+  },
+  "nguCanh": {
+    "trang": "hom-nay",
+    "duongDan": "https://368.bonben.us/#/hom-nay",
+    "trinhDuyet": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+    "manHinh": "2133x1103",
+    "phienBan": null
+  },
+  "taoLuc": "2026-12-23T06:43:56.955Z",
+  "hanTraLoi": "2026-12-24T06:43:00.000Z",
+  "hanSua": "2027-01-04T06:43:00.000Z",
+  "tep": [
+    {
+      "ten": "1797998829600_2291868637295223352_3594150985418154518_b76a9a3b939f45323908d28d7f4367db.jpg",
+      "loai": "image/jpeg",
+      "kichThuoc": 50919,
+      "tep": "tep/c1174f67-1797998829600_2291868637295223352_3594150985418154518_b76a9a3b939f45323908d28d7f4367db.jpg"
+    },
+    {
+      "ten": "1797998796370_2291868637295223352_3594150985418154518_6f9f374aa028d006cb65789ab3f8ab8b.jpg",
+      "loai": "image/jpeg",
+      "kichThuoc": 38121,
+      "tep": "tep/039f84a6-1797998796370_2291868637295223352_3594150985418154518_6f9f374aa028d006cb65789ab3f8ab8b.jpg"
+    }
+  ],
+  "tin": []
+}

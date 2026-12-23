@@ -1,16 +1,16 @@
 {
   "ma": "GY-0036",
-  "canTraLoi": false,
+  "canTraLoi": true,
   "loai": "LOI",
   "tieuDe": "Bài 10. Báo cáo tuần nhanh trên điện thoại",
   "noiDung": "Chỗ  nhập khối lượng\r\ntuần này  thì ko cho nhập",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "MO_LAI",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": "ef1151c",
-  "soLanMoLai": 1,
-  "lyDoMoLai": "Mục số 3 ko test đc\nThiếu chức năng",
+  "soLanMoLai": 2,
+  "lyDoMoLai": "Dùng trên điện thoại rất khó khăn\ndo trang rất dài\nkhông biết ấn vào đâu để test và làm việc tiếp",
   "haiLong": null,
   "nguoiGui": {
     "hoTen": "Pháp chế giả lập",
@@ -83,6 +83,30 @@
       "noiBo": false,
       "noiDung": "Anh đã xem video thứ hai. Các em đang mở mục Báo cáo → \"Báo cáo tuần của dự án\". Trang đó chỉ để xem và xuất Excel số liệu đã tổng hợp (có nút Xem, Xuất Excel, Lưu bản này), không có ô nhập khối lượng, nên không làm được mục 3. Ô nhập khối lượng nằm ở trang khác tên là \"Báo cáo tuần nhanh\".\n\nCác em làm lại như sau (đăng nhập kt.na01.gialap):\n1. Ở đầu trang, chọn dự án GLC-NA-01.\n2. Bấm nút \"Thêm\" ở góc phải thanh dưới cùng, trong nhóm \"Thi công\" bấm \"Báo cáo tuần nhanh\".\n3. Nếu đầu trang báo tuần này đã gửi và có nút \"Trả về nháp để sửa\" thì bấm, ghi lý do, bấm \"Xác nhận trả lại\". Nếu không có nút đó thì bấm \"Tuần sau\".\n4. Tìm hạng mục, nhập khối lượng tuần này, kéo xuống cuối bấm \"Lưu nháp\".\n\nNếu làm đúng các bước trên mà vẫn không nhập được, các em bấm \"Chưa ổn\" và quay lại màn hình \"Báo cáo tuần nhanh\" giúp anh.",
       "tep": []
+    },
+    {
+      "luc": "2026-12-23T06:54:40.752Z",
+      "tu": "NGUOI_GUI",
+      "nguoiViet": "Pháp chế giả lập",
+      "noiBo": false,
+      "noiDung": "Chưa ổn: Dùng trên điện thoại rất khó khăn\ndo trang rất dài\nkhông biết ấn vào đâu để test và làm việc tiếp",
+      "tep": []
+    },
+    {
+      "luc": "2026-12-23T06:55:36.191Z",
+      "tu": "NGUOI_GUI",
+      "nguoiViet": "Pháp chế giả lập",
+      "noiBo": false,
+      "noiDung": "Chưa ổn: Dùng trên điện thoại rất khó khăn\r\ndo trang rất dài\r\nkhông biết ấn vào đâu để test và làm việc tiếp\r\n\r\nKhông có chỗ để ấn các nút này:\r\nNếu đầu trang báo tuần này đã gửi và có nút \"Trả về nháp để sửa\" thì bấm, ghi lý do, bấm \"Xác nhận trả lại\". Nếu không có nút đó thì bấm \"Tuần sau\".\r\n4. Tìm hạng mục, nhập khối lượng tuần này, kéo xuống cuối bấm \"Lưu nháp\".",
+      "tep": [
+        {
+          "ten": "1798008792629_2291868637295223352_g531958728530072983.mp4",
+          "loai": "video/mp4",
+          "kichThuoc": 27892423,
+          "tep": null,
+          "ghiChu": "Không chép (quá cỡ hoặc mất tệp trên máy chủ)."
+        }
+      ]
     }
   ]
 }

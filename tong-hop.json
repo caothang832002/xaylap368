@@ -1,7 +1,10 @@
 {
-  "xuatLuc": "2026-12-23T06:41:04.418Z",
-  "soPhieu": 22,
-  "canTraLoi": [],
+  "xuatLuc": "2026-12-23T06:56:04.120Z",
+  "soPhieu": 23,
+  "canTraLoi": [
+    "GY-0036",
+    "GY-0039"
+  ],
   "phieu": [
     {
       "ma": "GY-0001",
@@ -119,7 +122,7 @@
     },
     {
       "ma": "GY-0036",
-      "trangThai": "CHO_XAC_NHAN",
+      "trangThai": "MO_LAI",
       "loai": "LOI",
       "tieuDe": "Bài 10. Báo cáo tuần nhanh trên điện thoại"
     },
@@ -134,6 +137,12 @@
       "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "mục gửi cho chủ đầu tư"
+    },
+    {
+      "ma": "GY-0039",
+      "trangThai": "MOI",
+      "loai": "LOI",
+      "tieuDe": "cải tiến hệ thống trông giao diện thân thiện hơn"
     }
   ]
 }
