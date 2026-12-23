@@ -1,0 +1,8 @@
+{
+  "ma": "GY-0040",
+  "maTraLoi": "GY-0040-20261223-2038",
+  "noiBo": false,
+  "trangThai": "CHO_XAC_NHAN",
+  "phienBanSua": "f04a40f",
+  "noiDung": "Anh báo thêm về ý Bài 8 (GL-CAU-01) các em gửi lần trước: ghim lỗi giao cho người xử lý nhưng người đó vào \"Việc của tôi\" không thấy việc. Đây đúng là thiếu sót của phần mềm, anh đã sửa xong:\n- Ghim lỗi trên Ảnh 360, trên bản vẽ và trên mô hình BIM giao cho ai thì người đó thấy việc trong \"Việc của tôi\" (nhóm \"Tôi làm\"), bấm vào mở đúng phiếu cần khắc phục. Ghim chuyển sang \"Đang xử lý\" vẫn còn việc (trước đây bị mất).\n- Ghim hỏi đáp trên bản vẽ, BIM giao cho ai thì người đó cũng có việc, bấm vào mở phiếu hỏi đáp.\n- Khi phiếu đã đóng thì việc tự hết, đây là đúng thiết kế. Nếu lần trước các em giao rồi đóng luôn thì sẽ không thấy việc.\nBản demo cập nhật trong khoảng 30 phút.\n\nCách thử lại:\n1. Đăng nhập tài khoản chỉ huy trưởng, mở Ảnh 360 (hoặc bản vẽ) của dự án, ghim một lỗi mới, ở ô \"Giao người xử lý\" chọn antoan.tb.gialap, lưu. Chưa đóng phiếu.\n2. Đăng xuất, đăng nhập antoan.tb.gialap, mở \"Việc của tôi\": có việc của phiếu vừa ghim.\n3. Quay lại tài khoản chỉ huy trưởng đóng phiếu, rồi xem lại ở antoan.tb.gialap: việc đã hết.\n\nĐề nghị nạp lại dữ liệu giả lập gốc vẫn đang chờ anh Cao Thắng quyết. Các ý khác trong phiếu anh đã trả lời ở tin trước. Các em thử xong bấm xác nhận giúp anh nhé."
+}
