@@ -52,6 +52,14 @@
       "noiBo": false,
       "noiDung": "Chống xé nhỏ đơn (Split PO): Hệ thống đã có cơ chế cộng lũy kế để nâng bậc duyệt chưa — ví dụ cộng tổng các đơn mua thuộc cùng 1 Đề xuất vật tư, hoặc cùng Dự án + Nhà cung cấp trong vòng 7–30 ngày; nếu tổng vượt 20tr thì tự động ép lên bậc 3 (hoặc bật cờ cảnh báo đỏ cho Phòng Tổng hợp / KTT)?\r\n\r\nTrần lũy kế theo tháng cho quyền tự quyết: Với mức tự quyết ≤ 10tr của Đội trưởng (hoặc ≤ 20tr của BĐH khu vực), hệ thống có trần tổng theo tuần/tháng không (VD: mỗi đơn ≤ 10tr nhưng tổng cả tháng tối đa 50tr, vượt trần tháng buộc phải trình cấp trên)?",
       "tep": []
+    },
+    {
+      "luc": "2026-12-23T09:27:06.460Z",
+      "tu": "NGUOI_GUI",
+      "nguoiViet": "Pháp chế giả lập",
+      "noiBo": false,
+      "noiDung": "Nếu đơn 50 triệu bị cố tình xé nhỏ thành 10 đơn 5 triệu và thông đồng với cấp dưới tự duyệt ( xé lẻ đơn mua để né hạn mức (Split PO))\r\nNếu quy tắc hạn mức hiện tại chỉ kiểm giá trị của từng đơn độc lập (tổng 1 đơn ≤ 10tr hoặc ≤ 20tr) mà không cộng dồn lũy kế, thì ở giai đoạn duyệt mua, cả 10 đơn 5 triệu vẫn sẽ đi qua luồng bậc thấp và lách qua được Phòng Tổng hợp, Kế toán trưởng và Ban giám đốc.",
+      "tep": []
     }
   ]
 }
