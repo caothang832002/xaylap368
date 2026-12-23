@@ -147,6 +147,17 @@ describe.skipIf(!hasDatabase)('M9-1: kho, phiếu kho, sổ kho (PostgreSQL)', (
     await post(supply, '/vat-tu', { ma: code, ten: 'Vật tư giả lập khác', donVi: 'cái' }, 409);
   });
 
+  it('RS-2312: danh mục hơn 2.000 vật tư vẫn trả đủ, không cắt ngầm phần cuối', async () => {
+    const prefix = uniq('NHIEU');
+    await t.prisma.material.createMany({ data: Array.from({ length: 2050 }, (_, i) => ({ code: `${prefix}-${String(i).padStart(4, '0')}`, name: 'Vật tư giả lập', unit: 'cái' })) });
+    try {
+      const rows = (await get(supply, `/vat-tu?tim=${encodeURIComponent(prefix)}`)) as { ma: string }[];
+      expect(rows).toHaveLength(2050);
+    } finally {
+      await t.prisma.material.deleteMany({ where: { code: { startsWith: `${prefix}-` } } });
+    }
+  });
+
   it('M9 bài 2: hai lần nhập khác giá — tồn, giá trị và giá bình quân gia quyền đúng; xuất theo giá bình quân', async () => {
     await posted(supply, siteId, receipt(cement, '100', '1500000'));
     await posted(supply, siteId, receipt(cement, '50', '1800000', '2026-11-03'));

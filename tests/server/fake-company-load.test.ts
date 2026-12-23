@@ -4,6 +4,7 @@
 // - lần chạy nào cũng tiến ít nhất một phần, hết giờ thì không bắt đầu phần mới;
 // - phần dự án bị ngắt giữa chừng không nạp lại (ghi "dở dang").
 // Bài này kiểm cơ chế nạp và khung; phần vận hành GL-4, GL-4b, GL-4c (chấm công, ca máy, nhiên liệu, bảo dưỡng, sửa chữa), GL-4d (kho); tiền là việc GL-5.
+import { GY0040C_NOTES } from '../../app/server/src/seed/fake-company-gy0040c.js';
 import { PROCUREMENT_REQUISITION_NOTES } from '../../app/server/src/seed/fake-company-procurement.js';
 import { readFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
@@ -412,8 +413,8 @@ describe.skipIf(!hasDatabase)('GL-3: nạp từng phần qua API (PostgreSQL)', 
       const posted = issues.filter((v) => v.status === 'DA_GHI_SO');
       const drafts = issues.filter((v) => v.status === 'NHAP');
       const confirmed = await db.siteDiary.count({ where: { projectId: project.id, status: 'DA_XAC_NHAN' } });
-      // Chỉ xét đề xuất, đơn mua của phần GL-4d; chuỗi mua hàng có báo giá GL-8a (nối sau cùng) có bài riêng.
-      const requisitions = await db.materialRequisition.findMany({ where: { projectId: project.id, OR: [{ note: null }, { note: { notIn: [...PROCUREMENT_REQUISITION_NOTES] } }] } });
+      // Chỉ xét đề xuất, đơn mua của phần GL-4d; chuỗi mua hàng có báo giá GL-8a và phần nạp bù GY-0040c (nối sau cùng) có bài riêng.
+      const requisitions = await db.materialRequisition.findMany({ where: { projectId: project.id, OR: [{ note: null }, { note: { notIn: [...PROCUREMENT_REQUISITION_NOTES, ...Object.values(GY0040C_NOTES)] } }] } });
       // "Chặn chờ giải trình": một phiếu xuất nháp vượt ngưỡng cần duyệt, có giải trình, chưa duyệt — thủ kho không ghi sổ được.
       if (p.kichBan?.vuotDinhMuc === 'CHAN_CHO_GIAI_TRINH') {
         expect(drafts).toHaveLength(1);

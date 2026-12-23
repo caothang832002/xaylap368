@@ -61,17 +61,34 @@ describe('GY-0040c: làm nốt khi lượt trước dừng giữa chừng', () =
   const spec = { projectId: 'p', storeId: 'k', today: '2026-12-23', hanThanhToan: '2027-01-22', so: '1', kyHieu: 'A' };
   const order = { id: 'd', thueSuatPhanVan: 800, dong: [{ id: 'l1', soLuong: '6', daNhan: '3', donGia: '100' }, { id: 'l2', soLuong: '4', daNhan: '0', donGia: '50' }] };
 
-  it('đã nhập kho mà chưa có hóa đơn: lập hóa đơn đúng số đã nhận, không nhập kho thêm', async () => {
-    const { api, posts } = fake({ '/du-an/p/hoa-don-nha-cung-cap': [], '/du-an/p/don-mua': [{ id: 'd', trangThai: 'DA_DUYET' }], '/don-mua/d': order });
-    expect(await addPendingInvoice(api, { keeper: 'tk', accountant: 'kt' }, spec)).toBe('THEM');
-    expect(posts.map((p) => p.path)).toEqual(['/du-an/p/hoa-don-nha-cung-cap']);
-    expect(posts[0]!.body.dong).toEqual([{ dongDonMuaId: 'l1', soLuong: '3', donGia: '100' }]);
+  const reads = (over: Record<string, unknown> = {}) => ({
+    '/du-an/p/hoa-don-nha-cung-cap': [], '/du-an/p/don-mua': [{ id: 'd', trangThai: 'DA_DUYET' }], '/don-mua/d': order, '/kho/k/phieu?loai=PHIEU_NHAP': [], ...over,
+  });
+  const own = (trangThai: string) => ({ id: 'pn', trangThai, soChungTu: 'BBGN-1 (giả lập)', donMuaId: 'd' });
+  const who = { keeper: 'tk', accountant: 'kt' };
+
+  it.each([
+    ['DA_GHI_SO', ['/du-an/p/hoa-don-nha-cung-cap']],
+    ['NHAP', ['/phieu-kho/pn/ghi-so', '/du-an/p/hoa-don-nha-cung-cap']],
+  ] as const)('phiếu nhập của chính phần này đang %s mà chưa có hóa đơn: làm nốt, không lập phiếu nhập thêm', async (trangThai, paths) => {
+    const { api, posts } = fake(reads({ '/kho/k/phieu?loai=PHIEU_NHAP': [own(trangThai)] }));
+    expect(await addPendingInvoice(api, who, spec)).toBe('THEM');
+    expect(posts.map((p) => p.path)).toEqual(paths);
+    expect(posts.at(-1)!.body.dong).toEqual([{ dongDonMuaId: 'l1', soLuong: '3', donGia: '100' }]);
   });
 
-  it('đơn đã nhận hàng và đã có hóa đơn: bỏ qua', async () => {
-    const { api, posts } = fake({ '/du-an/p/hoa-don-nha-cung-cap': [{ trangThai: 'DA_DUYET', donMuaId: 'd' }], '/du-an/p/don-mua': [{ id: 'd', trangThai: 'DA_DUYET' }], '/don-mua/d': order });
-    expect(await addPendingInvoice(api, { keeper: 'tk', accountant: 'kt' }, spec)).toBe('KHONG');
+  it('phiếu nhập của chính phần này đã có hóa đơn: không làm lại', async () => {
+    const { api, posts } = fake(reads({ '/kho/k/phieu?loai=PHIEU_NHAP': [own('DA_GHI_SO')], '/du-an/p/hoa-don-nha-cung-cap': [{ trangThai: 'DA_DUYET', donMuaId: 'd' }] }));
+    expect(await addPendingInvoice(api, who, spec)).toBe('KHONG');
     expect(posts).toEqual([]);
+  });
+
+  it('đơn đã nhận hàng theo phiếu của người khác: không lập hóa đơn hộ, chuyển sang đơn chưa nhận hàng', async () => {
+    const fresh = { id: 'e', thueSuatPhanVan: 800, dong: [{ id: 'm1', soLuong: '6', daNhan: '0', donGia: '100' }] };
+    const { api, posts } = fake(reads({ '/du-an/p/don-mua': [{ id: 'd', trangThai: 'DA_DUYET' }, { id: 'e', trangThai: 'DA_DUYET' }], '/don-mua/e': fresh }));
+    expect(await addPendingInvoice(api, who, spec)).toBe('THEM');
+    expect(posts.map((p) => p.path)).toEqual(['/kho/k/phieu', '/phieu-kho/moi/ghi-so', '/du-an/p/hoa-don-nha-cung-cap']);
+    expect(posts.map((p) => p.body.donMuaId)).toEqual(['e', undefined, 'e']);
   });
 });
 

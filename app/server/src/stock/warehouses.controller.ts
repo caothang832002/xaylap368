@@ -61,6 +61,10 @@ function checkAlt(unit: string | null | undefined, factor: string | null | undef
   if (Boolean(unit) !== Boolean(factor)) throw new BadRequestException('Đơn vị quy đổi và hệ số quy đổi phải ghi cùng nhau.');
 }
 
+/** Trần của danh sách vật tư. Các ô chọn vật tư tải cả danh mục một lần, nên vật tư nằm ngoài trần sẽ không chọn được mà không có báo lỗi:
+ * mức 2.000 trước đây thấp hơn danh mục thật của một công ty xây lắp (RS-2312). */
+const MATERIAL_LIST_LIMIT = 20_000;
+
 @Controller()
 export class WarehousesController {
   constructor(private readonly prisma: PrismaService) {}
@@ -77,7 +81,7 @@ export class WarehousesController {
         ...(q ? { OR: [{ code: { contains: q, mode: 'insensitive' } }, { name: { contains: q, mode: 'insensitive' } }] } : {}),
       },
       orderBy: { code: 'asc' },
-      take: 2000,
+      take: MATERIAL_LIST_LIMIT,
     });
     return rows.map(materialView);
   }
