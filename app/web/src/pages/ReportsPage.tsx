@@ -944,6 +944,13 @@ export function ReportsPage({ code }: { code: string | null }) {
                       }
                     >
                       <p>{activeReport.moTa}</p>
+                      {/* GY-0036: người thử vào nhầm trang này để nhập khối lượng tuần (trang chỉ xem) nên có đường sang trang nhập. */}
+                      {activeReport.ma === 'TUAN_DU_AN' && workingProjectId && (
+                        <p>
+                          Trang này chỉ để xem số đã tổng hợp. Muốn nhập khối lượng tuần thì mở{' '}
+                          <a href={href(`du-an/${workingProjectId}/bao-cao-tuan-nhanh`)}>Báo cáo tuần nhanh</a>.
+                        </p>
+                      )}
                       <Notice passive tone="tin" title="Cách tính">
                         {activeReport.cachTinh}{' '}
                         <span className="ui-chu-phu">Số liệu quản trị nội bộ, không phải báo cáo theo mẫu nhà nước.</span>

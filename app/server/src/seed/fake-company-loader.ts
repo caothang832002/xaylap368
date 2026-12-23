@@ -30,6 +30,7 @@ import { loadProjectFieldwork } from './fake-company-fieldwork.js';
 import { cameraProjects, loadProjectCamera } from './fake-company-camera.js';
 import { loadProjectMaterialLots, type LotSource } from './fake-company-materials.js';
 import { GD25B_UNIT, missingExternalAccounts, openSupplierRfq } from './fake-company-gd25b.js';
+import { addPendingInvoice, addRequisition, GY0040C_NOTES, GY0040C_UNIT, missingPhases } from './fake-company-gy0040c.js';
 import { loadOtherCosts, loadClosedSubcontractMoney, loadProjectMoney, loadSubcontractMoney, type MoneyActors } from './fake-company-money.js';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -137,7 +138,7 @@ export const PROJECT_UNIT_PREFIXES = [
 ] as const;
 
 /** Tiền tố các phần nạp từ đợt GL-8 trở đi (luôn nối sau cùng). Thêm đợt mới thì thêm tiền tố vào đây. */
-export const LATE_UNIT_PREFIXES = ['mua-hang:', 'anh:', 'cong-truong:', 'van-phong:', 'tai-chinh:', 'cong-tac:' /* GD-22a */, 'camera:' /* GD-22d */, 'ho-so-ky-thuat:' /* GD-22b */, 'nang-luc:' /* GD-22c */, 'bo-sung-gd25b:' /* GD-25b */, 'bo-sung-gy0023:' /* GY-0023c */] as const;
+export const LATE_UNIT_PREFIXES = ['mua-hang:', 'anh:', 'cong-truong:', 'van-phong:', 'tai-chinh:', 'cong-tac:' /* GD-22a */, 'camera:' /* GD-22d */, 'ho-so-ky-thuat:' /* GD-22b */, 'nang-luc:' /* GD-22c */, 'bo-sung-gd25b:' /* GD-25b */, 'bo-sung-gy0023:' /* GY-0023c */, 'bo-sung-gy0040c:' /* GY-0040c */] as const;
 
 /**
  * Các phần nạp từ đợt GL-8 trở đi. Bài kiểm thử dùng hàm này thay cho danh sách viết cứng, để thêm đợt dữ liệu mới không phải sửa lại
@@ -206,6 +207,8 @@ export function companyUnits(data: Json): string[] {
     ...moneyProjects(data).map((p: Json) => `ho-so-ky-thuat:${p.ma}`),
     // GY-0023c: hồ sơ mẫu cho dự án tạo trước khi có thư mục hồ sơ (phần anh: đã nạp nhưng bỏ qua hồ sơ). Dự án đủ hồ sơ thì không làm gì.
     ...(moneyProjects(data).length > 0 ? [GY0023_UNIT] : []),
+    // GY-0040c: ghi giai đoạn cho dự án còn trống; thêm đề xuất vật tư, hóa đơn chờ xử lý để thử tiếp (fake-company-gy0040c.ts).
+    GY0040C_UNIT,
     // GD-25b: tài khoản ngoài thêm vào tệp sau khi máy đã nạp dự án, yêu cầu báo giá đang nhận cho nhà cung cấp (fake-company-gd25b.ts).
     // Đặt trước phần năng lực để phần năng lực vẫn là phần cuối như bài kiểm thử GD-22c; máy đã nạp xong vẫn nạp phần này ở lượt sau.
     GD25B_UNIT,
@@ -453,6 +456,7 @@ class CompanyContext {
     else if (unit.startsWith('nang-luc:')) return this.capability(unit.slice('nang-luc:'.length));
     else if (unit === GY0023_UNIT) return this.projectDocs();
     else if (unit === GD25B_UNIT) return this.gd25bTopUp();
+    else if (unit === GY0040C_UNIT) return this.gy0040cTopUp();
     else if (unit.startsWith('tai-chinh:')) return this.finance(unit.slice('tai-chinh:'.length));
     else if (unit.startsWith('camera:')) return this.projectCamera(unit.slice('camera:'.length));
     else if (unit.startsWith('ho-so-ky-thuat:')) return this.techDocs(unit.slice('ho-so-ky-thuat:'.length));
@@ -2386,6 +2390,53 @@ class CompanyContext {
           purchasing: await this.token(this.username(this.actor('PHONG_VAT_TU', code))),
         }, { code, projectId, supplierId, today, materials, addDays });
         if (made) this.opts.log?.(`GD-25b: đã lập yêu cầu báo giá đang nhận ở ${code} cho ${u.tenDangNhap}.`);
+      }
+    }
+    return 'XONG';
+  }
+
+  /** GY-0040c: xem `fake-company-gy0040c.ts`. Hai dự án thử là hai dự án đầu và thứ tư có chuỗi mua hàng (GLC-NA-01, GLC-NA-04 trong tệp hiện tại). */
+  private async gy0040cTopUp(): Promise<'XONG'> {
+    const projects = (await this.call(this.admin, 'GET', '/du-an')) as { id: string; code: string; phaseCode: string | null }[];
+    const setup = await this.call(this.admin, 'GET', '/cau-hinh-khoi-tao-du-an');
+    const catalog = (setup.danhMuc ?? setup) as { giaiDoan: { ma: string }[] };
+    // GL-CAU-01 là dự án của bộ M1 (tệp khác), đang thi công.
+    const phases = missingPhases([...this.data.duAn, { ma: 'GL-CAU-01', giaiDoan: 'DANG_THI_CONG' }], projects, new Set(catalog.giaiDoan.map((x) => x.ma)), this.sfx);
+    for (const p of phases) await this.call(this.admin, 'PATCH', `/du-an/${p.id}`, { giaiDoan: p.giaiDoan });
+    if (phases.length) this.opts.log?.(`GY-0040c: đã ghi giai đoạn cho ${phases.length} dự án giả lập còn trống.`);
+
+    const ids = new Map(((await this.call(this.admin, 'GET', '/vat-tu?tatCa=1')) as { id: string; ma: string }[]).map((r) => [r.ma, r.id]));
+    const today = isoDay(this.opts.today);
+    const list = supplierProjects(this.data).filter((p: Json) => projects.some((x) => x.code === `${p.ma}${this.sfx}`));
+    const linesOf = (nhom: string, soLuong: string[]) => (this.data.vatTu as Json[]).filter((m) => m.nhom === nhom)
+      .flatMap((m) => { const id = ids.get(`${m.ma}${this.sfx}`); return id ? [id] : []; })
+      .slice(0, soLuong.length).map((vatTuId, i) => ({ vatTuId, soLuong: soLuong[i]! }));
+    const idOf = (code: string) => projects.find((x) => x.code === `${code}${this.sfx}`)!.id;
+    const manager = (code: string) => this.token(this.username(this.actor('CHI_HUY_TRUONG', code)));
+    const buy = list[0];
+    if (buy) {
+      const made = await addRequisition(this.api, { manager: await manager(buy.ma), director: await this.token(this.username(this.actor('GIAM_DOC_DU_AN', buy.ma))) },
+        { projectId: idOf(buy.ma), today, ngayCan: addDays(today, 14), ghiChu: GY0040C_NOTES.daDuyet, dong: linesOf('THEP', ['12', '10', '8', '6']) });
+      if (made) this.opts.log?.(`GY-0040c: đã thêm đề xuất vật tư đã duyệt ở ${buy.ma}.`);
+    }
+    const wait = list[3];
+    if (wait) {
+      const made = await addRequisition(this.api, { manager: await manager(wait.ma), director: null },
+        { projectId: idOf(wait.ma), today, ngayCan: addDays(today, 14), ghiChu: GY0040C_NOTES.choDuyet, dong: linesOf('XI_MANG', ['40', '25']) });
+      if (made) this.opts.log?.(`GY-0040c: đã thêm đề xuất vật tư chờ duyệt ở ${wait.ma}.`);
+    }
+    // Hóa đơn chờ duyệt trả: thử lần lượt từng dự án, có một cái là đủ. Dự án không nhập được (kỳ kho đã khóa…) thì sang dự án sau.
+    for (const [i, p] of list.entries()) {
+      const keeper = this.data.nguoiDung.find((u: Json) => u.vaiTro === 'THU_KHO' && u.duAn.includes(p.ma));
+      const storeId = await this.warehouseId(this.data.kho.find((k: Json) => k.duAn === p.ma)?.ma);
+      if (!keeper || !storeId) continue;
+      try {
+        const made = await addPendingInvoice(this.api, { keeper: await this.token(this.username(keeper)), accountant: await this.token(this.username(this.actor('KE_TOAN', p.ma))) },
+          { projectId: idOf(p.ma), storeId, today, hanThanhToan: addDays(today, 30), so: String(900 + i).padStart(7, '0'), kyHieu: `1C26T${String.fromCharCode(65 + (i % 26))}C` });
+        if (made === 'THEM') this.opts.log?.(`GY-0040c: đã thêm hóa đơn chờ duyệt trả ở ${p.ma}.`);
+        if (made !== 'KHONG') break; // đã có sẵn ở một dự án thì không thêm ở dự án khác
+      } catch (error) {
+        this.opts.log?.(`GY-0040c: chưa thêm được hóa đơn chờ duyệt ở ${p.ma}: ${String((error as Error).message ?? error).slice(0, 200)}`);
       }
     }
     return 'XONG';

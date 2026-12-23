@@ -92,12 +92,14 @@ export function StockProjectPage({ projectId, tab: routeTab, itemId }: { project
   // HOAN_UNG_LAP, kỹ thuật hiện trường chỉ có KIEM_NHAN_LAP) mở thẻ đầu tiên được thấy, không gọi tồn kho. Chưa tải xong thông tin người
   // dùng thì chưa gọi dữ liệu thẻ nào. Máy chủ vẫn kiểm quyền từng lệnh gọi.
   const ready = me.data !== null || me.error !== null;
+  // Trang Nhãn lô cần KHO_XEM ở dự án (máy chủ kiểm); người không có thì không hiện nút.
+  const canOpenLots = me.data !== null && canDo(me.data, 'KHO_XEM', projectId);
   const tab = ready ? chooseTab(routeTab, tabs.map(([code]) => code)) : null;
   const path = (code: string) => `du-an/${projectId}/kho/${code}`;
   return (
     <section>
       <Breadcrumb items={[{ label: 'Dự án', href: href('du-an') }, { label: project.data?.code ?? '…', href: href(`du-an/${projectId}`) }, { label: 'Vật tư, kho' }]} />
-      <PageHeader title={`Vật tư, kho${project.data ? ` — ${project.data.name}` : ''}`} actions={<ButtonLink variant="phu" href={href(`du-an/${projectId}/lo-vat-tu`)}>Nhãn lô</ButtonLink>} />
+      <PageHeader title={`Vật tư, kho${project.data ? ` — ${project.data.name}` : ''}`} actions={canOpenLots ? <ButtonLink variant="phu" href={href(`du-an/${projectId}/lo-vat-tu`)}>Nhãn lô</ButtonLink> : undefined} />
       {ready && tab === null && <Notice tone="cho">Bạn không có quyền xem vật tư, kho ở dự án này. Chọn dự án khác.</Notice>}
       {tab !== null && <Tabs label="Các phần của vật tư, kho" active={tab} items={tabs.map(([code, text]) => ({ id: code, label: text, href: href(path(code)) }))} />}
       {tab === 'ton-kho' && <StockTabView projectId={projectId} />}

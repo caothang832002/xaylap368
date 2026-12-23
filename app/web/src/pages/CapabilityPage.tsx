@@ -47,7 +47,7 @@ import {
 import { vietnamToday } from '../bidding/model';
 import { ActionButton, canDo, errorText, Status, useLoad, type Me } from '../components/common';
 import { Button, Card, CheckInput, DataTable, DateInput, Dialog, EmptyState, Field, FormSection, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, Tabs, TextArea, TextInput, type Column } from '../components/ui';
-import { formatDate, formatMoney } from '../format';
+import { formatDate, formatMoney, label } from '../format';
 import { href } from '../router';
 
 const go = (path: string) => {
@@ -603,7 +603,7 @@ function CertificateFormDialog({ config, certificate, onClose, onSaved }: { conf
 
 const personColumns = (today: string): Column<PersonRow>[] => [
   { key: 'ten', header: 'Họ tên', render: (p) => p.ten },
-  { key: 'vaiTro', header: 'Vai trò đã đảm nhận', wide: true, render: (p) => p.vaiTro.join(', ') || '—' },
+  { key: 'vaiTro', header: 'Vai trò đã đảm nhận', wide: true, render: (p) => p.vaiTro.map((x) => label(x)).join(', ') || '—' },
   { key: 'soDuAn', header: 'Số dự án', numeric: true, render: (p) => p.soDuAn },
   { key: 'chungChi', header: 'Chứng chỉ', render: (p) => (p.coChungChi ? [p.linhVuc, p.hang && `hạng ${p.hang}`].filter(Boolean).join(', ') || 'Có' : 'Chưa ghi') },
   { key: 'hetHan', header: 'Hạn chứng chỉ', render: (p) => (p.coChungChi ? <ExpiryCell date={p.hetHan} today={today} /> : '—') },

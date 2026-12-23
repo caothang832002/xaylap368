@@ -6,7 +6,7 @@ import { overviewHref, receivablesHref, type OverviewFilters } from '../overview
 import { useState } from 'react';
 import { ApiError, api } from '../api';
 import type { BidSummary } from '../bidding/model';
-import { useLoad } from '../components/common';
+import { useLoad, usePermission } from '../components/common';
 import {
   AreaLineChart,
   Avatar,
@@ -81,6 +81,7 @@ export function OverviewDashboardV2({
   // GY-0004: "Xem theo dự án" của khối công nợ mở bảng còn phải thu theo dự án, giữ bộ lọc đang chọn.
   const debtByProjectHref = receivablesHref(filters ?? { phase: activePhase ?? '', unit: { khuVucId: '', doiId: '' } });
   const year = Number(overview.ngay.slice(0, 4)) || new Date().getUTCFullYear();
+  const canAsk = usePermission('TRO_LY_HOI', 'BAT_KY');
   const bidsState = useLoad(() => loadOptional<BidSummary[]>('/dau-thau/co-hoi'), []);
   const projectsState = useLoad(() => loadOptional<ProjectListItem[]>('/du-an'), []);
   const debtState = useLoad(() => loadOptional<CompanyDebtReport>('/cong-no'), []);
@@ -309,7 +310,7 @@ export function OverviewDashboardV2({
         </Card>
 
         <Card title="Nhận định của trợ lý">
-          <OverviewInsight projectId={singleProjectId} />
+          {canAsk ? <OverviewInsight projectId={singleProjectId} /> : <p className="ui-chu-phu">Tài khoản này chưa được mở trợ lý.</p>}
         </Card>
       </div>
 
@@ -317,10 +318,13 @@ export function OverviewDashboardV2({
       <div className="ui-tq-luoi-2">
         <Card
           title="Phễu cơ hội dự thầu"
+          // Rà soát 23/12: người không được xem đấu thầu thì không có nút (trước đây bấm vào gặp trang báo thiếu quyền).
           actions={
-            <ButtonLink href={href('dau-thau')} variant="chu" small>
-              Mở đấu thầu
-            </ButtonLink>
+            bidsState.data?.kind === 'ok' ? (
+              <ButtonLink href={href('dau-thau')} variant="chu" small>
+                Mở đấu thầu
+              </ButtonLink>
+            ) : undefined
           }
         >
           {bidsState.loading && !bidsState.data ? (

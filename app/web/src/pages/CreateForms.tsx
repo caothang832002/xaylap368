@@ -80,7 +80,7 @@ export function ProjectCreateForm({ onCreated }: { onCreated?: (project: { id: s
   // Không đọc được quy ước thì không cảnh báo trước; máy chủ vẫn kiểm khi lưu (bắt buộc → lỗi, chỉ cảnh báo → trả `canhBaoMa`).
   // GD-14b (docs/60 mục 15.8): tỉnh, thành phố theo danh mục cấu hình `danhMucTinh`. Không đọc được thì ẩn ô (máy chủ cũ).
   const provinces = useLoad(() => api.get<{ danhSach: { ma: string; ten: string; dangDung: boolean }[] }>('/cau-hinh-danh-muc-tinh').catch(() => null), []);
-  const convention = useLoad(() => api.get<ProjectCodeConvention>('/cau-hinh/ma-cong-trinh/quy-uoc').catch(() => null), []);
+  const convention = useLoad(() => (allowed ? api.get<ProjectCodeConvention>('/cau-hinh/ma-cong-trinh/quy-uoc').catch(() => null) : Promise.resolve(null)), [allowed]); // chỉ người lập dự án mới đọc được quy ước
   const [f, setF] = useState(PROJECT_EMPTY);
   const [savedWarning, setSavedWarning] = useState<string | null>(null);
   const set = (key: keyof typeof PROJECT_EMPTY) => (v: string) => setF((old) => ({ ...old, [key]: v }));

@@ -255,7 +255,7 @@ describe('SX-10: màn hình Báo cáo tuần nhanh', () => {
     mockServer({ '/api/du-an/p1/bao-cao-tuan-nhanh/tuan': sentView, '/api/du-an/p1/bao-cao-tuan-nhanh': [] });
     const { unmount } = render(<WeeklyQuickReportPage projectId="p1" initialWeek="2026-W50" />);
     expect(await screen.findByText('Báo cáo tuần này đã gửi (Kỹ thuật giả lập) nên các ô khối lượng đang khóa')).toBeInTheDocument();
-    expect(screen.getAllByLabelText(/Khối lượng tuần này/)[0]).toHaveAttribute('readonly');
+    expect((await screen.findAllByLabelText(/Khối lượng tuần này/))[0]).toHaveAttribute('readonly');
     fireEvent.click(screen.getByRole('button', { name: 'Trả về nháp để sửa' }));
     expect(await screen.findByLabelText('Lý do trả lại')).toBeInTheDocument();
     unmount();

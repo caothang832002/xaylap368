@@ -3,6 +3,7 @@
 import { ExternalAllowed, externalGateOpen } from '../access/external-access.js';
 import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Patch, Post } from '@nestjs/common';
 import { z } from 'zod';
+import { actionLabel } from '../audit/dossier-trail.js';
 import { canSeeContractPriceTotals, outputContextFor } from '../access/redaction.js';
 import type { UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
@@ -275,10 +276,12 @@ export class ContractsController {
     const scoped = this.prisma.forUser(me);
     const contract = await getContractOr404(scoped, id);
     const versionIds = (await scoped.contractVersion.findMany({ where: { contractId: id }, select: { id: true } })).map((v) => v.id);
-    const entries = await scoped.auditLog.findMany({
+    const rows = await scoped.auditLog.findMany({
       where: { projectId: contract.projectId, entityId: { in: [id, ...versionIds] } },
       orderBy: { at: 'desc' },
     });
+    // Chữ cho người đọc (trước 23/12 thẻ Lịch sử hiện thẳng mã "Contract — XAC_NHAN_QUY_DINH_AP_DUNG").
+    const entries = rows.map((e) => ({ ...e, nhanDoiTuong: e.entityType === 'ContractVersion' ? 'Phiên bản hợp đồng' : 'Hợp đồng', nhanHanhDong: actionLabel(e.action) }));
     // Giá trị trước/sau có thể chứa số tiền suy ra từ đơn giá giao thầu: người không được xem thì chỉ thấy
     // ai làm gì, lúc nào (mục 5).
     if (canSeeContractPriceTotals(outputContextFor(me), contract)) return entries;

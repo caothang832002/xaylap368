@@ -74,9 +74,31 @@ interface Settings {
   confirmDays: number;
 }
 
+type ProjectNumbers = { row: Awaited<ReturnType<OverviewController['projectRow']>>; den: ProjectHealth };
+
 @Controller()
 export class OverviewController {
   constructor(private readonly prisma: PrismaService) {}
+
+  /**
+   * Rà soát 23/12: mở Tổng quan, Điều hành là trình duyệt gọi cùng lúc GET /tong-quan và GET /tong-quan/den-suc-khoe, hai đường cùng tính lại số của từng
+   * dự án. Phần ĐANG TÍNH của cùng người (cùng quyền), cùng dự án, cùng ngày và cấu hình thì dùng chung; tính xong là bỏ nên không bao giờ trả số cũ.
+   */
+  private readonly computing = new Map<string, Promise<ProjectNumbers>>();
+
+  private projectNumbers(scoped: ScopedPrisma, me: UserContext, projectId: string, settings: Settings, healthConfig: HealthConfig): Promise<ProjectNumbers> {
+    const key = JSON.stringify([projectId, me, settings, healthConfig], (_k, v: unknown) => (typeof v === 'bigint' ? `${v}n` : v instanceof Set || v instanceof Map ? [...v] : v));
+    const running = this.computing.get(key);
+    if (running) return running;
+    const work = (async () => {
+      const row = await this.projectRow(scoped, me, projectId, settings);
+      return { row, den: await this.health(scoped, me, projectId, row, settings.at, healthConfig) };
+    })();
+    this.computing.set(key, work);
+    const done = () => void this.computing.delete(key);
+    work.then(done, done);
+    return work;
+  }
 
   @Get('tong-quan')
   async overview(@CurrentUser() me: UserContext, @Query('ngay') ngay?: string, @Query('giaiDoan') giaiDoan?: string, @Query('khuVucId') khuVucId?: string, @Query('doiId') doiId?: string) {
@@ -93,8 +115,8 @@ export class OverviewController {
     const provinces = await loadProvinceConfig(this.prisma);
     const healthConfig = await loadHealthConfig(this.prisma);
     const rows = await mapLimited(projects, OVERVIEW_CONCURRENCY, async (project) => {
-      const row = await this.projectRow(scoped, me, project.id, settings);
-      return { duAnId: project.id, ma: project.code, ten: project.name, ...projectProvince(provinces, project.provinceCode, project.location), ...row, den: await this.health(scoped, me, project.id, row, settings.at, healthConfig) };
+      const { row, den } = await this.projectNumbers(scoped, me, project.id, settings, healthConfig);
+      return { duAnId: project.id, ma: project.code, ten: project.name, ...projectProvince(provinces, project.provinceCode, project.location), ...row, den };
     });
     // GD-15: số dự án theo đèn tổng cho dải đèn đầu trang; từng tỉnh có số đèn và màu xấu nhất của các dự án trong tỉnh.
     const lightOf = new Map(rows.map((r) => [r.duAnId, r.den.tong.mau] as const));
@@ -129,8 +151,8 @@ export class OverviewController {
     const projects = await scoped.project.findMany({ where: duAnId ? { id: duAnId } : {}, select: { id: true, code: true, name: true }, orderBy: { code: 'asc' } });
     const healthConfig = await loadHealthConfig(this.prisma);
     const rows = await mapLimited(projects, OVERVIEW_CONCURRENCY, async (project) => {
-      const row = await this.projectRow(scoped, me, project.id, settings);
-      return { duAnId: project.id, ma: project.code, ten: project.name, den: await this.health(scoped, me, project.id, row, settings.at, healthConfig) };
+      const { den } = await this.projectNumbers(scoped, me, project.id, settings, healthConfig);
+      return { duAnId: project.id, ma: project.code, ten: project.name, den };
     });
     return { ngay: settings.at, duAn: rows, demDen: countHealth(rows.map((r) => r.den.tong.mau)) };
   }

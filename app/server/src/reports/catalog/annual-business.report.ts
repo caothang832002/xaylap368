@@ -41,7 +41,7 @@ import {
 import {
   addSplit,
   ANNUAL_BUSINESS_REPORT_CODE,
-  GROUP_CONSTRUCTION,
+  GROUP_CONSTRUCTION, GROUP_OTHER,
   groupOf,
   normalizedAnnualParams,
   outputSplit,
@@ -327,6 +327,8 @@ export const annualBusinessReport: ReportDefinition = {
     let anyCash = false;
     let hiddenOutput = 0;
     let hiddenCash = 0;
+    /** GY-0040c: dự án còn trống giai đoạn; nói rõ trong ghi chú để không tưởng nhóm "đang thi công" bị mất số. */
+    const noPhase: string[] = [];
     const noVat: string[] = [];
     let negativeWip = 0;
     const openingUsed: string[] = [];
@@ -363,6 +365,7 @@ export const annualBusinessReport: ReportDefinition = {
         nguon[c.ma] = { dongKey: key, cot: c.ma, duongDanApi: buildSourceApiPath(ANNUAL_BUSINESS_REPORT_CODE, params, key, c.ma) };
       }
       const group = groupOf(project.phaseCode, CONSTRUCTION_PHASE_CODE);
+      if (!project.phaseCode) noPhase.push(project.code);
       built.push({ group, code: project.code, row: { key, nhom: group, o, nguon } });
     }
     // Nhóm "đang thi công" lên trước, trong nhóm theo mã công trình.
@@ -383,6 +386,7 @@ export const annualBusinessReport: ReportDefinition = {
     const ghiChu: string[] = [
       `Sản lượng theo ${MEASURE_NAMES[measure]} (cấu hình sản lượng), đã cộng thuế GTGT của hợp đồng.`,
       'Mọi cột tiền là giá trị sau thuế, phần của 368. Số liệu quản trị, không phải báo cáo theo mẫu nhà nước.',
+      ...(noPhase.length ? [`Dự án chưa ghi giai đoạn nên xếp vào "${GROUP_OTHER}" (ghi ở trang dự án, khung "Thông tin thêm của dự án"): ${noPhase.join(', ')}.`] : []),
       ...(noVat.length ? [`Hợp đồng chưa khai thuế suất GTGT nên sản lượng giữ theo đơn giá hợp đồng: ${[...new Set(noVat)].join(', ')}.`] : []),
       ...(openingUsed.length ? [`Có cộng số đầu kỳ đã duyệt (số lũy kế đến ngày chốt khi chuyển sang phần mềm; chứng từ phần mềm đến ngày chốt không cộng lại): ${openingUsed.join(', ')}.`] : []),
       ...(openingLater.length ? [`Đến ngày báo cáo trước ngày chốt số đầu kỳ nên chưa có số liệu: ${openingLater.join(', ')}.`] : []),

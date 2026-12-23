@@ -197,7 +197,7 @@ describe('TQ-5: thẻ Tiền', () => {
       u === '/api/cong-no' ||
       u === '/api/nhac-han' ||
       u.startsWith('/api/san-luong/cong-ty?');
-    await waitFor(() => expect(server.calls.map((call) => call.url).filter((u) => !auxReads(u)).sort()).toEqual(['/api/cau-hinh-khoi-tao-du-an', '/api/tong-quan', '/api/tong-quan/bo-sung?soNgay=7', '/api/tong-quan/san-luong']));
+    await waitFor(() => expect(server.calls.map((call) => call.url).filter((u) => !auxReads(u)).sort()).toEqual(['/api/cau-hinh-khoi-tao-du-an', '/api/toi', '/api/tong-quan', '/api/tong-quan/bo-sung?soNgay=7', '/api/tong-quan/san-luong']));
   });
 
   it('không có quyền dòng tiền thì không vẽ biểu đồ 0', async () => {

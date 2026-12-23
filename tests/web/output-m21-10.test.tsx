@@ -30,7 +30,7 @@ const productivity: ProductivityReport = {
   theoMay: [{ may: { id: 'm1', ma: 'MD-01', ten: 'Máy đào giả lập', loaiMay: 'MAY_DAO' }, loaiCongViec: wt, soNgay: 6, khoiLuongChuan: '1200.0000', gioChay: '60.0000', donViTrenGioMay: '20.0000', tyLeGioChoPhanVan: 1250 }],
 };
 
-const lossRow = { hangMucId: WBS, hangMuc: 'Nền đường giả lập', vatTuId: MAT, maVatTu: 'XM-01', vatTu: 'Xi măng giả lập', donVi: 'tấn', coDinhMuc: true, duocPhep: '10.0000', daXuatRong: '12.0000', tonHienTruong: null, ngayKiemKeHienTruong: null, ghiChuTon: 'chưa trừ tồn hiện trường', haoHut: '2.0000', tyLePhanVan: 2000, muc: 'DO' as const, choPhep: 300, ghiChu: null };
+const lossRow = { hangMucId: WBS, hangMuc: 'Nền đường giả lập', vatTuId: MAT, maVatTu: 'XM-01', vatTu: 'Xi măng giả lập', donVi: 'tấn', coDinhMuc: true, duocPhep: '10.0000', daXuatRong: '12.0000', tonHienTruong: null, ngayKiemKeHienTruong: null, ghiChuTon: 'chưa trừ tồn hiện trường', haoHut: '2.0000', tyLePhanVan: 2000, muc: 'DO' as const, choPhep: { phanVan: 300, nguon: 'CAU_HINH' as const }, ghiChu: null };
 const loss = (money: boolean): LossReport => ({
   tuNgay: '2026-12-01', denNgay: '2026-12-31', hangMucId: null, nhan: 'Hao hụt (giả lập).', duocXemGiaTri: money,
   thiCong: [{ ...lossRow, giaTriXuatRong: money ? '24000000' : null, giaTriHaoHut: money ? '4000000' : null }],

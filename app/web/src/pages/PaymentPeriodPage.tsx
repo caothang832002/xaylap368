@@ -617,7 +617,7 @@ function DossierTab({ p, editable, subcontract }: { p: PeriodDetail; editable: b
               </tbody>
             </Table>
             <p className="ui-chu-phu ui-chu-nho">
-              Danh mục phiên bản {d.danhMuc.phienBan} ({d.danhMuc.trangThaiDoiChieu}). {d.ghiChuPhapLy}
+              Danh mục phiên bản {d.danhMuc.phienBan} ({label(d.danhMuc.trangThaiDoiChieu).toLowerCase()}). {d.ghiChuPhapLy}
             </p>
           </>
         )}

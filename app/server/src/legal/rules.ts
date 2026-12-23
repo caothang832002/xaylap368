@@ -6,6 +6,13 @@
 
 export type RuleActionValue = 'CANH_BAO' | 'CAN_DUYET' | 'CHAN';
 export type LegalStatusValue = 'CHUA_DOI_CHIEU' | 'GPT_DE_XUAT' | 'DA_DOI_CHIEU' | 'PHAP_CHE_XAC_NHAN';
+/** Chữ hiện cho người dùng trong câu cảnh báo (rà soát 23/12: trước đây hiện thẳng mã). Mã trong cơ sở dữ liệu giữ nguyên. */
+export const LEGAL_STATUS_TEXT: Readonly<Record<LegalStatusValue, string>> = {
+  CHUA_DOI_CHIEU: 'chưa đối chiếu văn bản gốc',
+  GPT_DE_XUAT: 'đề xuất, chưa đối chiếu văn bản gốc',
+  DA_DOI_CHIEU: 'đã đối chiếu văn bản gốc',
+  PHAP_CHE_XAC_NHAN: 'pháp chế đã xác nhận',
+};
 export type FundingSourceValue = 'DAU_TU_CONG' | 'PPP' | 'TU_NHAN' | 'HON_HOP';
 export type DirectionValue = 'NHAN_THAU' | 'GIAO_THAU';
 
@@ -103,7 +110,7 @@ export function checkResult(
     ruleCode,
     rule,
     outcome: violated ? effectiveAction(rule) : 'DAT',
-    message: violated ? `${message} (căn cứ: ${basis}; trạng thái pháp lý: ${rule.legalStatus})` : message,
+    message: violated ? `${message} (căn cứ: ${basis}; trạng thái pháp lý: ${LEGAL_STATUS_TEXT[rule.legalStatus]})` : message,
     details,
   };
 }

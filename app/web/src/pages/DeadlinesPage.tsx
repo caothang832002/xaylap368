@@ -17,7 +17,7 @@ import {
   type WarrantyForm,
 } from '../deadlines/model';
 import type { HistoryRow } from '../fieldwork/model';
-import { formatDate, formatMoney } from '../format';
+import { formatDate, formatMoney, label } from '../format';
 import { href } from '../router';
 import { goTo } from './CreateForms';
 import { Files, options, ReasonAction, useAccess } from './FieldworkPage';
@@ -106,7 +106,7 @@ export function InsuranceTab({ projectId, itemId }: { projectId: string; itemId:
         <Status state={coverage}>
           {(c) => (
             <>
-              <Notice passive tone="cho" title={`Danh mục loại bảo hiểm: ${c.trangThaiPhapLy === 'CHUA_DOI_CHIEU' ? 'CHUA-DOI-CHIEU' : c.trangThaiPhapLy}`}>
+              <Notice passive tone="cho" title={`Danh mục loại bảo hiểm: ${label(c.trangThaiPhapLy).toLowerCase()}`}>
                 {c.ghiChu}
               </Notice>
               {c.canhBao.length > 0 && (
@@ -807,7 +807,7 @@ function ReleaseCard({ contractId, projectId, contractNumber }: { contractId: st
           <Card title={`Hoàn trả tiền giữ lại, giải tỏa bảo lãnh bảo hành — hợp đồng ${contractNumber || ''}`} tone={mode === 'DUOC' ? undefined : 'cho'}>
             <Notice passive tone={c.duDieuKien ? 'dat' : 'cho'} title={c.duDieuKien ? 'Đã đủ điều kiện về bảo hành' : 'Chưa đủ điều kiện về bảo hành'}>
               {c.thongDiep}
-              {c.kiemTraPhapLy[0]?.rule && !c.duDieuKien ? ` Quy tắc ${c.kiemTraPhapLy[0].ruleCode} (${c.kiemTraPhapLy[0].rule.legalStatus}): ${mode === 'CHAN' ? 'không cho hoàn trả, giải tỏa.' : 'phải ghi rõ lý do nếu vẫn hoàn trả, giải tỏa.'}` : ''}
+              {c.kiemTraPhapLy[0]?.rule && !c.duDieuKien ? ` Quy tắc ${c.kiemTraPhapLy[0].ruleCode} (${label(c.kiemTraPhapLy[0].rule.legalStatus).toLowerCase()}): ${mode === 'CHAN' ? 'không cho hoàn trả, giải tỏa.' : 'phải ghi rõ lý do nếu vẫn hoàn trả, giải tỏa.'}` : ''}
             </Notice>
             {retention.data && (
               <>

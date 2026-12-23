@@ -110,7 +110,7 @@ describe.skipIf(!hasDatabase)('PL-21, PL-19: tạm ứng và tiền giữ lại 
     const g = await api(t.app, accountant).post(`/hop-dong/${publicCase.contract.id}/tam-ung`, advance35).expect(201); // không chặn
     const max = g.body.kiemTraPhapLy.find((c: { ruleCode: string }) => c.ruleCode === 'PL-21-TAM-UNG-TOI-DA');
     expect(max.outcome).toBe('CANH_BAO');
-    expect(max.message).toMatch(/35,00% giá hợp đồng vượt mức thông thường.*trạng thái pháp lý: GPT_DE_XUAT/);
+    expect(max.message).toMatch(/35,00% giá hợp đồng vượt mức thông thường.*trạng thái pháp lý: đề xuất, chưa đối chiếu văn bản gốc/);
     // Kết quả kiểm tra lưu kèm mã và phiên bản quy tắc.
     const saved = await t.prisma.legalCheckResult.findMany({ where: { entityId: g.body.id, ruleCode: 'PL-21-TAM-UNG-TOI-DA' } });
     expect(saved).toHaveLength(1);

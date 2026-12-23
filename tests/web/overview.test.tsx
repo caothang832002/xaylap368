@@ -98,7 +98,7 @@ describe('TQ-1: màn hình tổng quan', () => {
       u === '/api/cong-no' ||
       u === '/api/nhac-han' ||
       u.startsWith('/api/san-luong/cong-ty?');
-    await waitFor(() => expect(server.calls.map((c) => c.url).filter((u) => !auxReads(u)).sort()).toEqual(['/api/cau-hinh-khoi-tao-du-an', '/api/tong-quan', '/api/tong-quan/bo-sung?soNgay=7', '/api/tong-quan/san-luong'])); // không gọi lẻ từng phân hệ để tự cộng
+    await waitFor(() => expect(server.calls.map((c) => c.url).filter((u) => !auxReads(u)).sort()).toEqual(['/api/cau-hinh-khoi-tao-du-an', '/api/toi', '/api/tong-quan', '/api/tong-quan/bo-sung?soNgay=7', '/api/tong-quan/san-luong'])); // không gọi lẻ từng phân hệ để tự cộng
   });
 
   it('bấm vào số nào của một dự án ra danh sách gốc số đó; số 0 không là đường dẫn', async () => {

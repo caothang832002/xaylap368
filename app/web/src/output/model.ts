@@ -470,7 +470,8 @@ export interface LossRowView {
   haoHut: string | null;
   tyLePhanVan: number | null;
   muc: LossLevel;
-  choPhep: number | null;
+  /** Tỷ lệ cho phép và nơi lấy: cấu hình hao hụt của công ty hoặc ngưỡng vượt định mức của kho (M9). */
+  choPhep: { phanVan: number; nguon: 'CAU_HINH' | 'NGUONG_M9' } | null;
   ghiChu: string | null;
   giaTriXuatRong: string | null;
   giaTriHaoHut: string | null;

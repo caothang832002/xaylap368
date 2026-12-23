@@ -378,7 +378,7 @@ describe('M23-9: Quản trị → An toàn', () => {
     });
     render(<SafetyConfigTab />);
     fireEvent.click(await screen.findByRole('button', { name: 'Huấn luyện' }));
-    expect(await screen.findByText(/Nhóm đối tượng huấn luyện \(CHUA-DOI-CHIEU\)/)).toBeTruthy();
+    expect(await screen.findByText(/Nhóm đối tượng huấn luyện \(chưa đối chiếu văn bản gốc\)/)).toBeTruthy();
     expect(screen.getAllByText(/Chưa có quy định được nhập/).length).toBeGreaterThan(0);
     expect(screen.getByText(/pháp chế nhập. Phần mềm không tự đặt/)).toBeTruthy();
   });

@@ -130,3 +130,9 @@ function pickMenu(ids: readonly string[], visible: readonly MenuItem[]): MenuIte
   for (const id of PAD_IDS) push(byId.get(id));
   return out;
 }
+
+/** GY-0039: đưa các mục đã ghim lên đầu menu ngắn. Mục ghim mà người dùng không còn thấy (đổi vai trò, đổi dự án) thì bỏ qua. */
+export function withPins(primary: readonly MenuItem[], visible: readonly MenuItem[], pins: readonly string[]): MenuItem[] {
+  const pinned = pins.flatMap((id) => visible.find((item) => item.id === id && !item.soon) ?? primary.find((item) => item.id === id) ?? []);
+  return [...pinned, ...primary.filter((item) => !pinned.some((row) => row.id === item.id))];
+}

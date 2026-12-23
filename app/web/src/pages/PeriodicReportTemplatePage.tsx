@@ -1,5 +1,5 @@
 // M20-5 (docs/53 mục 6.2): lập, sửa mẫu báo cáo định kỳ (danh sách phần, sắp thứ tự bằng nút lên/xuống) và xem trước với dữ liệu một đối tượng.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import { canDo, errorText, Status, useLoad } from '../components/common';
 import {
@@ -173,8 +173,12 @@ function TemplateEditor({
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [previewData, setPreviewData] = useState<TemplatePreview | null>(null);
 
+  // Mẫu lúc mở trang đã nằm trong giá trị ban đầu ở trên; chỉ nạp lại khi máy chủ trả bản khác (sau khi lưu). Nạp lại cả lần đầu thì trên máy
+  // chậm có thể xóa mất thao tác người dùng vừa làm ngay khi trang hiện ra (lộ ra ở lượt kiểm thử tự động 23/12).
+  const applied = useRef(existing);
   useEffect(() => {
-    if (!existing) return;
+    if (!existing || applied.current === existing) return;
+    applied.current = existing;
     setMa(existing.ma);
     setTen(existing.ten);
     setDoiTuong(existing.doiTuong);

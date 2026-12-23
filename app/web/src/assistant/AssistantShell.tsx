@@ -3,7 +3,7 @@
 // (máy chủ vẫn chặn — docs/55 mục 4.8).
 import { MessageCircleQuestion, X } from 'lucide-react';
 import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
-import { canDo, type Me } from '../components/common';
+import { canDo, usePermission, type Me } from '../components/common';
 import { ButtonLink, PageHeader } from '../components/ui';
 import { href } from '../router';
 import { AssistantPanel } from './AssistantPanel';
@@ -25,6 +25,9 @@ export function openAssistant(event?: MouseEvent, projectId?: string | null): bo
 }
 
 export function AssistantButton({ projectId, children = 'Hỏi trợ lý' }: { projectId?: string | null; children?: ReactNode }) {
+  // Người chưa được mở trợ lý thì không có nút (bấm vào chỉ gặp câu báo thiếu quyền).
+  const allowed = usePermission('TRO_LY_HOI', 'BAT_KY');
+  if (!allowed) return null;
   return (
     <ButtonLink variant="phu" icon={<MessageCircleQuestion />} href={href('tro-ly')} onClick={(e) => openAssistant(e, projectId)}>
       {children}

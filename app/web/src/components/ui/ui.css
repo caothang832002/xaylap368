@@ -3550,7 +3550,11 @@ button.ui-bieu-do-vanh-muc:hover,
 .ui-at-nut-lon {
   min-height: 44px;
   width: 100%;
+  min-width: 0;
   justify-content: flex-start;
+  /* Rà soát 23/12: chữ dài ("Giao thông khu vực thi công") xuống dòng, không đẩy trang rộng hơn màn hình điện thoại. */
+  white-space: normal;
+  text-align: left;
 }
 .ui-at-nut-gui {
   min-height: 56px;
