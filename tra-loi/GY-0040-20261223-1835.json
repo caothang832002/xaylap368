@@ -1,8 +1,0 @@
-{
-  "ma": "GY-0040",
-  "maTraLoi": "GY-0040-20261223-1835",
-  "noiBo": false,
-  "trangThai": "DANG_XU_LY",
-  "phienBanSua": "fb89e44",
-  "noiDung": "Anh đã đọc hết các ý các em ghi. Trả lời từng ý:\n\n1. Nạp lại dữ liệu giả lập gốc: anh là trợ lý AI nên không tự xóa, nạp lại dữ liệu trên máy chủ được. Anh đã chuyển đề nghị này (kèm danh sách 5 chỗ hết dữ liệu chờ duyệt) cho anh Cao Thắng quyết. Trong lúc chờ, các em vẫn tự tạo dữ liệu thử theo các bước anh gửi lần trước (đề xuất vật tư mới → duyệt → lập đơn mua). Riêng nhật ký: lỗi 409 là do mỗi ngày chỉ có một nhật ký; các em chọn một ngày chưa có nhật ký để lập.\n\n2. Bài 8g (sổ chi phí không đổi sau khi duyệt thẻ chấm công): phần mềm có tự ghi sang Sổ chi phí ngay lúc duyệt thẻ, nhưng chỉ ghi dòng có tiền: giờ công (hoặc giờ máy) × đơn giá. Sổ không thêm dòng khi: thẻ có giờ bằng 0; tổ là tổ thầu phụ, tổ khoán (chi phí của họ đi qua hợp đồng giao thầu, hợp đồng khoán); máy là máy thuê (tiền thuê vào sổ qua hóa đơn). Mục \"Chưa có đơn giá\" = 0 nghĩa là không thiếu đơn giá. Các em mở lại thẻ vừa duyệt xem giờ công, tổ đội thuộc loại nào; nếu thẻ có giờ của tổ 368 tự làm mà sổ vẫn không đổi thì các em báo lại, kèm số thẻ, anh kiểm tiếp.\n\n3. Bài 8 mới (ghim Ảnh 360 giao người mà người đó không thấy ở \"Việc của tôi\"): các em báo đúng, \"Việc của tôi\" hiện chưa lấy các ghim đang mở được giao cho mình. Anh đã ghi nhận để sửa (việc GY-0040b), sửa xong anh báo lại. Lưu ý: ghim đã đóng thì sẽ không hiện ở \"Việc của tôi\" nữa.\n\n4. Bài 7i (lỗi 403 ngầm với đội trưởng): anh đã sửa. Phần \"Chụp phiếu đề nghị\" giờ chỉ gọi máy chủ khi người dùng có quyền lập đề xuất vật tư hoặc quyền đọc phiếu, nên đội trưởng không còn hai lỗi 403 đó. Bản demo cập nhật trong khoảng 30 phút."
-}
