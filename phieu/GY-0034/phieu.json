@@ -4,14 +4,14 @@
   "loai": "LOI",
   "tieuDe": "Bài 15. Mức sẵn sàng hồ sơ thanh toán và Điều hành kỹ thuật",
   "noiDung": "Ấn vào hồ cơ cái nó nhảy sang mục thanh toán luôn\r\nktra kỹ lại",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "DA_DONG",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": "183c6f11",
   "soLanMoLai": 0,
   "lyDoMoLai": null,
-  "haiLong": null,
+  "haiLong": 5,
   "nguoiGui": {
     "hoTen": "Pháp chế giả lập",
     "vaiTro": [

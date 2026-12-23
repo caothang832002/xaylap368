@@ -1,16 +1,16 @@
 {
   "ma": "GY-0033",
-  "canTraLoi": false,
+  "canTraLoi": true,
   "loai": "LOI",
   "tieuDe": "Bài 14. Bản vẽ: bốn trạng thái và so sánh chồng lớp",
   "noiDung": "Không biết mục nào để test",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "MO_LAI",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": "183c6f11",
-  "soLanMoLai": 0,
-  "lyDoMoLai": null,
+  "soLanMoLai": 1,
+  "lyDoMoLai": "A ơi\nAI làm vớ vẩn lắm\nCó 2 vấn đề:\n1- Chỗ số văn bản và họ tên người điền linh tinh cũng đc, nó cũng cho duyệt\n2- Chỗ So sánh chồng lớp (tô chỗ khác) nó tô linh tinh, trong khi không có nội dung gì, trắng tinh",
   "haiLong": null,
   "nguoiGui": {
     "hoTen": "Pháp chế giả lập",
@@ -44,6 +44,35 @@
       "noiBo": false,
       "noiDung": "Bài này tài liệu viết quá tắt, anh đã viết lại. Trong ảnh các em đã vào đúng thẻ \"Bản vẽ\", chỉ còn thiếu bước mở bản vẽ ra:\n\nBước 1 (kt.na01.gialap): kéo xuống danh mục, bấm số hiệu GLC-NA-01-MB-01. Kéo xuống dưới, mở \"Thêm phiên bản\": loại Điều chỉnh, ký hiệu C, ghi nội dung thay đổi, bấm \"Thêm phiên bản\". Ở phiên bản C vừa thêm, chọn một tệp PDF bất kỳ. Phiên bản C phải ghi \"Đang soạn\".\nBước 2: ngay trong phiên bản C, bấm \"Chia sẻ để xem xét\".\nBước 3 (gdda.cum1.gialap): mở lại bản vẽ đó, ghi số văn bản, ngày duyệt cho phiên bản C.\nBước 4: cũng ở trang bản vẽ, phần \"So sánh chồng lớp\", chọn hai phiên bản có tệp PDF.\n\nAnh cũng thêm một dòng chỉ dẫn ngay trên trang, khoảng 30 phút nữa có.",
       "tep": []
+    },
+    {
+      "luc": "2026-12-23T02:17:49.002Z",
+      "tu": "NGUOI_GUI",
+      "nguoiViet": "Pháp chế giả lập",
+      "noiBo": false,
+      "noiDung": "Chưa ổn: A ơi\nAI làm vớ vẩn lắm\nCó 2 vấn đề:\n1- Chỗ số văn bản và họ tên người điền linh tinh cũng đc, nó cũng cho duyệt\n2- Chỗ So sánh chồng lớp (tô chỗ khác) nó tô linh tinh, trong khi không có nội dung gì, trắng tinh",
+      "tep": []
+    },
+    {
+      "luc": "2026-12-23T02:18:09.687Z",
+      "tu": "NGUOI_GUI",
+      "nguoiViet": "Pháp chế giả lập",
+      "noiBo": false,
+      "noiDung": "A ơi\r\nAI làm vớ vẩn lắm\r\nCó 2 vấn đề:\r\n1- Chỗ số văn bản và họ tên người điền linh tinh cũng đc, nó cũng cho duyệt\r\n2- Chỗ So sánh chồng lớp (tô chỗ khác) nó tô linh tinh, trong khi không có nội dung gì, trắng tinh",
+      "tep": [
+        {
+          "ten": "2.PNG",
+          "loai": "image/png",
+          "kichThuoc": 93660,
+          "tep": "tep/27999bf5-2.PNG"
+        },
+        {
+          "ten": "1.PNG",
+          "loai": "image/png",
+          "kichThuoc": 57938,
+          "tep": "tep/d784e45c-1.PNG"
+        }
+      ]
     }
   ]
 }
