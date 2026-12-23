@@ -1,0 +1,8 @@
+{
+  "ma": "GY-0040",
+  "maTraLoi": "GY-0040-20261223-1538",
+  "noiBo": false,
+  "trangThai": "CHO_XAC_NHAN",
+  "mucUuTien": "P3",
+  "noiDung": "Anh đã xem ảnh các em gửi. Đây không phải lỗi phần mềm: dòng chữ \"Không có dòng đề xuất đã duyệt nào còn chưa mua\" nghĩa là ở dự án GLC-NA-01, các dòng đề xuất vật tư đã duyệt đều đã được lập đơn mua hết số lượng. Đơn mua chỉ lập được theo đề xuất vật tư đã duyệt, nên cần có đề xuất mới.\n\nAnh là trợ lý AI nên không tạo thay dữ liệu trên máy chủ được (đề xuất vật tư, hóa đơn). Các em tự tạo theo các bước sau:\n1. Đăng nhập tài khoản có quyền lập đề xuất (ví dụ chỉ huy trưởng), vào dự án GLC-NA-01, mục \"Vật tư, kho\", thẻ \"Đề xuất\".\n2. Mở khung \"Lập đề xuất vật tư\", chọn vật tư, nhập số lượng, ngày cần (bấm \"Thêm dòng vật tư\" nếu cần nhiều dòng), rồi bấm \"Lưu nháp đề xuất\".\n3. Mở đề xuất vừa lưu, bấm \"Gửi duyệt\".\n4. Đăng nhập tài khoản giám đốc dự án (người duyệt, khác người lập), mở đề xuất đó, bấm \"Duyệt\".\n5. Quay lại thẻ \"Đơn mua\", khung \"Lập đơn mua\" sẽ hiện dòng vừa duyệt để lập đơn.\n\nHóa đơn chờ duyệt cho bài E2E-06: sau khi đơn mua được duyệt và nhập kho theo đơn mua (thẻ \"Nhập, xuất\"), các em vào thẻ \"Đối chiếu ba chiều\", khung \"Nhập hóa đơn nhà cung cấp\" để nhập hóa đơn khớp với đơn và phiếu nhập."
+}
