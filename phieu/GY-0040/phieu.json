@@ -36,5 +36,14 @@
       "tep": "tep/974406b7-1.PNG"
     }
   ],
-  "tin": []
+  "tin": [
+    {
+      "luc": "2026-12-23T08:04:16.405Z",
+      "tu": "NGUOI_GUI",
+      "nguoiViet": "Pháp chế giả lập",
+      "noiBo": false,
+      "noiDung": "tạo thêm 1 đề xuất vật tư đã duyệt trên GLC-NA-01 và 1 hóa đơn khớp chờ duyệt cho E2E-06",
+      "tep": []
+    }
+  ]
 }
