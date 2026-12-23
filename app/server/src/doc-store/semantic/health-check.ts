@@ -8,7 +8,7 @@
 import { Prisma } from '../../generated/prisma/client.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import { writeAudit } from '../../common/audit.js';
-import { isLocalAddress, mediaKindOf, minScoreOf, SEMANTIC_KEY, TimTheoNghiaInput, timTheoNghiaConfig, type TimTheoNghiaConfig } from './config.js';
+import { isLocalAddress, maxGapOf, mediaKindOf, minScoreOf, scoreGroupOf, SEMANTIC_KEY, TimTheoNghiaInput, timTheoNghiaConfig, type TimTheoNghiaConfig } from './config.js';
 import { BACKFILL_KEY, DIARY_ENTITY, DOC_VERSION_ENTITY } from './indexer.js';
 import { normalizeVector, type EmbeddingProvider, type SegmentKind } from './provider.js';
 
@@ -46,9 +46,25 @@ export async function processHealth(address: string, timeoutMs = 10_000): Promis
 }
 
 interface KindHit {
+  /** Số tệp khớp theo đúng cách tìm thật: trên ngưỡng và (nếu có cấu hình) không cách điểm cao nhất của nhóm quá `khoangCachToiDa`. */
   soTepKhop: number;
+  /** RS-2312b: số tệp chỉ xét ngưỡng tối thiểu (chưa cắt theo khoảng cách). */
+  soTepTrenNguong: number;
+  /** RS-2312b: phân bố điểm (0–10.000) của điểm tốt nhất mỗi tệp loại này — để chọn `khoangCachToiDa` theo số đo thật. */
+  soTep: number;
   diemCaoNhat: number | null;
+  diemThapNhat: number | null;
+  diemGiua: number | null;
+  phanVi90: number | null;
   nguong: number;
+}
+
+/** RS-2312b: phân bố điểm (0–10.000, làm tròn): thấp nhất, giữa (trung vị theo hạng gần nhất), phân vị 90, cao nhất. */
+export function scoreDistribution(scores: readonly number[]): { diemThapNhat: number | null; diemGiua: number | null; phanVi90: number | null; diemCaoNhat: number | null } {
+  if (!scores.length) return { diemThapNhat: null, diemGiua: null, phanVi90: null, diemCaoNhat: null };
+  const sorted = scores.map((score) => Math.round(score * 10_000)).sort((a, b) => a - b);
+  const rank = (p: number) => sorted[Math.max(0, Math.ceil(p * sorted.length) - 1)]!;
+  return { diemThapNhat: sorted[0]!, diemGiua: rank(0.5), phanVi90: rank(0.9), diemCaoNhat: sorted[sorted.length - 1]! };
 }
 
 export interface SemanticHealthReport {
@@ -59,6 +75,7 @@ export interface SemanticHealthReport {
     moHinh: string;
     diemToiThieu: number;
     diemToiThieuAnh: number | null;
+    khoangCachToiDa: number | null;
     gioChay: { tu: string; den: string };
     anhNhatKy: boolean;
     soLoaiTep: number;
@@ -124,13 +141,30 @@ export async function semanticHealthReport(
         GROUP BY e."kind", e."attachmentId"`;
       const theoLoai: Partial<Record<SegmentKind, KindHit>> = {};
       const matched = new Set<string>();
+      const aboveOf = (kind: SegmentKind) => rows.filter((row) => row.kind === kind && Number(row.score) * 10_000 >= minScoreOf(config, kind));
+      // RS-2312b: điểm cao nhất của nhóm (chữ / hình) trong các đoạn trên ngưỡng — như câu truy vấn tìm thật.
+      const groupBest = new Map<string, number>();
+      for (const kind of KINDS) {
+        for (const row of aboveOf(kind)) {
+          const group = scoreGroupOf(kind);
+          groupBest.set(group, Math.max(groupBest.get(group) ?? -Infinity, Number(row.score)));
+        }
+      }
+      const gap = maxGapOf(config);
       for (const kind of KINDS) {
         const ofKind = rows.filter((row) => row.kind === kind);
         if (!ofKind.length) continue;
-        const nguong = minScoreOf(config, kind);
-        const hits = ofKind.filter((row) => Number(row.score) * 10_000 >= nguong);
+        const above = aboveOf(kind);
+        const best = groupBest.get(scoreGroupOf(kind)) ?? -Infinity;
+        const hits = above.filter((row) => Number(row.score) >= best - gap);
         hits.forEach((row) => matched.add(row.attachmentId));
-        theoLoai[kind] = { soTepKhop: hits.length, diemCaoNhat: Math.round(Math.max(...ofKind.map((row) => Number(row.score))) * 10_000), nguong };
+        theoLoai[kind] = {
+          soTepKhop: hits.length,
+          soTepTrenNguong: above.length,
+          soTep: ofKind.length,
+          ...scoreDistribution(ofKind.map((row) => Number(row.score))),
+          nguong: minScoreOf(config, kind),
+        };
       }
       timThu.push({ cau, mili: Date.now() - started, soTepKhop: matched.size, theoLoai });
     }
@@ -148,6 +182,7 @@ export async function semanticHealthReport(
       moHinh: config.moHinh,
       diemToiThieu: config.diemToiThieu,
       diemToiThieuAnh: config.diemToiThieuAnh ?? null,
+      khoangCachToiDa: config.khoangCachToiDa ?? null,
       gioChay: config.gioChay,
       anhNhatKy: config.anhNhatKy,
       soLoaiTep: config.loaiTep.length,

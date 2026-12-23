@@ -19,7 +19,7 @@ import type { PrismaService } from '../../prisma/prisma.service.js';
 import { loadDocAccess, visibleDocumentsWhere, type DocAccess, type StoreFolderRow } from '../access.js';
 import { docTypes, generalConfig } from '../config.js';
 import { searchDictionary } from './dictionary.js';
-import { minScoreOf } from '../semantic/config.js';
+import { maxGapOf, minScoreOf } from '../semantic/config.js';
 import { activeEmbeddingProvider, DIARY_ENTITY } from '../semantic/indexer.js';
 import { scopeSqlProjectIds } from '../../access/project-scope.js';
 import { normalizeVector, type SegmentKind } from '../semantic/provider.js';
@@ -300,6 +300,7 @@ async function semanticRank(
   minScore: number,
   limit: number,
   minImageScore = minScore,
+  maxGap = 2,
 ): Promise<SemanticRow[]> {
   return prisma.$queryRaw<SemanticRow[]>`
     WITH latest AS (
@@ -324,8 +325,15 @@ async function semanticRank(
       FROM scored s
       WHERE s."score" >= CASE WHEN s."kind" IN ('ANH', 'VIDEO') THEN ${minImageScore / 10_000}::double precision ELSE ${minScore / 10_000}::double precision END
       ORDER BY s."id", s."score" DESC NULLS LAST, s."pageNumber" ASC NULLS LAST, s."startMs" ASC NULLS LAST
+    ),
+    -- RS-2312b: cắt theo khoảng cách tới điểm cao nhất của cùng nhóm (chữ: trang, ghi âm; hình: ảnh, cảnh video) trong tập đã lọc quyền.
+    -- maxGap = 2 (cấu hình trống) thì không cắt gì.
+    best AS (
+      SELECT seg.*, max(seg."score") OVER (PARTITION BY (seg."kind" IN ('ANH', 'VIDEO'))) AS "groupBest" FROM seg
     )
-    SELECT * FROM seg ORDER BY "score" DESC, "id" LIMIT ${limit}
+    SELECT "id", "attachmentId", "kind", "pageNumber", "startMs", "endMs", "score" FROM best
+    WHERE best."score" >= best."groupBest" - ${maxGap}::double precision
+    ORDER BY "score" DESC, "id" LIMIT ${limit}
   `;
 }
 
@@ -552,7 +560,7 @@ async function searchStoreDocuments(
       const vector = normalizeVector(await active.provider.embedQuery(queryText));
       if (vector) {
         semantic = await semanticRank(
-          prisma, visibleIds, vector, active.provider.model, active.config.diemToiThieu, active.config.soKetQuaNghiaToiDa, minScoreOf(active.config, 'ANH'),
+          prisma, visibleIds, vector, active.provider.model, active.config.diemToiThieu, active.config.soKetQuaNghiaToiDa, minScoreOf(active.config, 'ANH'), maxGapOf(active.config),
         );
         semanticProvider = active.provider.code;
       }

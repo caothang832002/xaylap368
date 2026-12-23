@@ -266,6 +266,10 @@ export interface TimTheoNghiaConfig {
   gioChay: { tu: string; den: string };
   soDoanToiDaMoiTep: number;
   diemToiThieu: number;
+  /** M28-13c: điểm tối thiểu riêng cho ảnh, cảnh video; trống = như điểm tối thiểu chung. */
+  diemToiThieuAnh?: number;
+  /** RS-2312b: khoảng cách tối đa tới điểm cao nhất của cùng nhóm (chữ / hình) trong một lượt tìm; trống = không cắt. */
+  khoangCachToiDa?: number;
   soKetQuaNghiaToiDa: number;
   /** M28-13e: lập chỉ mục cả ảnh hiện trường đính kèm nhật ký thi công (máy chủ M28-13d). Cấu hình cũ chưa có → bật. */
   anhNhatKy?: boolean;
@@ -308,6 +312,8 @@ export function semanticConfigProblems(config: TimTheoNghiaConfig): string[] {
   if (config.loaiTep.some((ext) => !/^[a-z0-9]{2,5}$/.test(ext))) problems.push('Đuôi tệp chỉ gồm chữ và số, không có dấu chấm.');
   if (!Number.isInteger(config.dungLuongToiDaMb) || config.dungLuongToiDaMb < 1 || config.dungLuongToiDaMb > 4096) problems.push('Dung lượng tối đa từ 1 đến 4096 MB.');
   if (!Number.isInteger(config.diemToiThieu) || config.diemToiThieu < 0 || config.diemToiThieu > 10_000) problems.push('Điểm tối thiểu từ 0 đến 10.000.');
+  if (config.diemToiThieuAnh !== undefined && (!Number.isInteger(config.diemToiThieuAnh) || config.diemToiThieuAnh < 0 || config.diemToiThieuAnh > 10_000)) problems.push('Điểm tối thiểu cho ảnh từ 0 đến 10.000, hoặc để trống.');
+  if (config.khoangCachToiDa !== undefined && (!Number.isInteger(config.khoangCachToiDa) || config.khoangCachToiDa < 0 || config.khoangCachToiDa > 10_000)) problems.push('Khoảng cách tới điểm cao nhất từ 0 đến 10.000, hoặc để trống.');
   if (!Number.isInteger(config.soDoanToiDaMoiTep) || config.soDoanToiDaMoiTep < 1) problems.push('Số đoạn tối đa mỗi tệp phải là số nguyên dương.');
   if (!Number.isInteger(config.soKetQuaNghiaToiDa) || config.soKetQuaNghiaToiDa < 1 || config.soKetQuaNghiaToiDa > 1000) problems.push('Số kết quả theo nghĩa từ 1 đến 1000.');
   return problems;

@@ -33,6 +33,13 @@ export const TimTheoNghiaInput = z
      * hơn hẳn chữ–chữ (ảnh đúng nghĩa thường chỉ 0,25–0,33), nên dùng chung ngưỡng chữ thì ảnh không bao giờ ra. Trống = dùng `diemToiThieu`.
      */
     diemToiThieuAnh: z.number().int().min(0).max(10_000).optional(),
+    /**
+     * RS-2312b: khoảng cách tối đa (0–10.000) tới điểm cao nhất của CÙNG NHÓM đoạn trong một lượt tìm (nhóm chữ: trang, ghi âm; nhóm hình:
+     * ảnh, cảnh video). Tài liệu có điểm thấp hơn điểm cao nhất quá mức này thì không coi là khớp nghĩa, dù đã trên ngưỡng tối thiểu
+     * (mô hình chữ đang chạy cho mọi tài liệu điểm 0,91–0,98 nên ngưỡng cố định không phân biệt được). Trống = không cắt (như cũ).
+     * Không đặt sẵn giá trị: chọn theo phân bố điểm thật trong tệp tự kiểm (`timThu[].theoLoai.*`).
+     */
+    khoangCachToiDa: z.number().int().min(0).max(10_000).optional(),
     /** Số tài liệu khớp nghĩa tối đa đưa vào xếp hạng lai mỗi lượt tìm. */
     soKetQuaNghiaToiDa: z.number().int().min(1).max(1000),
     /** M28-13d: lập chỉ mục cả ảnh hiện trường đính kèm nhật ký thi công M2 (chỉ đuôi ảnh có trong `loaiTep`). Cấu hình cũ chưa có → bật. */
@@ -91,6 +98,19 @@ export function acceptedTimTheoNghia(value: unknown): Prisma.InputJsonValue {
 /** M28-13c: điểm tối thiểu (0–10.000) theo loại đoạn: ảnh, cảnh video dùng `diemToiThieuAnh` nếu có. */
 export function minScoreOf(config: Pick<TimTheoNghiaConfig, 'diemToiThieu' | 'diemToiThieuAnh'>, kind: 'TRANG' | 'ANH' | 'AM_THANH' | 'VIDEO'): number {
   return (kind === 'ANH' || kind === 'VIDEO') && config.diemToiThieuAnh !== undefined ? config.diemToiThieuAnh : config.diemToiThieu;
+}
+
+/** RS-2312b: nhóm so điểm cao nhất — chữ (trang, ghi âm) hay hình (ảnh, cảnh video). */
+export function scoreGroupOf(kind: 'TRANG' | 'ANH' | 'AM_THANH' | 'VIDEO'): 'CHU' | 'HINH' {
+  return kind === 'ANH' || kind === 'VIDEO' ? 'HINH' : 'CHU';
+}
+
+/**
+ * RS-2312b: khoảng cách tối đa dạng độ giống cosin (−1…1) để đưa vào câu truy vấn. Trống = 2, tức không cắt gì (mọi điểm đều cách điểm cao
+ * nhất không quá 2).
+ */
+export function maxGapOf(config: Pick<TimTheoNghiaConfig, 'khoangCachToiDa'>): number {
+  return config.khoangCachToiDa === undefined ? 2 : config.khoangCachToiDa / 10_000;
 }
 
 /** Đuôi tệp (chữ thường, không dấu chấm). */

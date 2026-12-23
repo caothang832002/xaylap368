@@ -315,6 +315,8 @@ function TimTheoNghiaPart({ value, defaults, onSaved }: { value: TimTheoNghiaCon
     den: config.gioChay.den,
     soDoanToiDaMoiTep: String(config.soDoanToiDaMoiTep),
     diemToiThieu: String(config.diemToiThieu),
+    diemToiThieuAnh: config.diemToiThieuAnh === undefined ? '' : String(config.diemToiThieuAnh),
+    khoangCachToiDa: config.khoangCachToiDa === undefined ? '' : String(config.khoangCachToiDa),
     soKetQuaNghiaToiDa: String(config.soKetQuaNghiaToiDa),
     anhNhatKy: config.anhNhatKy ?? true,
   });
@@ -333,6 +335,9 @@ function TimTheoNghiaPart({ value, defaults, onSaved }: { value: TimTheoNghiaCon
     gioChay: { tu: form.tu, den: form.den },
     soDoanToiDaMoiTep: Number(form.soDoanToiDaMoiTep),
     diemToiThieu: Number(form.diemToiThieu),
+    // Ô trống = không gửi trường (máy chủ hiểu là "như cũ"); trước đây lưu biểu mẫu làm mất ngưỡng ảnh đã đặt.
+    diemToiThieuAnh: form.diemToiThieuAnh.trim() === '' ? undefined : Number(form.diemToiThieuAnh),
+    khoangCachToiDa: form.khoangCachToiDa.trim() === '' ? undefined : Number(form.khoangCachToiDa),
     soKetQuaNghiaToiDa: Number(form.soKetQuaNghiaToiDa),
     anhNhatKy: form.anhNhatKy,
   });
@@ -355,6 +360,8 @@ function TimTheoNghiaPart({ value, defaults, onSaved }: { value: TimTheoNghiaCon
         <TextInput label="Giờ dừng lập chỉ mục" type="time" value={form.den} onChange={(e) => set({ den: e.target.value })} hint="Bắt đầu và dừng trùng nhau nghĩa là chạy cả ngày." />
         <TextInput label="Số đoạn tối đa mỗi tệp" type="number" value={form.soDoanToiDaMoiTep} onChange={(e) => set({ soDoanToiDaMoiTep: e.target.value })} />
         <TextInput label="Điểm giống tối thiểu (0–10.000)" type="number" value={form.diemToiThieu} onChange={(e) => set({ diemToiThieu: e.target.value })} />
+        <TextInput label="Điểm giống tối thiểu cho ảnh, cảnh video (0–10.000)" type="number" value={form.diemToiThieuAnh} onChange={(e) => set({ diemToiThieuAnh: e.target.value })} hint="Để trống thì dùng điểm tối thiểu chung." />
+        <TextInput label="Khoảng cách tối đa tới điểm cao nhất (0–10.000)" type="number" value={form.khoangCachToiDa} onChange={(e) => set({ khoangCachToiDa: e.target.value })} hint="Chỉ giữ hồ sơ có điểm không thấp hơn hồ sơ khớp nhất quá mức này. Để trống thì không cắt; chọn theo phân bố điểm trong tệp tự kiểm." />
         <TextInput label="Số kết quả theo nghĩa tối đa mỗi lượt tìm" type="number" value={form.soKetQuaNghiaToiDa} onChange={(e) => set({ soKetQuaNghiaToiDa: e.target.value })} />
       </FormSection>
       <Problems items={problems} />
