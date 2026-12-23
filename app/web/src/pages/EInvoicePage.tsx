@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { api } from '../api';
 import { ActionButton, Status, useLoad } from '../components/common';
 import { Breadcrumb, Card, DataTable, Notice, PageHeader, type Column } from '../components/ui';
-import { formatDate } from '../format';
+import { formatDate, label } from '../format';
 import { href } from '../router';
 
 interface PreviewLine {
@@ -62,7 +62,7 @@ export function EInvoicePage({ projectId }: { projectId: string }) {
     { key: 'ngay', header: 'Ngày', render: (row) => formatDate(row.ngay) },
     { key: 'ban', header: 'Người bán', wide: true, render: (row) => `${row.nguoiBan} (${row.mstNguoiBan})` },
     { key: 'tong', header: 'Tổng tiền', numeric: true, render: (row) => money(row.tongTien) },
-    { key: 'pl', header: 'Pháp lý', render: (row) => row.trangThaiPhapLy },
+    { key: 'pl', header: 'Pháp lý', render: (row) => label(row.trangThaiPhapLy) },
   ];
   const lineColumns: Column<PreviewLine>[] = [
     { key: 'stt', header: 'STT', render: (row) => String(row.stt) },

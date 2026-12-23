@@ -27,7 +27,7 @@ export const SUBCONTRACTOR_DISPOSITIONS = ['SUA_CHUA', 'LAM_LAI'] as const;
 
 export const NCR_STATUS_ORDER = ['MO', 'DA_SUA', 'DONG', 'HUY'] as const;
 
-export const LEGAL_NOTE = 'PL-77 chỉ cảnh báo (CANH_BAO), chưa đối chiếu. Không có quy tắc nào ở mức ngăn.';
+export const LEGAL_NOTE = 'PL-77 chỉ cảnh báo, chưa đối chiếu với văn bản gốc. Không có quy tắc nào ở mức ngăn.';
 export const ACCEPTANCE_WARNING_NOTE = 'Đây là cảnh báo PL-77 khi lập biên bản. Lưu nháp vẫn làm được.';
 
 export interface NcrRef {

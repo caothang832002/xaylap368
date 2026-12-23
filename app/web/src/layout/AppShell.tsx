@@ -13,7 +13,7 @@ import { mobileBarItems, projectOfRoute, roleText, visibleMenu, type MenuItem } 
 import { GlobalSearch } from '../ux/GlobalSearch';
 import { Onboarding, openOnboarding } from '../ux/Onboarding';
 import { GLOSSARY } from '../ux/glossary';
-import { ROLE_MOBILE_IDS, roleFamilyAt, shortMenuAt } from '../ux/role-menu';
+import { ROLE_MOBILE_IDS, roleFamilyAt, shortMenuAt, withPins } from '../ux/role-menu';
 import { Dialog } from '../components/ui';
 import { WORKING_PROJECT_KEY, WorkingProjectContext } from './working-project';
 import { AssistantDrawer, AssistantTopbarLink, canUseAssistant } from '../assistant/AssistantShell';
@@ -36,12 +36,19 @@ interface ProjectOption {
 
 const COLLAPSED_KEY = 'xaylap368.menu-thu-gon';
 const PIN_KEY = 'xaylap368.ghim-thanh-duoi';
+/** GY-0039: tối đa số mục ghim ở menu bên trái; thanh dưới điện thoại lấy các mục ghim sau cùng. */
+const PIN_LIMIT = 12;
+const PIN_BAR_LIMIT = 5;
 const LARGE_KEY = 'xaylap368.chu-to';
 
-function readPins(): string[] {
+/** GY-0039: ghim lưu theo từng tài khoản (nhiều người dùng chung một máy). Bản ghim cũ chung cả máy giao một lần cho
+ * tài khoản đăng nhập đầu tiên rồi xóa, để không hiện sang tài khoản khác. */
+const pinKeyOf = (ownerId: string | null) => (ownerId ? `${PIN_KEY}.${ownerId}` : PIN_KEY);
+
+function readPins(ownerId: string | null): string[] {
   try {
-    const parsed = JSON.parse(localStorage.getItem(PIN_KEY) ?? '[]') as unknown;
-    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === 'string').slice(0, 5) : [];
+    const parsed = JSON.parse(localStorage.getItem(pinKeyOf(ownerId)) ?? '[]') as unknown;
+    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === 'string').slice(-PIN_LIMIT) : [];
   } catch {
     return [];
   }
@@ -77,7 +84,7 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
   const [workCount, setWorkCount] = useState<number | null>(null);
   const [pendingApprovals, setPendingApprovals] = useState<number | null>(null);
   const [unreadChat, setUnreadChat] = useState<number | null>(null);
-  const [pins, setPins] = useState<string[]>(readPins);
+  const [pins, setPins] = useState<string[]>(() => readPins(me?.id ?? null));
   const [largeText, setLargeText] = useState(() => remembered(LARGE_KEY) === '1');
   const [themeMode, setThemeMode] = useState<ThemeMode>(readThemeMode);
   const [showAll, setShowAll] = useState(false);
@@ -117,7 +124,14 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
   const external = me?.taiKhoanNgoai === true;
   const ownerId = me?.id ?? null;
   useEffect(() => {
-    if (ownerId) rememberOwner(ownerId);
+    if (!ownerId) return;
+    rememberOwner(ownerId);
+    const shared = remembered(PIN_KEY);
+    if (shared !== null) {
+      if (remembered(pinKeyOf(ownerId)) === null) remember(pinKeyOf(ownerId), shared);
+      remember(PIN_KEY, null);
+    }
+    setPins(readPins(ownerId));
   }, [ownerId]);
   // GD-24b: lưu sẵn danh mục form nhật ký cho lúc mất sóng; tự gửi nháp nhật ký chờ khi có mạng trở lại.
   useDiaryOffline(me, projects.map((p) => p.id));
@@ -184,7 +198,8 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
   const short = shortMenuAt(me, projectId, flat);
   // Mục đang có số chờ (tin chưa đọc, chứng từ chờ duyệt) mà không nằm trong menu ngắn thì hiện thêm, để không bỏ sót.
   const primary = short && [...short, ...flat.filter((item) => countOf(item) && !short.some((row) => row.id === item.id))];
-  const groups = primary && !showAll ? [{ title: 'Việc của bạn', items: primary }] : catalog;
+  // GY-0039: mục người dùng tự ghim đứng đầu "Việc của bạn" (theo thứ tự ghim); chỉ lấy mục họ đang thấy nên không đổi quyền.
+  const groups = primary && !showAll ? [{ title: 'Việc của bạn', items: withPins(primary, flat, pins) }] : catalog;
   const items = flat;
   const isActive = (item: MenuItem) => item.pages.includes(route.page);
   const link = (item: MenuItem) => href(item.path(projectId));
@@ -194,9 +209,9 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
 
   const togglePin = (id: string) => {
     setPins((current) => {
-      const next = current.includes(id) ? current.filter((item) => item !== id) : [...current, id].slice(-5);
+      const next = current.includes(id) ? current.filter((item) => item !== id) : [...current, id].slice(-PIN_LIMIT);
       try {
-        localStorage.setItem(PIN_KEY, JSON.stringify(next));
+        localStorage.setItem(pinKeyOf(ownerId), JSON.stringify(next));
       } catch {
         // Không lưu được thì ghim chỉ giữ trong phiên này.
       }
@@ -239,7 +254,7 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
                         ) : null}
                       </a>
                       {!external && item.id !== 'ho-so-chung' && (
-                        <button type="button" className="bo-cuc-nut-bieu-tuong" aria-pressed={pins.includes(item.id)} aria-label={pins.includes(item.id) ? `Bỏ ghim ${item.label}` : `Ghim ${item.label}`} onClick={() => togglePin(item.id)}>
+                        <button type="button" className="bo-cuc-nut-bieu-tuong" aria-pressed={pins.includes(item.id)} aria-label={pins.includes(item.id) ? `Bỏ ghim ${item.label}` : `Ghim ${item.label}`} title={pins.includes(item.id) ? 'Bỏ ghim' : 'Ghim lên đầu Việc của bạn'} onClick={() => togglePin(item.id)}>
                           <Pin aria-hidden="true" />
                         </button>
                       )}
@@ -439,7 +454,7 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
         </ul>
       </Dialog>
       <nav className="bo-cuc-thanh-duoi bo-cuc-chi-dien-thoai ui-khong-in" aria-label="Chức năng chính trên điện thoại">
-        {mobileBarItems(items, { preferIds: family ? ROLE_MOBILE_IDS[family] : undefined, pins, me }).map((item) => {
+        {mobileBarItems(items, { preferIds: family ? ROLE_MOBILE_IDS[family] : undefined, pins: pins.slice(-PIN_BAR_LIMIT), me }).map((item) => {
             const Icon = item.icon;
             return (
               <a key={item.id} href={link(item)} className={isActive(item) ? 'active' : undefined} aria-current={isActive(item) ? 'page' : undefined}>

@@ -85,7 +85,7 @@ describe('M11-1: hàm thuần', () => {
     const ctx = { date: new Date('2026-11-27T00:00:00.000Z'), fundingSource: null };
     const variation = checkChangeRules(rules, ctx, { kind: 'PHAT_SINH', sourceCount: 0, lines: [{ boqLineKey: null, partPriceType: 'TRON_GOI', priceBasis: 'DON_GIA_MOI' }, { boqLineKey: 'a', partPriceType: 'DON_GIA_CO_DINH', priceBasis: 'DON_GIA_HOP_DONG' }] });
     expect(variation.map((c) => [c.ruleCode, c.outcome])).toEqual([['PL-25-CAN-CU-DON-GIA', 'CANH_BAO'], ['PL-25-TRON-GOI', 'CANH_BAO']]);
-    expect(variation[0].message).toContain('CHUA_DOI_CHIEU');
+    expect(variation[0].message).toContain('chưa đối chiếu văn bản gốc');
     expect(checkChangeRules(rules, ctx, { kind: 'PHAT_SINH', sourceCount: 0, lines: [{ boqLineKey: 'a', partPriceType: 'DON_GIA_CO_DINH', priceBasis: 'DON_GIA_HOP_DONG' }] }).map((c) => c.outcome)).toEqual(['DAT', 'DAT']);
     expect(checkChangeRules(rules, ctx, { kind: 'GIA_HAN', sourceCount: 0, lines: [] }).map((c) => [c.ruleCode, c.outcome])).toEqual([['PL-27-CAN-CU-GIA-HAN', 'CANH_BAO']]);
     expect(checkChangeRules(rules, ctx, { kind: 'GIA_HAN', sourceCount: 2, lines: [] }).map((c) => c.outcome)).toEqual(['DAT']);
@@ -262,7 +262,7 @@ describe.skipIf(!hasDatabase)('M11-1: thay đổi hợp đồng (PostgreSQL)', (
     expect(d31.capDuyet.map((c) => c.vaiTro)).toEqual(['GIAM_DOC_DU_AN', 'BAN_GIAM_DOC']);
     // PL-27: gia hạn không có căn cứ → cảnh báo, không chặn.
     expect(d31.kiemTraPhapLy).toEqual([expect.objectContaining({ maQuyTac: 'PL-27-CAN-CU-GIA-HAN', ketQua: 'CANH_BAO' })]);
-    expect(d31.canhBao.join(' ')).toContain('CHUA_DOI_CHIEU');
+    expect(d31.canhBao.join(' ')).toContain('chưa đối chiếu văn bản gốc');
     await api(t.app, editor).post(`/hop-dong/${contractId}/thay-doi`, { loai: 'GIA_HAN', ...base, dong: [{ dongBoqKey: lineA, khoiLuong: '1' }] }).expect(400);
 
     // Đổi cấu hình (chỉ người có quyền cấu hình toàn công ty): ngưỡng đổi theo.

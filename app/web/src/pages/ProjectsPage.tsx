@@ -8,6 +8,7 @@ import { ApprovalInboxTile } from '../approvals/ApprovalInboxTile';
 import { Badge, Status, canDo, useLoad, Warnings, type CheckView, type Me } from '../components/common';
 import { Avatar, Breadcrumb, Button, ButtonLink, Card, DataTable, EmptyState, HEALTH_TEXT, HealthDot, HealthPanel, Kpi, KpiRow, LifecycleSteps, Notice, PageHeader, TabButtons, tabPanelProps, type Column, type HealthColor, type LifecycleData } from '../components/ui';
 import { filterByHealth, useProjectHealthMap, type ProjectHealthList } from '../projects/health-model';
+import { PhaseBadge, usePhaseNames } from '../projects/PhaseBadge';
 import { SaveProjectAsTemplate } from './ProjectTemplatePage';
 import { formatDate, formatMoney, label } from '../format';
 import { UpcomingMovesCard } from './DispatchPage';
@@ -41,6 +42,7 @@ interface Project {
 // GD-15 (docs/60 mục 15.9): chấm đèn sức khỏe cạnh tên dự án (máy chủ tính); `den` lọc danh sách theo màu đèn tổng (từ dải đèn Tổng quan).
 export function ProjectsPage({ den = null }: { den?: HealthColor | null } = {}) {
   const lights = useProjectHealthMap();
+  const phaseNames = usePhaseNames();
   // M32-4 (docs/67 mục 6.6): bộ lọc Khu vực, Đội — máy chủ chỉ thu hẹp trong phạm vi người xem.
   // Issue #52 X16: mở từ dải đèn của Tổng quan thì đọc Giai đoạn, Khu vực, Đội từ địa chỉ trang (?giaiDoan=…&khuVucId=…&doiId=…),
   // để danh sách khớp số dự án trên đèn; đổi bộ lọc ở đây thì ghi lại lên địa chỉ (tải lại, gửi đường dẫn vẫn giữ).
@@ -72,7 +74,7 @@ export function ProjectsPage({ den = null }: { den?: HealthColor | null } = {}) 
         </>
       ),
     },
-    { key: 'gd', header: 'Giai đoạn', render: (p) => (p.phaseCode ? <Badge code={p.phaseCode} /> : '—') },
+    { key: 'gd', header: 'Giai đoạn', render: (p) => (p.phaseCode ? <PhaseBadge code={p.phaseCode} names={phaseNames} /> : '—') },
     { key: 'cdt', header: 'Chủ đầu tư', render: (p) => p.investor?.name ?? '—' },
     { key: 'von', header: 'Nguồn vốn', render: (p) => label(p.fundingSource) },
     // GL-7: mã danh mục hiện nhãn tiếng Việt (DAC_BIET → "Đặc biệt").
@@ -108,7 +110,7 @@ export function ProjectsPage({ den = null }: { den?: HealthColor | null } = {}) 
             )}
             {phase && (
               <Notice tone="tin">
-                Chỉ hiện dự án ở giai đoạn <Badge code={phase} /> (lọc từ Tổng quan). <Button variant="chu" small onClick={() => setPhase('')}>Bỏ lọc giai đoạn</Button>
+                Chỉ hiện dự án ở giai đoạn <PhaseBadge code={phase} names={phaseNames} /> (lọc từ Tổng quan). <Button variant="chu" small onClick={() => setPhase('')}>Bỏ lọc giai đoạn</Button>
               </Notice>
             )}
             <KpiRow>
@@ -173,6 +175,7 @@ const DETAIL_TABS: { id: DetailTab; label: string }[] = [
 // trái là thẻ tóm tắt và nút làm nhanh theo quyền, phải là các thẻ tab; dưới 900px xếp chồng.
 export function ProjectDetailPage({ id, tab: routeTab }: { id: string; tab?: DetailTab }) {
   const project = useLoad(() => api.get<ProjectDetail>(`/du-an/${id}`), [id]);
+  const phaseNames = usePhaseNames();
   const me = useLoad(() => api.get<Me>('/toi'), []);
   const [saveOpen, setSaveOpen] = useState(false);
   const [tab, setTab] = useState<DetailTab>(routeTab ?? 'tong-quan');
@@ -212,7 +215,7 @@ export function ProjectDetailPage({ id, tab: routeTab }: { id: string; tab?: Det
                     <dt>Mã dự án</dt>
                     <dd>{p.code}</dd>
                     <dt>Giai đoạn</dt>
-                    <dd>{p.phaseCode ? <Badge code={p.phaseCode} /> : '—'}</dd>
+                    <dd>{p.phaseCode ? <PhaseBadge code={p.phaseCode} names={phaseNames} /> : '—'}</dd>
                     <dt>Chủ đầu tư</dt>
                     <dd>{p.investor?.name ?? '—'}</dd>
                     <dt>Địa điểm</dt>

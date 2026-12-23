@@ -7,6 +7,7 @@
 import { useState } from 'react';
 import { api } from '../api';
 import { ActionButton, errorText, Status, useLoad } from '../components/common';
+import { label } from '../format';
 import { Button, Card, CheckInput, DataTable, Dialog, Table, FormActions, Notice, SelectInput, StatusBadge, TextArea, TextInput } from '../components/ui';
 import {
   APPLIES_TO_LABELS, CHECKLIST_GROUP_LABELS, CONFIRM_METHOD_LABELS, FREQUENCY_LABELS, HAZARD_GROUP_LABELS, linesOf, NOT_RECONCILED_NOTE, RISK_LEVEL_LABELS, RISK_TONE, riskLevelOf,
@@ -129,7 +130,7 @@ function GeneralForm({ initial, onSaved }: { initial: ConfigResponse; onSaved: (
             { key: 'ma', header: 'Mã', render: (r) => r.ma },
             { key: 'pb', header: 'Phiên bản', numeric: true, render: (r) => r.phienBan ?? '—' },
             { key: 'xl', header: 'Cách xử lý', render: (r) => (r.cachXuLy === 'CANH_BAO' ? 'Chỉ cảnh báo' : r.cachXuLy ?? '—') },
-            { key: 'pl', header: 'Trạng thái pháp lý', render: (r) => r.trangThaiPhapLy ?? '—' },
+            { key: 'pl', header: 'Trạng thái pháp lý', render: (r) => label(r.trangThaiPhapLy) },
             { key: 'ts', header: 'Tham số', wide: true, render: (r) => (r.daNhapThamSo ? 'Đã nhập' : r.ghiChu ?? 'Chưa có quy định được nhập') },
           ]}
         />
@@ -555,7 +556,7 @@ function TrainingConfig() {
       <Status state={data}>
         {(d) => (
           <>
-            <Card title={`Nhóm đối tượng huấn luyện (${d.nhom.trangThaiPhapLy})`}>
+            <Card title={`Nhóm đối tượng huấn luyện (${label(d.nhom.trangThaiPhapLy).toLowerCase()})`}>
               {d.nhom.ghiChuPhapLy && <p className="ui-chu-phu">{d.nhom.ghiChuPhapLy}</p>}
               {group.error && <Notice tone="loi">{group.error}</Notice>}
               <div className="ui-thanh">
@@ -575,7 +576,7 @@ function TrainingConfig() {
                 ]}
               />
             </Card>
-            <Card title={`Yêu cầu huấn luyện (${d.yeuCau.maQuyTac}, ${d.yeuCau.trangThaiPhapLy})`}>
+            <Card title={`Yêu cầu huấn luyện (${d.yeuCau.maQuyTac}, ${label(d.yeuCau.trangThaiPhapLy).toLowerCase()})`}>
               {d.yeuCau.ghiChuPhapLy && <p className="ui-chu-phu">{d.yeuCau.ghiChuPhapLy}</p>}
               {requirement.error && <Notice tone="loi">{requirement.error}</Notice>}
               <div className="ui-luoi-o">

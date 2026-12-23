@@ -182,7 +182,7 @@ export function LossTab({ projectId }: { projectId: string }) {
             { key: 'ton', header: 'Tồn hiện trường', numeric: true, render: (x) => (x.tonHienTruong === null ? (x.ghiChuTon ?? '—') : `${formatQuantity(x.tonHienTruong)} (${formatDate(x.ngayKiemKeHienTruong)})`) },
             { key: 'hh', header: 'Hao hụt', numeric: true, render: (x) => `${formatQuantity(x.haoHut)} ${x.donVi ?? ''}` },
             { key: 'tl', header: 'Tỷ lệ', numeric: true, render: (x) => formatRateBp(x.tyLePhanVan) },
-            { key: 'cp', header: 'Cho phép', numeric: true, render: (x) => formatRateBp(x.choPhep) },
+            { key: 'cp', header: 'Cho phép', numeric: true, render: (x) => formatRateBp(x.choPhep?.phanVan) },
             { key: 'muc', header: 'Mức', render: (x) => (x.muc && levelTone(x.muc) ? <StatusBadge tone={levelTone(x.muc)!}>{LEVEL_LABELS[x.muc]}</StatusBadge> : (x.ghiChu ?? '')) },
             ...(r.duocXemGiaTri ? [{ key: 'gt', header: 'Giá trị hao hụt', numeric: true, render: (x: LossRowView) => money(x.giaTriHaoHut) }] : []),
           ];

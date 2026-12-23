@@ -127,7 +127,7 @@ describe('M7-3: bảo hiểm (PL-12)', () => {
     expect(missing).toHaveTextContent('Còn thiếu');
     expect(within(byKind).getByText('Bảo hiểm công trình trong thời gian xây dựng').closest('tr')).toHaveTextContent('Chủ đầu tư');
     expect(screen.getByText('Loại bảo hiểm bắt buộc còn thiếu')).toBeInTheDocument();
-    expect(screen.getByText(/Danh mục loại bảo hiểm: CHUA-DOI-CHIEU/)).toBeInTheDocument();
+    expect(screen.getByText(/Danh mục loại bảo hiểm: chưa đối chiếu văn bản gốc/)).toBeInTheDocument();
     expect(screen.getByText(/Thiếu chỉ cảnh báo, không chặn/)).toBeInTheDocument();
     const table = await screen.findByRole('table', { name: 'Hợp đồng bảo hiểm của dự án' });
     const ok = within(table).getByText('BH-GL-001').closest('tr')!;
@@ -255,7 +255,7 @@ describe('M7-3: bảo hành (PL-19)', () => {
     render(<WarrantyTab projectId="p1" itemId="w1" />);
     expect(await screen.findByText('Đã hết thời hạn bảo hành nhưng chưa có xác nhận hoàn thành bảo hành')).toBeInTheDocument();
     expect(await screen.findByText('Chưa đủ điều kiện về bảo hành')).toBeInTheDocument();
-    expect(screen.getByText(/Quy tắc PL-19-XAC-NHAN-BAO-HANH \(GPT_DE_XUAT\): phải ghi rõ lý do/)).toBeInTheDocument();
+    expect(screen.getByText(/Quy tắc PL-19-XAC-NHAN-BAO-HANH \(đề xuất, chưa đối chiếu văn bản gốc\): phải ghi rõ lý do/)).toBeInTheDocument();
     expect(await screen.findByText(/Tiền giữ lại: chưa xác nhận hoàn trả/)).toBeInTheDocument();
     type('Chứng cứ hoàn trả tiền giữ lại', 'CV chủ đầu tư số 12 (giả lập)');
     fireEvent.click(screen.getByRole('button', { name: 'Xác nhận hoàn trả tiền giữ lại' }));

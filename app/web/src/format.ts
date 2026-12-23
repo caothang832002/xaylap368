@@ -53,6 +53,12 @@ export const LABELS: Record<string, string> = {
   HIEU_LUC: 'Hiệu lực',
   HUY: 'Đã hủy',
   CHUA_XAC_DINH: 'Chưa xác định',
+  // Trạng thái pháp lý của quy tắc, danh mục (khớp LEGAL_STATUS_TEXT của máy chủ).
+  CHUA_DOI_CHIEU: 'Chưa đối chiếu văn bản gốc',
+  'CHUA-DOI-CHIEU': 'Chưa đối chiếu văn bản gốc',
+  GPT_DE_XUAT: 'Đề xuất, chưa đối chiếu văn bản gốc',
+  DA_DOI_CHIEU: 'Đã đối chiếu văn bản gốc',
+  PHAP_CHE_XAC_NHAN: 'Pháp chế đã xác nhận',
   DANG_XEM_XET: 'Đang xem xét',
   DA_XAC_NHAN: 'Đã xác nhận',
   DA_GHI: 'Đã ghi', // M23-2: buổi họp an toàn đầu ca
@@ -151,6 +157,25 @@ export const LABELS: Record<string, string> = {
   DA_GUI: 'Đã gửi',
   DUOC_CHAP_NHAN: 'Được chấp nhận',
   DA_CHOT: 'Đã chốt',
+  // Rà soát 23/12: trạng thái của phân hệ an toàn, chất lượng từng hiện thẳng mã (DA_CAP, HOAT_DONG).
+  HOAT_DONG: 'Đang hoạt động',
+  TAM_DUNG: 'Tạm dừng',
+  KET_THUC: 'Đã kết thúc',
+  CHO_CAP: 'Chờ cấp',
+  DA_CAP: 'Đã cấp',
+  DONG: 'Đã đóng',
+  MO: 'Đang mở',
+  DA_SUA: 'Đã sửa',
+  HET_HIEU_LUC: 'Hết hiệu lực',
+  NGUNG: 'Ngừng dùng',
+  NGUNG_DUNG: 'Ngừng dùng',
+  TRA_LAI: 'Trả lại',
+  DA_TIEP_NHAN: 'Đã tiếp nhận',
+  DANG_DIEU_TRA: 'Đang điều tra',
+  CHO_DUYET_KET_LUAN: 'Chờ duyệt kết luận',
+  DA_LAY_MAU: 'Đã lấy mẫu',
+  CO_KET_QUA: 'Có kết quả',
+  DAT_MOT_PHAN: 'Đạt một phần',
 };
 
 export function label(code: string | null | undefined): string {

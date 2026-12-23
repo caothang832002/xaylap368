@@ -157,12 +157,18 @@ async function request<T>(method: string, path: string, body?: unknown, fetchImp
   }
   let response: Response;
   let text: string;
-  if (method !== 'GET') writesInFlight += 1;
+  if (method !== 'GET') {
+    writesInFlight += 1;
+    readsInFlight.clear();
+  }
   try {
     response = await fetchImpl(`/api${path}`, { method, headers, body: payload });
     text = await response.text();
   } finally {
-    if (method !== 'GET') writesInFlight -= 1;
+    if (method !== 'GET') {
+      writesInFlight -= 1;
+      readsInFlight.clear();
+    }
   }
   const data = text ? (JSON.parse(text) as unknown) : null;
   if (!response.ok) {
@@ -175,8 +181,28 @@ async function request<T>(method: string, path: string, body?: unknown, fetchImp
   return data as T;
 }
 
+/**
+ * Rà soát 23/12: khung trang và nội dung trang cùng hỏi một địa chỉ trong một lúc (nhắc hạn, thông tin người dùng, danh sách dự án) làm máy chủ
+ * tính hai lần, trang nặng mở chậm. Lệnh đọc ĐANG CHẠY của cùng người, cùng địa chỉ thì dùng chung một lần gọi. Không giữ kết quả lại: gọi
+ * xong là bỏ, và có lệnh ghi nào bắt đầu hay kết thúc thì lần đọc sau luôn gọi mới (không trả số cũ hơn lệnh ghi).
+ */
+const readsInFlight = new Map<string, { via: typeof fetch; call: Promise<unknown> }>();
+function read<T>(path: string): Promise<T> {
+  const key = `${getToken() ?? ''} ${path}`;
+  const running = readsInFlight.get(key);
+  // `via`: hàm gọi mạng bị thay (bài kiểm thử dựng máy chủ khác cho người khác) thì không dùng chung lần gọi của máy chủ cũ.
+  if (running && running.via === fetch) return running.call as Promise<T>;
+  const call = request<T>('GET', path);
+  readsInFlight.set(key, { via: fetch, call });
+  const done = () => {
+    if (readsInFlight.get(key)?.call === call) readsInFlight.delete(key);
+  };
+  call.then(done, done);
+  return call;
+}
+
 export const api = {
-  get: <T>(path: string) => request<T>('GET', path),
+  get: <T>(path: string) => read<T>(path),
   post: <T>(path: string, body?: unknown) => request<T>('POST', path, body ?? {}),
   put: <T>(path: string, body?: unknown) => request<T>('PUT', path, body ?? {}),
   patch: <T>(path: string, body?: unknown) => request<T>('PATCH', path, body ?? {}),

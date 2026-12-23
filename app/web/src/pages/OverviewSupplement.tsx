@@ -3,7 +3,7 @@
 import { AlertTriangle, ClipboardCheck, Clock, FilePlus2, Percent, TrendingUp, Wallet } from 'lucide-react';
 import { type CSSProperties, type ReactNode } from 'react';
 import { api } from '../api';
-import { Status, useLoad } from '../components/common';
+import { Status, useLoad, usePermission } from '../components/common';
 import { Card, DataTable, Kpi, KpiRow, Notice, SelectInput, StatusBadge, type Column } from '../components/ui';
 import { formatDate, formatMoney, formatRateBp } from '../format';
 import { href } from '../router';
@@ -27,6 +27,7 @@ function barStyle(percent: string): CSSProperties {
 }
 
 export function MoneySupplement({ data }: { data: OverviewSupplement }) {
+  const canOpenProfit = usePermission('HIEU_QUA_XEM', 'BAT_KY');
   const o = data.oSo;
   const ratio = o.tyLeDeNghiTrenSanLuong;
   const profit = data.duLieuChiPhi.tong;
@@ -58,7 +59,7 @@ export function MoneySupplement({ data }: { data: OverviewSupplement }) {
             tone={profit.laiGop === null ? 'nhap' : profit.laiGop.startsWith('-') ? 'loi' : 'dat'}
             note={profit.ghiChu ?? 'chỉ cộng dự án đủ dữ liệu chi phí'}
             icon={<Wallet />}
-            href={href('hieu-qua')}
+            href={canOpenProfit ? href('hieu-qua') : undefined}
           />
         </KpiRow>
         <DataTable

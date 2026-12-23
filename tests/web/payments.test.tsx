@@ -310,7 +310,7 @@ describe('M4-4: một kỳ thanh toán', () => {
     const missing = rowOf('Biên bản nghiệm thu khối lượng của kỳ (đã ký)');
     expect(within(missing).getByText('Thiếu')).toHaveClass('ui-nhan-loi');
     expect(within(rowOf('Biên bản xác nhận tỷ lệ hoặc mốc hoàn thành của phần trọn gói')).getByText('Không áp dụng')).toHaveClass('ui-nhan-nhap');
-    expect(screen.getByText(/Danh mục phiên bản 0 \(CHUA-DOI-CHIEU\)\..*Thiếu tài liệu chỉ hiển thị, không chặn luồng duyệt\./)).toBeInTheDocument();
+    expect(screen.getByText(/Danh mục phiên bản 0 \(chưa đối chiếu văn bản gốc\)\..*Thiếu tài liệu chỉ hiển thị, không chặn luồng duyệt\./)).toBeInTheDocument();
 
     fireEvent.click(within(missing).getByRole('button', { name: 'Tải lên và gắn' }));
     expect(await within(missing).findByRole('alert')).toHaveTextContent('Chưa chọn tệp.');

@@ -1047,7 +1047,7 @@ export const weeklyProjectReport: ReportDefinition = {
           soLuong: null,
           giaTri: null,
           duocMo: true,
-          duongDan: `nghiem-thu/bien-ban/${a.id}`,
+          duongDan: `nghiem-thu/${a.id}`,
           ghiChu: null,
         });
       }
@@ -1064,7 +1064,7 @@ export const weeklyProjectReport: ReportDefinition = {
           soLuong: null,
           giaTri: null,
           duocMo: true,
-          duongDan: `de-trinh/${s.id}`,
+          duongDan: `du-an/${params.projectId}/hien-truong/de-trinh/${s.id}`,
           ghiChu: due && iso(due) < params.week.to && s.status === 'CHO_TRA_LOI' ? 'Quá hạn trả lời' : null,
         });
       }
@@ -1080,7 +1080,7 @@ export const weeklyProjectReport: ReportDefinition = {
           soLuong: null,
           giaTri: null,
           duocMo: true,
-          duongDan: `hoi-dap/${r.id}`,
+          duongDan: `du-an/${params.projectId}/hien-truong/hoi-dap/${r.id}`,
           ghiChu: iso(r.dueDate) < params.week.to && r.status === 'CHO_TRA_LOI' ? 'Quá hạn trả lời' : null,
         });
       }
@@ -1096,7 +1096,7 @@ export const weeklyProjectReport: ReportDefinition = {
           soLuong: null,
           giaTri: null,
           duocMo: true,
-          duongDan: `ton-tai/${i.id}`,
+          duongDan: `du-an/${params.projectId}/hien-truong/ton-tai/${i.id}`,
           ghiChu: iso(i.dueDate) < params.week.to ? 'Quá hạn khắc phục' : null,
         });
       }

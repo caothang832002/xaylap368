@@ -191,7 +191,7 @@ function GeneralTab({ c, onChange }: { c: Contract; onChange?: () => void }) {
                   {r.quyTacDaDung && (
                     <span className="ui-chu-phu">
                       {' '}
-                      — theo quy tắc {r.quyTacDaDung.ma} phiên bản {r.quyTacDaDung.phienBan} ({r.quyTacDaDung.trangThaiPhapLy})
+                      — theo quy tắc {r.quyTacDaDung.ma} phiên bản {r.quyTacDaDung.phienBan} ({label(r.quyTacDaDung.trangThaiPhapLy).toLowerCase()})
                     </span>
                   )}
                 </p>
@@ -809,14 +809,14 @@ function FilesTab({ c }: { c: Contract }) {
 }
 
 function HistoryTab({ c }: { c: Contract }) {
-  const log = useLoad(() => api.get<{ id: string; at: string; action: string; entityType: string; userId: string | null }[]>(`/hop-dong/${c.id}/lich-su`), [c.id]);
+  const log = useLoad(() => api.get<{ id: string; at: string; action: string; entityType: string; userId: string | null; nhanDoiTuong?: string; nhanHanhDong?: string }[]>(`/hop-dong/${c.id}/lich-su`), [c.id]);
   return (
     <Status state={log}>
       {(rows) => (
         <ul className="ui-ds-gon">
           {rows.map((r) => (
             <li key={r.id}>
-              {new Date(r.at).toLocaleString('vi-VN')} — {r.entityType} — {r.action}
+              {new Date(r.at).toLocaleString('vi-VN')} — {r.nhanDoiTuong ?? r.entityType} — {r.nhanHanhDong ?? r.action}
             </li>
           ))}
         </ul>

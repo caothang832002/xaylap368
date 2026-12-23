@@ -33,6 +33,9 @@ const ConfigInput = z.object({
   nhacSuaChuaTruocNgay: z.number().int().min(0).max(60),
 });
 
+/** Tên bên có nghĩa vụ mua để ghi trong câu cảnh báo (trước đây câu hiện thẳng mã CHU_DAU_TU). */
+const OBLIGOR_NAMES: Readonly<Record<string, string>> = { CHU_DAU_TU: 'chủ đầu tư', NHA_THAU: 'nhà thầu', NHA_THAU_PHU: 'nhà thầu phụ', TU_VAN: 'tư vấn', KHAC: 'bên khác' };
+
 async function policyOr404(scoped: ScopedPrisma, id: string) {
   const row = zUuid.safeParse(id).success ? await scoped.insurancePolicy.findUnique({ where: { id } }) : null;
   if (!row) throw new NotFoundException('Không tìm thấy hợp đồng bảo hiểm.');
@@ -75,7 +78,7 @@ export class InsuranceController {
       trangThaiPhapLy: 'CHUA_DOI_CHIEU',
       ghiChu: 'Danh mục loại bảo hiểm và bên có nghĩa vụ mua là cấu hình tạm, chưa đối chiếu văn bản gốc (PL-12). Thiếu chỉ cảnh báo, không chặn.',
       theoLoai,
-      canhBao: theoLoai.filter((k) => k.thieu).map((k) => `Chưa có hợp đồng "${k.ten}" còn hiệu lực (theo danh mục, bên có nghĩa vụ mua: ${k.benCoNghiaVuMacDinh}).`),
+      canhBao: theoLoai.filter((k) => k.thieu).map((k) => `Chưa có hợp đồng "${k.ten}" còn hiệu lực (theo danh mục, bên có nghĩa vụ mua: ${OBLIGOR_NAMES[k.benCoNghiaVuMacDinh] ?? k.benCoNghiaVuMacDinh}).`),
     };
   }
 

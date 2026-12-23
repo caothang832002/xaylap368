@@ -32,7 +32,10 @@ export type ReminderKind =
   // M23-1 (docs/56 mục 3.7): an toàn lao động (khung) — tài liệu an toàn bắt buộc chưa có bản duyệt. Màn hình nguồn (An toàn): việc M23-9.
   | 'AN_TOAN'
   // M28-5 (docs/61 mục 4.6): phiên bản bản vẽ mới duyệt còn người chưa xác nhận đã xem. Màn hình nguồn (thẻ Bản vẽ): việc M28-11.
-  | 'BAN_VE';
+  | 'BAN_VE'
+  // Rà soát 23/12: năm loại máy chủ đã trả từ lâu mà giao diện chưa có tên (người dùng thấy mã CUOC_HOP, KHO_HO_SO…) và chưa có đường dẫn.
+  // M20-7b cuộc họp; M28-14 kho hồ sơ đến hạn lưu trữ; M31 thí nghiệm chờ kết quả, công cụ dụng cụ đến hạn hiệu chuẩn, đến hạn thu hồi.
+  | 'CUOC_HOP' | 'KHO_HO_SO' | 'THI_NGHIEM' | 'HIEU_CHUAN_CONG_CU' | 'THU_HOI_CONG_CU';
 
 export type Level = { kind: 'QUA_HAN'; daysLeft: number } | { kind: 'MOC'; moc: number; daysLeft: number };
 
@@ -89,6 +92,7 @@ export const KIND_LABELS: Record<ReminderKind, string> = {
   BAN_VE: 'Bản vẽ', // M28-5: chưa xác nhận đã xem bản vẽ mới duyệt; màn hình M28-11
   CAMERA: 'Camera', // M24-7: máy phân tích mất kết nối, camera mất tín hiệu, đối chiếu chờ xem quá 3 ngày
   NHAN_SU: 'Nhân sự', // M19-1: nhân viên đã nghỉ còn tài khoản; M19-2 thêm hợp đồng lao động, thử việc
+  CUOC_HOP: 'Cuộc họp', KHO_HO_SO: 'Kho hồ sơ', THI_NGHIEM: 'Thí nghiệm', HIEU_CHUAN_CONG_CU: 'Hiệu chuẩn công cụ', THU_HOI_CONG_CU: 'Thu hồi công cụ',
 };
 /**
  * Loại chỉ có ở hộp thông báo (không phải mục nhắc của trung tâm nhắc hạn, không có ô lọc). M32-15 (docs/67 mục 11 điểm 3): thông báo
@@ -124,7 +128,9 @@ export function sourcePath(loai: ReminderKind, id: string, duAnId?: string | nul
   if (loai === 'DAU_THAU') return bidReminderPath(id, khoa);
   // M20-2, M20-5: việc và báo cáo định kỳ mở được cả khi không gắn dự án. Tóm tắt về Việc của tôi; mẫu định kỳ về đúng mẫu; báo cáo định kỳ về đúng kỳ báo cáo.
   if (loai === 'CONG_VIEC') {
-    if (id === 'tom-tat' || khoa?.includes(':tom-tat:')) return 'viec-cua-toi';
+    if (id === 'tom-tat' || khoa?.includes(':tom-tat:')) return 'cong-viec';
+    // Nhắc bước đánh giá chỉ tiêu (khóa `kpi:`): mã là bộ chỉ tiêu, không phải mã việc.
+    if (khoa?.includes(':kpi:') || khoa?.startsWith('kpi:')) return `chi-tieu/bo/${id}`;
     if (khoa?.startsWith('bc:')) return `bao-cao-dinh-ky/${id}`;
     if (khoa?.includes(':mau:')) return `cong-viec/dinh-ky/${id}`;
     // M30-7: nhắc chuyển giao (M30-6, khóa `cg:`) — lô tạm thời đến ngày trả lại mở chi tiết lô (nút "Trả lại"); đơn nghỉ dài ngày và
@@ -137,11 +143,17 @@ export function sourcePath(loai: ReminderKind, id: string, duAnId?: string | nul
   // M24-7b: nhắc "tỷ lệ báo sai cao" (khóa bao-sai:, chỉ người cấu hình camera nhận) mở Quản trị → Camera (phần Độ chính xác).
   if (loai === 'CAMERA' && khoa?.includes(':bao-sai:')) return 'quan-tri/camera';
   if (loai === 'CAMERA') return duAnId ? `du-an/${duAnId}/camera/${khoa?.includes('doi-chieu:') ? 'doi-chieu' : 'tong-quan'}` : null;
+  if (loai === 'CUOC_HOP') return `cuoc-hop/${id}`;
+  // Mã của dòng nhắc kho hồ sơ là mã dự án, mã đơn vị hoặc "cong-ty": đều xem xét ở trang Đến hạn lưu trữ.
+  if (loai === 'KHO_HO_SO') return 'kho-ho-so/den-han';
   if (!duAnId) return null;
-  // M28-5: chưa có thẻ Bản vẽ riêng (M28-11) nên mở Hồ sơ hoàn thành của dự án, nơi có danh mục bản vẽ của M6-3.
+  if (loai === 'THI_NGHIEM') return `du-an/${duAnId}/chat-luong/thi-nghiem/${id}`;
+  if (loai === 'HIEU_CHUAN_CONG_CU') return `du-an/${duAnId}/cong-cu/hieu-chuan`;
+  if (loai === 'THU_HOI_CONG_CU') return `du-an/${duAnId}/cong-cu/dang-o-dau`;
+  // M28-5: mở thẻ Bản vẽ của trang Hồ sơ hoàn thành (trước 23/12 đường dẫn sai nên rơi về trang dự án).
   // M23-9: an toàn mở thẻ tương ứng của trang An toàn theo khóa nhắc (safety/desk-model.ts).
   if (loai === 'AN_TOAN') return safetyReminderPath(duAnId, khoa);
-  if (loai === 'BAN_VE') return `du-an/${duAnId}/ho-so-hoan-thanh`;
+  if (loai === 'BAN_VE') return `du-an/${duAnId}/ho-so/ban-ve`;
   if (loai === 'CHUNG_CHI') return `du-an/${duAnId}`;
   // M12-4: việc chậm, việc có nguy cơ trễ mốc hợp đồng — mở chi tiết công việc (mã của dòng nhắc là mã công việc; trang tự dò bản tiến độ).
   if (loai === 'TIEN_DO') return `du-an/${duAnId}/tien-do/viec/${id}`;

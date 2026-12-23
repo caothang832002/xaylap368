@@ -28,7 +28,7 @@ export default defineConfig({
           name: 'web',
           testTimeout: TEST_TIMEOUT_MS,
           environment: 'jsdom',
-          include: ['tests/web/**/*.test.tsx'],
+          include: ['tests/web/**/*.test.{ts,tsx}'],
           setupFiles: ['tests/web/setup.ts'],
         },
       },

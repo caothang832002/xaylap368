@@ -87,13 +87,13 @@ async function collectCost(scoped: ScopedPrisma, me: UserContext, projectId: str
 async function collectDrawings(scoped: ScopedPrisma, projectId: string): Promise<CollectedItem[]> {
   const revisions = await scoped.drawingRevision.findMany({ where: { projectId }, select: { id: true, drawingId: true, label: true }, orderBy: { createdAt: 'asc' } });
   const files = await filesOf(scoped, 'DrawingRevision', revisions.map((row) => row.id));
-  return revisions.flatMap((row) => withFiles(COLLECT_LABELS.BAN_VE, row.label, `du-an/${projectId}/ban-ve/${row.drawingId}`, files.get(row.id)));
+  return revisions.flatMap((row) => withFiles(COLLECT_LABELS.BAN_VE, row.label, `du-an/${projectId}/ho-so/ban-ve/${row.drawingId}`, files.get(row.id)));
 }
 
 async function collectRfis(scoped: ScopedPrisma, projectId: string): Promise<CollectedItem[]> {
   const rows = await scoped.rfi.findMany({ where: { projectId }, select: { id: true, number: true, subject: true }, orderBy: { createdAt: 'asc' } });
   const files = await filesOf(scoped, 'Rfi', rows.map((row) => row.id));
-  return rows.flatMap((row) => withFiles(COLLECT_LABELS.HOI_DAP, `${row.number} ${row.subject}`.trim(), `hoi-dap/${row.id}`, files.get(row.id)));
+  return rows.flatMap((row) => withFiles(COLLECT_LABELS.HOI_DAP, `${row.number} ${row.subject}`.trim(), `du-an/${projectId}/hien-truong/hoi-dap/${row.id}`, files.get(row.id)));
 }
 
 async function collectSubmittals(scoped: ScopedPrisma, projectId: string): Promise<CollectedItem[]> {
@@ -101,10 +101,10 @@ async function collectSubmittals(scoped: ScopedPrisma, projectId: string): Promi
   const rounds = await scoped.submittalRound.findMany({ where: { projectId, submittalId: { in: rows.map((row) => row.id) } }, select: { id: true, submittalId: true, round: true } });
   const subFiles = await filesOf(scoped, 'Submittal', rows.map((row) => row.id));
   const roundFiles = await filesOf(scoped, 'SubmittalRound', rounds.map((row) => row.id));
-  const items = rows.flatMap((row) => withFiles(COLLECT_LABELS.DE_TRINH, `${row.number} ${row.title}`.trim(), `de-trinh/${row.id}`, subFiles.get(row.id)));
+  const items = rows.flatMap((row) => withFiles(COLLECT_LABELS.DE_TRINH, `${row.number} ${row.title}`.trim(), `du-an/${projectId}/hien-truong/de-trinh/${row.id}`, subFiles.get(row.id)));
   for (const round of rounds) {
     const parent = rows.find((row) => row.id === round.submittalId);
-    items.push(...withFiles(COLLECT_LABELS.DE_TRINH, `${parent?.number ?? 'Đề trình'} vòng ${round.round}`, parent ? `de-trinh/${parent.id}` : null, roundFiles.get(round.id)));
+    items.push(...withFiles(COLLECT_LABELS.DE_TRINH, `${parent?.number ?? 'Đề trình'} vòng ${round.round}`, parent ? `du-an/${projectId}/hien-truong/de-trinh/${parent.id}` : null, roundFiles.get(round.id)));
   }
   return items;
 }
@@ -131,7 +131,7 @@ async function collectMaterials(scoped: ScopedPrisma, projectId: string): Promis
   const items: CollectedItem[] = [];
   for (const row of rows) {
     const files = byType.flatMap(([, grouped]) => grouped.get(row.id) ?? []);
-    items.push(...withFiles(COLLECT_LABELS.VAT_LIEU, `${row.number} lô ${row.lotNumber}`, `du-an/${projectId}/ho-so-vat-lieu`, files));
+    items.push(...withFiles(COLLECT_LABELS.VAT_LIEU, `${row.number} lô ${row.lotNumber}`, `du-an/${projectId}/ho-so/vat-lieu`, files));
   }
   for (const insp of inspections) {
     items.push(...withFiles(COLLECT_LABELS.VAT_LIEU, `Kiểm nhận ${insp.number}`, `phieu-kho/${insp.voucherId}`, inspectionFiles.get(insp.id)));
@@ -142,13 +142,13 @@ async function collectMaterials(scoped: ScopedPrisma, projectId: string): Promis
 async function collectAcceptance(scoped: ScopedPrisma, projectId: string): Promise<CollectedItem[]> {
   const rows = await scoped.acceptanceRecord.findMany({ where: { projectId }, select: { id: true, number: true }, orderBy: { date: 'asc' } });
   const files = await filesOf(scoped, 'AcceptanceRecord', rows.map((row) => row.id));
-  return rows.flatMap((row) => withFiles(COLLECT_LABELS.NGHIEM_THU, row.number, `nghiem-thu/bien-ban/${row.id}`, files.get(row.id)));
+  return rows.flatMap((row) => withFiles(COLLECT_LABELS.NGHIEM_THU, row.number, `nghiem-thu/${row.id}`, files.get(row.id)));
 }
 
 async function collectChanges(scoped: ScopedPrisma, projectId: string): Promise<CollectedItem[]> {
   const rows = await scoped.contractChange.findMany({ where: { projectId }, select: { id: true, number: true, title: true }, orderBy: { seq: 'asc' } });
   const files = await filesOf(scoped, 'ContractChange', rows.map((row) => row.id));
-  return rows.flatMap((row) => withFiles(COLLECT_LABELS.THAY_DOI, `${row.number} ${row.title}`.trim(), null, files.get(row.id)));
+  return rows.flatMap((row) => withFiles(COLLECT_LABELS.THAY_DOI, `${row.number} ${row.title}`.trim(), `thay-doi/${row.id}`, files.get(row.id)));
 }
 
 /** Trỏ sang danh mục hồ sơ hoàn thành (M6). Không sao chép tệp vào gói. */
@@ -164,7 +164,7 @@ async function collectCompletion(scoped: ScopedPrisma, projectId: string): Promi
   return rows.map((row) => ({
     nguon: COLLECT_LABELS.HO_SO_HOAN_THANH,
     ten: `${row.code} ${row.name}`.trim(),
-    lienKet: `du-an/${projectId}/ho-so-hoan-thanh`,
+    lienKet: `du-an/${projectId}/ho-so`,
     tep: [],
   }));
 }
