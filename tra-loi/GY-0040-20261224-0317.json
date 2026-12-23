@@ -1,0 +1,8 @@
+{
+  "ma": "GY-0040",
+  "maTraLoi": "GY-0040-20261224-0317",
+  "noiBo": false,
+  "trangThai": "CHO_XAC_NHAN",
+  "phienBanSua": "1faff4d",
+  "noiDung": "Anh đính chính tin trước: dữ liệu thử vào đủ lúc 3 giờ 15 sáng 24/12, không phải lúc anh nhắn. Em nào thử trước giờ đó mà chưa thấy thì thử lại giúp anh.\n\nChỗ tìm từng phần:\n- GLC-NA-01, \"Vật tư, kho\", thẻ \"Đơn mua\": có lại bốn dòng thép đã duyệt (12, 10, 8 và 6 tấn) để lập đơn mua ở các mức tiền.\n- GLC-NA-01, \"Vật tư, kho\", thẻ \"Đối chiếu ba chiều\": có hóa đơn số 0000900 ký hiệu 1C26TAC, đã khớp và đang chờ duyệt trả.\n- GLC-NA-04, \"Vật tư, kho\", thẻ \"Đề xuất\": có đề xuất hai dòng xi măng (40 và 25 tấn) đang chờ duyệt.\n\nTrên bản demo, đề xuất vật tư do ban điều hành khu vực duyệt. Đăng nhập giám đốc dự án mà bị báo không thuộc bậc duyệt thì đó là đúng, các em mở đề xuất, xem khung \"Luồng duyệt\" để biết đang chờ ai rồi đăng nhập tài khoản của người đó."
+}
