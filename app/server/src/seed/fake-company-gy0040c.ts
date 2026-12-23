@@ -78,8 +78,8 @@ export async function addRequisition(
     const flow = await api.call('GET', `/luong-duyet?loai=DE_XUAT_VAT_TU&chungTuId=${req.id}`, {}, t.manager);
     let state: string | null = null;
     for (const token of await t.approvers(waitingApprovers(flow))) {
-      // Người này không duyệt được (tách nhiệm vụ, thuộc nhiều nhánh…) thì thử người kế tiếp đang được chờ.
-      state = await api.call('POST', `/de-xuat-vat-tu/${req.id}/duyet`, {}, token).then((r: Json) => String(r.trangThai), () => null);
+      // Người này bị từ chối (tách nhiệm vụ, thuộc nhiều nhánh…) thì thử người kế tiếp đang được chờ. Lỗi khác (máy chủ, mạng) thì báo hỏng.
+      state = await api.call('POST', `/de-xuat-vat-tu/${req.id}/duyet`, {}, token).then((r: Json) => String(r.trangThai), rejectedOnly([400, 403, 409]));
       if (state) break;
     }
     if (!state) return 'CHO_NGUOI_DUYET';
@@ -87,6 +87,13 @@ export async function addRequisition(
   }
   return 'CHO_NGUOI_DUYET';
 }
+
+/** Bỏ qua khi máy chủ từ chối theo nghiệp vụ với một trong các mã `codes` (trả null); lỗi khác ném tiếp để phần nạp ghi là hỏng, không ghi xong. */
+export const rejectedOnly = (codes: readonly number[]) => (error: unknown): null => {
+  const status = Number(/ → (\d{3})(?::|$)/.exec(error instanceof Error ? error.message : String(error))?.[1]);
+  if (codes.includes(status)) return null;
+  throw error;
+};
 
 /** Số bước duyệt tối đa cho một đề xuất mẫu (chặn vòng lặp vô hạn; bảng hạn mức thật chỉ có vài cấp). */
 const MAX_STEPS = 10;

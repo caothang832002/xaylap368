@@ -66,11 +66,18 @@ describe('GY-0040c: làm nốt khi lượt trước dừng giữa chừng', () =
   it('GY-0040d: duyệt theo người mà luồng đang chờ, qua từng cấp; người không duyệt được thì thử người kế tiếp', async () => {
     const levels = [waitingFor('hong', 'bdh'), waitingFor('pgd')];
     const { api, posts } = fake({ ...old('CHO_DUYET'), [flowPath]: () => levels.shift() }, (_path, token) => {
-      if (token === 'hong') throw new Error('403');
+      if (token === 'hong') throw new Error('POST /x → 403: {}');
       return token === 'pgd' ? 'DA_DUYET' : 'CHO_DUYET';
     });
     expect(await addRequisition(api, { manager: 'cht', approvers: same }, req)).toBe('THEM');
     expect(posts.map((p) => p.token)).toEqual(['hong', 'bdh', 'pgd']);
+  });
+
+  it('GY-0040d: lỗi máy chủ hay mất mạng khi duyệt thì báo hỏng, không coi là "chờ người duyệt"', async () => {
+    for (const message of ['POST /x → 500: {}', 'fetch failed']) {
+      const { api } = fake(old('CHO_DUYET'), () => { throw new Error(message); });
+      await expect(addRequisition(api, { manager: 'cht', approvers: same }, req)).rejects.toThrow(message);
+    }
   });
 
   it('GY-0040d: không ai duyệt được cấp đang chờ thì để đề xuất chờ duyệt, không báo hỏng cả phần nạp', async () => {

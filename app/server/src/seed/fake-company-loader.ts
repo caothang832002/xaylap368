@@ -30,7 +30,7 @@ import { loadProjectFieldwork } from './fake-company-fieldwork.js';
 import { cameraProjects, loadProjectCamera } from './fake-company-camera.js';
 import { loadProjectMaterialLots, type LotSource } from './fake-company-materials.js';
 import { GD25B_UNIT, missingExternalAccounts, openSupplierRfq } from './fake-company-gd25b.js';
-import { addPendingInvoice, addRequisition, GY0040C_NOTES, GY0040C_UNIT, missingPhases } from './fake-company-gy0040c.js';
+import { addPendingInvoice, addRequisition, GY0040C_NOTES, GY0040C_UNIT, missingPhases, rejectedOnly } from './fake-company-gy0040c.js';
 import { loadOtherCosts, loadClosedSubcontractMoney, loadProjectMoney, loadSubcontractMoney, type MoneyActors } from './fake-company-money.js';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -2421,7 +2421,10 @@ class CompanyContext {
       const users = (await this.call(this.admin, 'GET', '/nguoi-dung')) as { id: string; username: string; external: boolean; roles: { role: string }[] }[];
       const names = users.filter((u) => userIds.includes(u.id) && !u.external && u.username.endsWith(`.gialap${this.sfx}`) && !u.roles.some((r) => r.role === 'QUAN_TRI')).map((u) => u.username);
       const tokens: string[] = [];
-      for (const name of names) await this.token(name).then((t) => tokens.push(t), () => undefined); // tài khoản đã đổi mật khẩu thì bỏ qua
+      for (const name of names) {
+        const token = await this.token(name).catch(rejectedOnly([401, 403])); // tài khoản đã đổi mật khẩu, bị khóa thì bỏ qua
+        if (token) tokens.push(token);
+      }
       return tokens;
     };
     const buy = list[0];
