@@ -354,8 +354,52 @@ export function WeeklyQuickReportPage({ projectId, initialWeek }: { projectId: s
 
   const diaryAvailableCount = (view?.dong ?? []).filter((d) => isPositiveQtyText(d.nhatKyTuanNay)).length;
 
+  // GY-0036b: trên điện thoại hộp chọn tuần gọn một dòng, đặt sát tiêu đề (không phải cuộn mới thấy).
+  const weekBar = view ? (
+    <Card>
+      <div className={narrow ? 'ui-bctn-tuan-bar ui-bctn-tuan-gon' : 'ui-bctn-tuan-bar'}>
+        <div className="ui-thanh">
+          <Button
+            variant="phu"
+            small
+            aria-label={narrow ? 'Tuần trước' : undefined}
+            onClick={() => openWeek(shiftMondayIso(view.tuan.tuNgay, -1))}
+          >
+            <ChevronLeft size={16} aria-hidden="true" />
+            {narrow ? null : ' Tuần trước'}
+          </Button>
+          <span className="ui-bctn-tuan-nhan">
+            Tuần {view.tuan.maKy} ({formatDate(view.tuan.tuNgay)} – {formatDate(view.tuan.denNgay)})
+          </span>
+          <Button
+            variant="phu"
+            small
+            aria-label={narrow ? 'Tuần sau' : undefined}
+            onClick={() => openWeek(shiftMondayIso(view.tuan.tuNgay, 1))}
+          >
+            {narrow ? null : 'Tuần sau '}
+            <ChevronRight size={16} aria-hidden="true" />
+          </Button>
+          <Button variant="chu" small onClick={() => openWeek('')}>
+            Tuần hiện tại
+          </Button>
+        </div>
+        {!narrow && (
+          <div className="ui-chu-phu ui-chu-nho">
+            {view.coTienDoDangDung ? `Tiến độ: ${view.tenBanTienDo}` : 'Chưa có tiến độ đang dùng'}
+            {view.coKeHoachTuan ? ' · Có kế hoạch tuần đã giao' : ''}
+          </div>
+        )}
+      </div>
+    </Card>
+  ) : null;
+
+  const forecastNote =
+    view?.tongHop.tuyenBoUocTinh ??
+    'Dự báo ngày xong chỉ là ước tính tham khảo dựa trên tốc độ thực hiện gần đây, không thay thế tiến độ đã duyệt.';
+
   return (
-    <div>
+    <div className={narrow ? 'ui-bctn-trang-hep' : undefined}>
       <Breadcrumb
         items={[
           { label: 'Dự án', href: href('du-an') },
@@ -386,10 +430,19 @@ export function WeeklyQuickReportPage({ projectId, initialWeek }: { projectId: s
         </p>
       </PageHeader>
 
-      <Notice passive tone="cho" title="Lưu ý về dự báo ngày xong">
-        {view?.tongHop.tuyenBoUocTinh ??
-          'Dự báo ngày xong chỉ là ước tính tham khảo dựa trên tốc độ thực hiện gần đây, không thay thế tiến độ đã duyệt.'}
-      </Notice>
+      {narrow && tab === 'tuan' && weekBar}
+
+      {narrow ? (
+        // GY-0036b: điện thoại thu gọn lưu ý, bấm vào mới mở; vẫn ghi rõ dự báo là ước tính.
+        <details className="ui-bctn-luu-y">
+          <summary>Lưu ý về dự báo ngày xong (ước tính tham khảo)</summary>
+          <p className="ui-chu-phu ui-chu-nho">{forecastNote}</p>
+        </details>
+      ) : (
+        <Notice passive tone="cho" title="Lưu ý về dự báo ngày xong">
+          {forecastNote}
+        </Notice>
+      )}
 
       <TabButtons<PageTab>
         idPrefix="bctn"
@@ -415,42 +468,13 @@ export function WeeklyQuickReportPage({ projectId, initialWeek }: { projectId: s
           {weekLoad.error && <Notice tone="loi">{weekLoad.error}</Notice>}
           {view && (
             <>
-              <Card>
-                <div className="ui-bctn-tuan-bar">
-                  <div className="ui-thanh">
-                    <Button
-                      variant="phu"
-                      small
-                      onClick={() => openWeek(shiftMondayIso(view.tuan.tuNgay, -1))}
-                    >
-                      <ChevronLeft size={16} aria-hidden="true" /> Tuần trước
-                    </Button>
-                    <span className="ui-bctn-tuan-nhan">
-                      Tuần {view.tuan.maKy} ({formatDate(view.tuan.tuNgay)} – {formatDate(view.tuan.denNgay)})
-                    </span>
-                    <Button
-                      variant="phu"
-                      small
-                      onClick={() => openWeek(shiftMondayIso(view.tuan.tuNgay, 1))}
-                    >
-                      Tuần sau <ChevronRight size={16} aria-hidden="true" />
-                    </Button>
-                    <Button variant="chu" small onClick={() => openWeek('')}>
-                      Tuần hiện tại
-                    </Button>
-                  </div>
-                  <div className="ui-chu-phu ui-chu-nho">
-                    {view.coTienDoDangDung ? `Tiến độ: ${view.tenBanTienDo}` : 'Chưa có tiến độ đang dùng'}
-                    {view.coKeHoachTuan ? ' · Có kế hoạch tuần đã giao' : ''}
-                  </div>
-                </div>
-              </Card>
+              {!narrow && weekBar}
 
               {/* GY-0036: báo cáo đã gửi thì khóa ô nhập. Nói rõ lý do ngay trên đầu, có nút mở lại cho người được phép. */}
               {!editable && (
                 <Notice passive tone="cho" title={lockedReason(view)}>
-                  <p>{view.thaoTac.traLai ? 'Muốn sửa số liệu thì trả báo cáo về nháp, sửa xong gửi lại. Muốn nhập tuần khác thì bấm Tuần trước hoặc Tuần sau.' : 'Muốn sửa thì nhờ người gửi hoặc chỉ huy trưởng trả báo cáo về nháp.'}</p>
-                  {view.thaoTac.traLai && (
+                  <p>{view.thaoTac.traLai ? narrow ? 'Muốn sửa số liệu thì bấm Trả về nháp để sửa ở thanh nút cuối màn hình, sửa xong gửi lại. Muốn nhập tuần khác thì bấm mũi tên cạnh tên tuần.' : 'Muốn sửa số liệu thì trả báo cáo về nháp, sửa xong gửi lại. Muốn nhập tuần khác thì bấm Tuần trước hoặc Tuần sau.' : 'Muốn sửa thì nhờ người gửi hoặc chỉ huy trưởng trả báo cáo về nháp.'}</p>
+                  {view.thaoTac.traLai && !narrow && (
                     <Button variant="phu" small disabled={busy} onClick={openReturn}>
                       <RotateCcw size={16} aria-hidden="true" /> Trả về nháp để sửa
                     </Button>
@@ -811,6 +835,8 @@ export function WeeklyQuickReportPage({ projectId, initialWeek }: { projectId: s
                     {view.nguoiXacNhan ? `Người xác nhận: ${view.nguoiXacNhan}.` : ''}
                   </p>
                 )}
+                {!narrow && (
+                  <>
                 {actionError && <Notice tone="loi">{actionError}</Notice>}
                 {actionNotice && <Notice tone="dat">{actionNotice}</Notice>}
 
@@ -840,7 +866,40 @@ export function WeeklyQuickReportPage({ projectId, initialWeek }: { projectId: s
                     </Button>
                   )}
                 </FormActions>
+                  </>
+                )}
               </Card>
+
+              {narrow && (
+                // GY-0036b: thanh nút dính đáy màn hình trên điện thoại, nằm trên thanh dưới,
+                // chừa chỗ bên phải cho nút Thêm nhanh nên không che nhau.
+                <div className="ui-bctn-thanh-nut" role="region" aria-label="Thao tác báo cáo tuần">
+                  {actionError && <Notice tone="loi">{actionError}</Notice>}
+                  {actionNotice && <Notice tone="dat">{actionNotice}</Notice>}
+                  <div className="ui-bctn-thanh-nut-hang">
+                    {view.thaoTac.luu && (
+                      <Button variant="phu" disabled={busy} onClick={() => void saveDraft()}>
+                        Lưu nháp
+                      </Button>
+                    )}
+                    {(view.thaoTac.gui || (view.thaoTac.luu && draftLines.length > 0)) && (
+                      <Button disabled={busy} onClick={() => void submitWeek()}>
+                        <Send size={16} aria-hidden="true" /> Gửi báo cáo tuần
+                      </Button>
+                    )}
+                    {view.thaoTac.xacNhan && (
+                      <Button disabled={busy} onClick={() => void confirmWeek()}>
+                        <CheckCircle2 size={16} aria-hidden="true" /> Xác nhận
+                      </Button>
+                    )}
+                    {view.thaoTac.traLai && (
+                      <Button variant="phu" disabled={busy} onClick={openReturn}>
+                        <RotateCcw size={16} aria-hidden="true" /> Trả về nháp để sửa
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              )}
             </>
           )}
         </div>

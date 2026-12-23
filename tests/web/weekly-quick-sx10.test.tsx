@@ -13,6 +13,8 @@ import {
   varianceWorkdaysText,
   type WeeklyQuickWeekView,
 } from '../../app/web/src/schedule/weekly-quick-model';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { mockServer } from './helpers';
 
 const WEEK_VIEW: WeeklyQuickWeekView = {
@@ -311,5 +313,75 @@ describe('SX-10: màn hình Báo cáo tuần nhanh', () => {
     const historyPanel = screen.getByRole('tabpanel');
     expect(await within(historyPanel).findByRole('button', { name: /2026-W50/ })).toBeInTheDocument();
     expect(within(historyPanel).getByText(/05\/01\/2027 \(ước tính\)/)).toBeInTheDocument();
+  });
+});
+
+// GY-0036b (phiếu GY-0036 mở lại lần 2): trên điện thoại cỡ 375px trang rất dài, người dùng không thấy
+// chỗ chọn tuần, trả về nháp, Lưu nháp. Nay: chọn tuần sát tiêu đề, lưu ý thu gọn, thanh nút dính đáy màn hình.
+describe('GY-0036b: Báo cáo tuần nhanh trên điện thoại 375px', () => {
+  function stub375() {
+    stubMatchMedia(true);
+    vi.stubGlobal('innerWidth', 375);
+  }
+
+  it('hộp chọn tuần đứng ngay dưới tiêu đề (trước thẻ mục), lưu ý về dự báo thu gọn nhưng vẫn ghi là ước tính', async () => {
+    stub375();
+    mockServer({ '/api/du-an/p1/bao-cao-tuan-nhanh/tuan': WEEK_VIEW, '/api/du-an/p1/bao-cao-tuan-nhanh': [] });
+    const { container } = render(<WeeklyQuickReportPage projectId="p1" initialWeek="2026-W50" />);
+    const prev = await screen.findByRole('button', { name: 'Tuần trước' });
+    expect(screen.getByRole('button', { name: 'Tuần sau' })).toBeInTheDocument();
+    const tabs = screen.getByRole('tablist');
+    // Nút chọn tuần nằm trước dãy thẻ mục và trước bảng khối lượng
+    expect(prev.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(container.querySelector('.ui-bctn-tuan-gon')).not.toBeNull();
+    const luuY = container.querySelector('details.ui-bctn-luu-y') as HTMLDetailsElement;
+    expect(luuY).not.toBeNull();
+    expect(luuY.open).toBe(false);
+    expect(within(luuY).getByText(/^Lưu ý về dự báo ngày xong \(ước tính tham khảo\)$/)).toBeInTheDocument();
+  });
+
+  it('bản nháp: thanh nút dính đáy có Lưu nháp và Gửi báo cáo tuần, mỗi nút chỉ một lần trên trang', async () => {
+    stub375();
+    mockServer({ '/api/du-an/p1/bao-cao-tuan-nhanh/tuan': WEEK_VIEW, '/api/du-an/p1/bao-cao-tuan-nhanh': [] });
+    render(<WeeklyQuickReportPage projectId="p1" initialWeek="2026-W50" />);
+    const bar = await screen.findByRole('region', { name: 'Thao tác báo cáo tuần' });
+    expect(bar).toHaveClass('ui-bctn-thanh-nut');
+    expect(within(bar).getByRole('button', { name: 'Lưu nháp' })).toBeInTheDocument();
+    expect(within(bar).getByRole('button', { name: /Gửi báo cáo tuần/ })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Lưu nháp' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: /Gửi báo cáo tuần/ })).toHaveLength(1);
+  });
+
+  it('tuần đã gửi: nút Trả về nháp để sửa nằm ở thanh dính đáy, không có Lưu nháp; không đổi quyền (không có quyền thì không có nút)', async () => {
+    stub375();
+    const sentView: WeeklyQuickWeekView = { ...WEEK_VIEW, trangThai: 'DA_GUI', nguoiGui: 'Kỹ thuật giả lập', thaoTac: { luu: false, gui: false, xacNhan: false, traLai: true } };
+    mockServer({ '/api/du-an/p1/bao-cao-tuan-nhanh/tuan': sentView, '/api/du-an/p1/bao-cao-tuan-nhanh': [] });
+    const { unmount } = render(<WeeklyQuickReportPage projectId="p1" initialWeek="2026-W50" />);
+    const bar = await screen.findByRole('region', { name: 'Thao tác báo cáo tuần' });
+    expect(within(bar).getByRole('button', { name: 'Trả về nháp để sửa' })).toBeInTheDocument();
+    expect(within(bar).queryByRole('button', { name: 'Lưu nháp' })).toBeNull();
+    expect(screen.getByText(/thanh nút cuối màn hình/)).toBeInTheDocument();
+    unmount();
+
+    mockServer({ '/api/du-an/p1/bao-cao-tuan-nhanh/tuan': { ...sentView, thaoTac: { ...sentView.thaoTac, traLai: false } }, '/api/du-an/p1/bao-cao-tuan-nhanh': [] });
+    render(<WeeklyQuickReportPage projectId="p1" initialWeek="2026-W50" />);
+    const bar2 = await screen.findByRole('region', { name: 'Thao tác báo cáo tuần' });
+    expect(within(bar2).queryAllByRole('button')).toHaveLength(0);
+  });
+
+  it('kiểu dáng: thanh nút dính ngay trên thanh dưới (không che), chừa chỗ bên phải cho nút Thêm nhanh', () => {
+    const css = readFileSync(join(__dirname, '..', '..', 'app', 'web', 'src', 'schedule', 'weekly-quick.css'), 'utf8');
+    const block = css.slice(css.indexOf('.ui-bctn-thanh-nut {'), css.indexOf('}', css.indexOf('.ui-bctn-thanh-nut {')));
+    expect(block).toContain('position: sticky');
+    expect(block).toContain('bottom: calc(var(--thanh-duoi-cao) + env(safe-area-inset-bottom, 0px))');
+    expect(block).toMatch(/padding: 8px calc\(56px \+ 2 \* var\(--kc-4\)\)/);
+  });
+
+  it('máy tính không đổi: không có thanh dính đáy, lưu ý vẫn hiện đầy đủ', async () => {
+    mockServer({ '/api/du-an/p1/bao-cao-tuan-nhanh/tuan': WEEK_VIEW, '/api/du-an/p1/bao-cao-tuan-nhanh': [] });
+    render(<WeeklyQuickReportPage projectId="p1" initialWeek="2026-W50" />);
+    expect(await screen.findByRole('button', { name: /Tuần trước/ })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Thao tác báo cáo tuần' })).toBeNull();
+    expect(screen.getByText('Lưu ý về dự báo ngày xong')).toBeInTheDocument();
   });
 });

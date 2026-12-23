@@ -85,3 +85,59 @@
 .ui-bctn-tien-do-cot {
   min-width: 150px;
 }
+
+/* GY-0036b: điện thoại — hộp chọn tuần gọn sát tiêu đề, lưu ý thu gọn, thanh nút dính đáy màn hình. */
+.ui-bctn-tuan-gon .ui-thanh {
+  flex-wrap: nowrap;
+  width: 100%;
+  gap: 6px;
+}
+
+.ui-bctn-tuan-gon .ui-bctn-tuan-nhan {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: center;
+  font-size: 0.9rem;
+}
+
+.ui-bctn-luu-y {
+  margin: 8px 0;
+  padding: 6px 10px;
+  border: 1px solid var(--vien);
+  border-radius: var(--bo-nho);
+  background: var(--nen-phu);
+  font-size: 0.85rem;
+}
+
+.ui-bctn-luu-y > summary {
+  cursor: pointer;
+  min-height: var(--vung-bam);
+  display: flex;
+  align-items: center;
+  color: var(--chu-phu);
+}
+
+.ui-bctn-thanh-nut {
+  position: sticky;
+  /* nằm ngay trên thanh dưới của điện thoại, không che thanh dưới */
+  bottom: calc(var(--thanh-duoi-cao) + env(safe-area-inset-bottom, 0px));
+  z-index: 5;
+  margin-top: 12px;
+  /* chừa bên phải cho nút Thêm nhanh tròn 56px */
+  padding: 8px calc(56px + 2 * var(--kc-4)) 8px 8px;
+  background: var(--nen);
+  border-top: 1px solid var(--vien);
+  display: grid;
+  gap: 6px;
+}
+
+.ui-bctn-thanh-nut-hang {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ui-bctn-thanh-nut-hang .ui-nut {
+  flex: 1 1 auto;
+  min-height: var(--vung-bam);
+}
