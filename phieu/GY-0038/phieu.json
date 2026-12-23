@@ -1,0 +1,33 @@
+{
+  "ma": "GY-0038",
+  "canTraLoi": true,
+  "loai": "LOI",
+  "tieuDe": "mục gửi cho chủ đầu tư",
+  "noiDung": "kỳ thanh toán 4 đã duyệt, giờ ai là người gửi chủ đầu tư, và bước gửi chủ đầu tư thực hiện như nào?",
+  "trangThai": "MOI",
+  "mucUuTien": "P3",
+  "anhHuong": null,
+  "coCachKhac": null,
+  "phienBanSua": null,
+  "soLanMoLai": 0,
+  "lyDoMoLai": null,
+  "haiLong": null,
+  "nguoiGui": {
+    "hoTen": "Đặng Quang Mạnh",
+    "vaiTro": [
+      "KE_TOAN"
+    ]
+  },
+  "nguCanh": {
+    "trang": "hop-dong/56cbe091-61b9-4cda-ab88-49bb6bf77d68/thanh-toan",
+    "duongDan": "https://368.bonben.us/#/hop-dong/56cbe091-61b9-4cda-ab88-49bb6bf77d68/thanh-toan",
+    "trinhDuyet": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+    "manHinh": "2400x1191",
+    "phienBan": null
+  },
+  "taoLuc": "2026-12-23T04:16:27.247Z",
+  "hanTraLoi": "2026-12-24T04:16:00.000Z",
+  "hanSua": "2027-01-04T04:16:00.000Z",
+  "tep": [],
+  "tin": []
+}

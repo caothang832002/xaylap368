@@ -4,14 +4,14 @@
   "loai": "LOI",
   "tieuDe": "Bài 14. Bản vẽ: bốn trạng thái và so sánh chồng lớp",
   "noiDung": "Không biết mục nào để test",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "DA_DONG",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": "ef1151c6",
   "soLanMoLai": 1,
   "lyDoMoLai": "A ơi\nAI làm vớ vẩn lắm\nCó 2 vấn đề:\n1- Chỗ số văn bản và họ tên người điền linh tinh cũng đc, nó cũng cho duyệt\n2- Chỗ So sánh chồng lớp (tô chỗ khác) nó tô linh tinh, trong khi không có nội dung gì, trắng tinh",
-  "haiLong": null,
+  "haiLong": 5,
   "nguoiGui": {
     "hoTen": "Pháp chế giả lập",
     "vaiTro": [

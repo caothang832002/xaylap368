@@ -1,7 +1,9 @@
 {
-  "xuatLuc": "2026-12-23T04:11:04.180Z",
-  "soPhieu": 21,
-  "canTraLoi": [],
+  "xuatLuc": "2026-12-23T04:26:04.372Z",
+  "soPhieu": 22,
+  "canTraLoi": [
+    "GY-0038"
+  ],
   "phieu": [
     {
       "ma": "GY-0001",
@@ -101,7 +103,7 @@
     },
     {
       "ma": "GY-0033",
-      "trangThai": "CHO_XAC_NHAN",
+      "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "Bài 14. Bản vẽ: bốn trạng thái và so sánh chồng lớp"
     },
@@ -128,6 +130,12 @@
       "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "Bài 13. Phiếu chuyển giao tài liệu cho bên ngoài - mục 2"
+    },
+    {
+      "ma": "GY-0038",
+      "trangThai": "MOI",
+      "loai": "LOI",
+      "tieuDe": "mục gửi cho chủ đầu tư"
     }
   ]
 }
