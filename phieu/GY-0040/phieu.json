@@ -8,7 +8,7 @@
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
-  "phienBanSua": "f04a40f",
+  "phienBanSua": "55aeac0",
   "soLanMoLai": 1,
   "lyDoMoLai": "1.\tNhờ anh nạp lại dữ liệu giả lập gốc trên [https://368.bonben.us](https://368.bonben.us) để em kiểm tra lại một lượt cuối cho sạch trước buổi demo. Qua mấy lượt thử vừa rồi, dữ liệu chờ duyệt mẫu đã dùng hết ở 5 chỗ:\n•\tGLC-NA-01 (Đơn mua): Các đơn DM-0001 → DM-0011 đã mua hết các dòng đề xuất vật tư đã duyệt, nên vào Lập đơn mua ở Bài 7 đang báo không còn dòng nào chưa mua để thử các mốc 10tr / 15tr / 20tr / 50tr.\n•\tGLC-NA-01 (Đối chiếu 3 chiều): Hết hóa đơn khớp ở trạng thái Chờ duyệt (hiện chỉ còn 1C26TAM số 0000500 và 1C26TCNA01 số 0000001).\n•\tGLC-NA-01 (Nhật ký): 3 ngày gần nhất (21/12–23/12) đều đã có nhật ký nên tạo mới bị chặn trùng (lỗi 409).\n•\tGLC-NA-04 (Đề xuất vật tư): DX-0001 → DX-0004 đã duyệt hết (lượt trước em thử duyệt một phần 460,607 → 230 thành công), không còn đề xuất Chờ duyệt.\n•\tGLC-NA-01 (Thanh toán): Kỳ 1 → Kỳ 4 đã chốt hết; đồng thời nạp lại cũng giúp dọn luôn dữ liệu thử phát sinh (các sổ nội bộ SO-BT, biên bản BGDD-0003, bản vẽ E1/E2-1139, các lần ghi thu 50tr trên GLC-NA-02).\n2.\tSẵn nhờ anh xem giúp em 2 điểm nghiệp vụ và 1 lỗi 403 nhỏ em gặp trong lúc kiểm tra:\n•\tBài 8g (GLC-TH-01): CHT duyệt thẻ chấm công thành công (mục Chưa có đơn giá = 0) nhưng Sổ chi phí vẫn giữ nguyên 145 dòng và tổng 41.622.351.675 đ — nhờ anh xem giúp do thẻ vừa duyệt có giờ/đơn giá bằng 0 hay chưa tự đẩy sang Sổ chi phí.\n•\tBài 8 mới (GL-CAU-01): Ghim lỗi Ảnh 360 giao cho antoan.tb.gialap xử lý và đóng bình thường, nhưng đăng nhập tài khoản đó vào mục Việc của tôi (#/cong-viec) thì không thấy hiện việc.\n•\tBài 7i (GLC-NA-01): Anh đã mở tab Đơn mua cho doitruong.1.gialap rồi, nhưng lúc vào màn hình này hệ thống vẫn gọi ngầm GET .../doc-phieu/kha-dung?loai=DE_NGHI_VAT_TU và báo lỗi 403 (2 lần) — nhờ anh ẩn bớt lời gọi này với vai trò Đội trưởng giúp em cho gọn.",
   "haiLong": null,
@@ -99,6 +99,22 @@
       "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
       "noiBo": false,
       "noiDung": "Anh báo thêm về ý Bài 8 (GL-CAU-01) các em gửi lần trước: ghim lỗi giao cho người xử lý nhưng người đó vào \"Việc của tôi\" không thấy việc. Đây đúng là thiếu sót của phần mềm, anh đã sửa xong:\n- Ghim lỗi trên Ảnh 360, trên bản vẽ và trên mô hình BIM giao cho ai thì người đó thấy việc trong \"Việc của tôi\" (nhóm \"Tôi làm\"), bấm vào mở đúng phiếu cần khắc phục. Ghim chuyển sang \"Đang xử lý\" vẫn còn việc (trước đây bị mất).\n- Ghim hỏi đáp trên bản vẽ, BIM giao cho ai thì người đó cũng có việc, bấm vào mở phiếu hỏi đáp.\n- Khi phiếu đã đóng thì việc tự hết, đây là đúng thiết kế. Nếu lần trước các em giao rồi đóng luôn thì sẽ không thấy việc.\nBản demo cập nhật trong khoảng 30 phút.\n\nCách thử lại:\n1. Đăng nhập tài khoản chỉ huy trưởng, mở Ảnh 360 (hoặc bản vẽ) của dự án, ghim một lỗi mới, ở ô \"Giao người xử lý\" chọn antoan.tb.gialap, lưu. Chưa đóng phiếu.\n2. Đăng xuất, đăng nhập antoan.tb.gialap, mở \"Việc của tôi\": có việc của phiếu vừa ghim.\n3. Quay lại tài khoản chỉ huy trưởng đóng phiếu, rồi xem lại ở antoan.tb.gialap: việc đã hết.\n\nĐề nghị nạp lại dữ liệu giả lập gốc vẫn đang chờ anh Cao Thắng quyết. Các ý khác trong phiếu anh đã trả lời ở tin trước. Các em thử xong bấm xác nhận giúp anh nhé.",
+      "tep": []
+    },
+    {
+      "luc": "2026-12-23T19:41:03.357Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": true,
+      "noiDung": "Ghi chú nội bộ cho anh Cao Thắng: việc GY-0040c đã XONG (gộp ở 55aeac0): nạp bù dữ liệu thử (đề xuất đã duyệt GLC-NA-01, đề xuất chờ duyệt GLC-NA-04, một hóa đơn chờ duyệt trả, giai đoạn dự án). Đã báo người gửi. Đề nghị NẠP LẠI TOÀN BỘ dữ liệu giả lập gốc và dọn dữ liệu thử vẫn chờ anh quyết; luồng G không làm việc này.",
+      "tep": []
+    },
+    {
+      "luc": "2026-12-23T19:41:03.425Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Anh báo thêm về ý 1 các em gửi (dữ liệu chờ xử lý trên bản demo đã dùng hết): anh đã cho bản demo nạp bù một ít dữ liệu giả lập mới để các em thử tiếp. Phần nạp bù chỉ THÊM, không xóa và không đổi dữ liệu các em đã làm.\n\nĐã thêm:\n- GLC-NA-01: một đề xuất vật tư ĐÃ DUYỆT, ghi chú \"Đề xuất vật tư đã duyệt để thử lập đơn mua ở các mức tiền (giả lập)\", đủ số lượng để lập nhiều đơn mua ở các mức tiền khác nhau (bài 7).\n- GLC-NA-04: một đề xuất vật tư đang CHỜ DUYỆT, ghi chú \"Đề xuất vật tư đang chờ duyệt để thử duyệt (giả lập)\".\n- Đối chiếu ba chiều: một hóa đơn khớp đang chờ duyệt trả, ở dự án còn đơn mua chưa giao hết hàng.\n- Báo cáo \"Tổng hợp sản xuất kinh doanh năm\": các dự án giả lập đã có giai đoạn, nên nhóm \"đang thi công\" không còn trống.\n\nCách thử:\n1. Bấm Ctrl+F5 để tải lại trang.\n2. Vào dự án GLC-NA-01, mục \"Vật tư, kho\", thẻ \"Đơn mua\": khung \"Lập đơn mua\" có lại dòng đề xuất đã duyệt.\n3. Vào dự án GLC-NA-04, mục \"Vật tư, kho\", thẻ \"Đề xuất\": có một đề xuất chờ duyệt để thử duyệt, duyệt một phần.\n\nPhần chưa có: nhật ký (các em chọn một ngày chưa có nhật ký để lập) và kỳ thanh toán mới. Việc nạp lại toàn bộ dữ liệu gốc và dọn dữ liệu thử vẫn đang chờ anh Cao Thắng quyết. Các em thử xong bấm xác nhận giúp anh nhé.",
       "tep": []
     }
   ]

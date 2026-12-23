@@ -1,8 +1,0 @@
-{
-  "ma": "GY-0040",
-  "maTraLoi": "GY-0040-20261224-0240",
-  "noiBo": false,
-  "trangThai": "CHO_XAC_NHAN",
-  "phienBanSua": "55aeac0",
-  "noiDung": "Anh báo thêm về ý 1 các em gửi (dữ liệu chờ xử lý trên bản demo đã dùng hết): anh đã cho bản demo nạp bù một ít dữ liệu giả lập mới để các em thử tiếp. Phần nạp bù chỉ THÊM, không xóa và không đổi dữ liệu các em đã làm.\n\nĐã thêm:\n- GLC-NA-01: một đề xuất vật tư ĐÃ DUYỆT, ghi chú \"Đề xuất vật tư đã duyệt để thử lập đơn mua ở các mức tiền (giả lập)\", đủ số lượng để lập nhiều đơn mua ở các mức tiền khác nhau (bài 7).\n- GLC-NA-04: một đề xuất vật tư đang CHỜ DUYỆT, ghi chú \"Đề xuất vật tư đang chờ duyệt để thử duyệt (giả lập)\".\n- Đối chiếu ba chiều: một hóa đơn khớp đang chờ duyệt trả, ở dự án còn đơn mua chưa giao hết hàng.\n- Báo cáo \"Tổng hợp sản xuất kinh doanh năm\": các dự án giả lập đã có giai đoạn, nên nhóm \"đang thi công\" không còn trống.\n\nCách thử:\n1. Bấm Ctrl+F5 để tải lại trang.\n2. Vào dự án GLC-NA-01, mục \"Vật tư, kho\", thẻ \"Đơn mua\": khung \"Lập đơn mua\" có lại dòng đề xuất đã duyệt.\n3. Vào dự án GLC-NA-04, mục \"Vật tư, kho\", thẻ \"Đề xuất\": có một đề xuất chờ duyệt để thử duyệt, duyệt một phần.\n\nPhần chưa có: nhật ký (các em chọn một ngày chưa có nhật ký để lập) và kỳ thanh toán mới. Việc nạp lại toàn bộ dữ liệu gốc và dọn dữ liệu thử vẫn đang chờ anh Cao Thắng quyết. Các em thử xong bấm xác nhận giúp anh nhé."
-}
