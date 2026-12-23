@@ -55,4 +55,37 @@ describe.skipIf(!hasDatabase)('ghim bản vẽ (PostgreSQL)', () => {
     expect(updated.trangThai).toBe('DANG_XU_LY');
     await api(t.app, outsider).get(`/ban-ve/phien-ban/${revisionId}/ghim`).expect(404);
   });
+
+  it('GY-0040b: ghim bản vẽ giao cho tôi hiện ở Việc của tôi khi ghim còn mở (cả đang xử lý), người khác không thấy, ghim đóng thì hết', async () => {
+    const assignee = await createUser(t.prisma, [{ role: 'CAN_BO_AN_TOAN', projectId: null }]);
+    const colleague = await createUser(t.prisma, [{ role: 'KY_THUAT_HIEN_TRUONG', projectId }]);
+    const issue = await post(engineer, `/du-an/${projectId}/ton-tai`, {
+      loai: 'AN_TOAN', mucDo: 'NHE', tieuDe: 'Thiếu biển cảnh báo giả lập GY-0040b', viTri: 'Trụ T2', nguoiChiuTrachNhiem: 'Tổ an toàn giả lập', hanSua: ahead(4),
+    });
+    const rfi = await post(engineer, `/du-an/${projectId}/hoi-dap`, {
+      tieuDe: 'Vị trí lan can giả lập GY-0040b', cauHoi: 'Lan can đặt ở mép nào?', nguoiTraLoi: 'Tư vấn giả lập', hanTraLoi: ahead(6),
+    });
+    const issuePin = await post(engineer, `/ban-ve/phien-ban/${revisionId}/ghim`, { loai: 'TON_TAI', tonTaiId: issue.id, xPhanVan: 3000, yPhanVan: 3000, nguoiXuLyId: assignee.id });
+    const rfiPin = await post(engineer, `/ban-ve/phien-ban/${revisionId}/ghim`, { loai: 'HOI_DAP', hoiDapId: rfi.id, xPhanVan: 6000, yPhanVan: 3000, nguoiXuLyId: assignee.id });
+    const mine = async (user: TestUser) => {
+      const body = (await api(t.app, user).get('/viec-cua-toi').expect(200)).body as { muc: { doiTuongId: string; nhom: string; duongDan: string }[]; loiNguon: unknown[] };
+      expect(body.loiNguon).toEqual([]);
+      return body.muc.filter((m) => m.doiTuongId === issue.id || m.doiTuongId === rfi.id);
+    };
+    expect(await mine(assignee)).toEqual(expect.arrayContaining([
+      expect.objectContaining({ doiTuongId: issue.id, nhom: 'TOI_LAM', duongDan: `du-an/${projectId}/hien-truong/ton-tai/${issue.id}` }),
+      expect.objectContaining({ doiTuongId: rfi.id, nhom: 'TOI_LAM', duongDan: `du-an/${projectId}/hien-truong/hoi-dap/${rfi.id}` }),
+    ]));
+    expect((await mine(assignee)).filter((m) => m.nhom === 'TOI_LAM')).toHaveLength(2);
+    // Người khác cùng dự án, người dự án khác: không thấy.
+    expect((await mine(colleague)).filter((m) => m.nhom === 'TOI_LAM')).toEqual([]);
+    expect(await mine(outsider)).toEqual([]);
+    // Ghim chuyển "Đang xử lý": vẫn còn việc.
+    await api(t.app, assignee).put(`/ghim-ban-ve/${issuePin.id}`, { trangThai: 'DANG_XU_LY' }).expect(200);
+    expect((await mine(assignee)).map((m) => m.doiTuongId)).toContain(issue.id);
+    // Ghim đóng (hoặc hủy): hết việc.
+    await api(t.app, assignee).put(`/ghim-ban-ve/${issuePin.id}`, { trangThai: 'DONG' }).expect(200);
+    await api(t.app, assignee).put(`/ghim-ban-ve/${rfiPin.id}`, { trangThai: 'HUY' }).expect(200);
+    expect((await mine(assignee)).filter((m) => m.nhom === 'TOI_LAM')).toEqual([]);
+  });
 });

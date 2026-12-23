@@ -3,6 +3,7 @@
 // M20-3: `cong-viec/nguoi` nằm ở controller này (đăng ký trước `cong-viec/:id`) để tìm người khi giao việc.
 import '../today/builtin-sources.js';
 import './work-source.js';
+import '../photos/pin-sources.js';
 import { Body, Controller, ForbiddenException, Get, NotFoundException, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { can, canAnywhere, type UserContext } from '../access/user-context.js';
