@@ -44,6 +44,15 @@ describe('GY-0039: ghim mục lên đầu menu gọn', () => {
     expect(labels()[0]).toBe('Ảnh 360');
   });
 
+  it('bản ghim cũ chung cả máy: người đăng nhập đầu tiên nhận, người sau không thấy', () => {
+    localStorage.setItem('xaylap368.ghim-thanh-duoi', JSON.stringify(['anh-360']));
+    render(shell(meOf('u1', 'KY_THUAT_HIEN_TRUONG')));
+    expect(labels()[0]).toBe('Ảnh 360');
+    cleanup();
+    render(shell(meOf('u2', 'KY_THUAT_HIEN_TRUONG')));
+    expect(labels()).not.toContain('Ảnh 360');
+  });
+
   it('không đổi quyền: mục ghim mà vai trò không thấy thì không hiện; mục đã có trong menu gọn không lặp', () => {
     const me = meOf('u3', 'THU_KHO');
     const visible = visibleMenu(me as never, 'p1').flatMap((g) => g.items);

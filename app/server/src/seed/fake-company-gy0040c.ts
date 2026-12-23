@@ -46,17 +46,19 @@ export function missingPhases(
   });
 }
 
-/** Lập một đề xuất vật tư (chỉ huy trưởng lập, gửi; có `director` thì giám đốc dự án duyệt). Đã có đề xuất cùng ghi chú thì thôi. */
+/** Lập một đề xuất vật tư (chỉ huy trưởng lập, gửi; có `director` thì giám đốc dự án duyệt). Đã có đề xuất cùng ghi chú thì không lập
+ * thêm, chỉ làm nốt bước còn thiếu (lượt trước dừng giữa chừng: còn nháp thì gửi, chờ duyệt thì duyệt). */
 export async function addRequisition(
   api: ApiClient,
   t: { manager: string; director: string | null },
   s: { projectId: string; today: string; ngayCan: string; ghiChu: string; dong: { vatTuId: string; soLuong: string }[] },
 ): Promise<boolean> {
   if (!s.dong.length) return false;
-  const have = (await api.call('GET', `/du-an/${s.projectId}/de-xuat-vat-tu`, {}, t.manager)) as { ghiChu?: string | null }[];
-  if (have.some((r) => r.ghiChu === s.ghiChu)) return false;
-  const req = await api.call('POST', `/du-an/${s.projectId}/de-xuat-vat-tu`, { ngay: s.today, ghiChu: s.ghiChu, dong: s.dong.map((d) => ({ ...d, ngayCan: s.ngayCan })) }, t.manager);
-  await api.call('POST', `/de-xuat-vat-tu/${req.id}/gui`, {}, t.manager);
+  const have = (await api.call('GET', `/du-an/${s.projectId}/de-xuat-vat-tu`, {}, t.manager)) as { id: string; trangThai: string; ghiChu?: string | null }[];
+  const old = have.find((r) => r.ghiChu === s.ghiChu);
+  if (old && old.trangThai !== 'NHAP' && !(old.trangThai === 'CHO_DUYET' && t.director)) return false;
+  const req = old ?? await api.call('POST', `/du-an/${s.projectId}/de-xuat-vat-tu`, { ngay: s.today, ghiChu: s.ghiChu, dong: s.dong.map((d) => ({ ...d, ngayCan: s.ngayCan })) }, t.manager);
+  if (!old || old.trangThai === 'NHAP') await api.call('POST', `/de-xuat-vat-tu/${req.id}/gui`, {}, t.manager);
   if (t.director) await api.call('POST', `/de-xuat-vat-tu/${req.id}/duyet`, {}, t.director);
   return true;
 }
@@ -75,23 +77,27 @@ export async function addPendingInvoice(
   t: { keeper: string; accountant: string },
   s: { projectId: string; storeId: string; today: string; hanThanhToan: string; so: string; kyHieu: string },
 ): Promise<'THEM' | 'DA_CO' | 'KHONG'> {
-  const invoices = (await api.call('GET', `/du-an/${s.projectId}/hoa-don-nha-cung-cap`, {}, t.accountant)) as { trangThai: string }[];
+  const invoices = (await api.call('GET', `/du-an/${s.projectId}/hoa-don-nha-cung-cap`, {}, t.accountant)) as { trangThai: string; donMuaId: string }[];
   if (invoices.some((i) => i.trangThai === 'CHO_DUYET')) return 'DA_CO';
   const orders = (await api.call('GET', `/du-an/${s.projectId}/don-mua`, {}, t.accountant)) as { id: string; trangThai: string }[];
   for (const head of orders.filter((o) => o.trangThai === 'DA_DUYET')) {
     const order: Json = await api.call('GET', `/don-mua/${head.id}`, {}, t.accountant);
-    // Chỉ lấy đơn chưa nhận gì: đơn đã nhận một phần có thể đã có hóa đơn, nhập thêm sẽ lệch đối chiếu.
     const lines = order.dong as { id: string; soLuong: string; daNhan: string; donGia: string }[];
-    if (lines.some((d) => Number(d.daNhan) > 0)) continue;
+    const received = lines.some((d) => Number(d.daNhan) > 0);
+    // Đơn đã nhận hàng: đã có hóa đơn thì bỏ qua (nhập thêm sẽ lệch đối chiếu); chưa có hóa đơn nào (gồm lượt trước nhập kho xong mà lập hóa đơn
+    // lỗi) thì lập hóa đơn đúng số đã nhận, không nhập kho thêm.
+    if (received && invoices.some((i) => i.donMuaId === order.id)) continue;
     const take = lines.flatMap((d) => {
-      const soLuong = halfRemaining(d.soLuong, d.daNhan);
+      const soLuong = received ? (Number(d.daNhan) > 0 ? d.daNhan : null) : halfRemaining(d.soLuong, d.daNhan);
       return soLuong ? [{ dongDonMuaId: d.id, soLuong, donGia: String(d.donGia) }] : [];
     });
     if (!take.length) continue;
-    const receipt = await api.call('POST', `/kho/${s.storeId}/phieu`, {
-      loai: 'PHIEU_NHAP', ngay: s.today, donMuaId: order.id, soChungTu: `BBGN-${s.so} (giả lập)`, dong: take.map(({ dongDonMuaId, soLuong }) => ({ dongDonMuaId, soLuong })),
-    }, t.keeper);
-    await api.call('POST', `/phieu-kho/${receipt.id}/ghi-so`, {}, t.keeper);
+    if (!received) {
+      const receipt = await api.call('POST', `/kho/${s.storeId}/phieu`, {
+        loai: 'PHIEU_NHAP', ngay: s.today, donMuaId: order.id, soChungTu: `BBGN-${s.so} (giả lập)`, dong: take.map(({ dongDonMuaId, soLuong }) => ({ dongDonMuaId, soLuong })),
+      }, t.keeper);
+      await api.call('POST', `/phieu-kho/${receipt.id}/ghi-so`, {}, t.keeper);
+    }
     const invoice = await api.call('POST', `/du-an/${s.projectId}/hoa-don-nha-cung-cap`, {
       donMuaId: order.id, so: s.so, kyHieu: s.kyHieu, ngay: s.today, hanThanhToan: s.hanThanhToan, thueSuatPhanVan: order.thueSuatPhanVan ?? null,
       ghiChu: 'Hóa đơn khớp, chờ duyệt trả (giả lập)', dong: take,

@@ -41,12 +41,13 @@ const PIN_LIMIT = 12;
 const PIN_BAR_LIMIT = 5;
 const LARGE_KEY = 'xaylap368.chu-to';
 
-/** GY-0039: ghim lưu theo từng tài khoản (nhiều người dùng chung một máy). Tài khoản chưa ghim lần nào thì lấy bản ghim cũ của máy. */
+/** GY-0039: ghim lưu theo từng tài khoản (nhiều người dùng chung một máy). Bản ghim cũ chung cả máy giao một lần cho
+ * tài khoản đăng nhập đầu tiên rồi xóa, để không hiện sang tài khoản khác. */
 const pinKeyOf = (ownerId: string | null) => (ownerId ? `${PIN_KEY}.${ownerId}` : PIN_KEY);
 
 function readPins(ownerId: string | null): string[] {
   try {
-    const parsed = JSON.parse(localStorage.getItem(pinKeyOf(ownerId)) ?? localStorage.getItem(PIN_KEY) ?? '[]') as unknown;
+    const parsed = JSON.parse(localStorage.getItem(pinKeyOf(ownerId)) ?? '[]') as unknown;
     return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === 'string').slice(-PIN_LIMIT) : [];
   } catch {
     return [];
@@ -125,6 +126,11 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
   useEffect(() => {
     if (!ownerId) return;
     rememberOwner(ownerId);
+    const shared = remembered(PIN_KEY);
+    if (shared !== null) {
+      if (remembered(pinKeyOf(ownerId)) === null) remember(pinKeyOf(ownerId), shared);
+      remember(PIN_KEY, null);
+    }
     setPins(readPins(ownerId));
   }, [ownerId]);
   // GD-24b: lưu sẵn danh mục form nhật ký cho lúc mất sóng; tự gửi nháp nhật ký chờ khi có mạng trở lại.

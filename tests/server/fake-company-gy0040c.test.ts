@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hashPassword } from '../../app/server/src/auth/password.js';
-import { GY0040C_NOTES, GY0040C_UNIT, halfRemaining, missingPhases, PHASE_OF_STAGE } from '../../app/server/src/seed/fake-company-gy0040c.js';
+import { addPendingInvoice, addRequisition, GY0040C_NOTES, GY0040C_UNIT, halfRemaining, missingPhases, PHASE_OF_STAGE } from '../../app/server/src/seed/fake-company-gy0040c.js';
 import { companyUnits, lateUnits, loadCompanyStep, memoryProgressStore } from '../../app/server/src/seed/fake-company-loader.js';
 import { httpApiClient, type ApiClient } from '../../app/server/src/seed/fake-data-loader.js';
 import { createTestApp, hasDatabase, uniq, type TestApp } from './helpers/app.js';
@@ -32,6 +32,46 @@ describe('GY-0040c: phần tính thuần', () => {
     expect(halfRemaining('1.001', '0')).toBe('0.5');
     expect(halfRemaining('0.001', '0')).toBe('0.001');
     expect(halfRemaining('5', '5')).toBeNull();
+  });
+});
+
+describe('GY-0040c: làm nốt khi lượt trước dừng giữa chừng', () => {
+  const fake = (reads: Record<string, unknown>) => {
+    const posts: { path: string; body: any }[] = [];
+    const api = { call: async (method: string, path: string, body: unknown) => {
+      if (method === 'GET') return reads[path];
+      posts.push({ path, body });
+      return { id: 'moi', trangThai: 'CHO_DUYET' };
+    } } as unknown as ApiClient;
+    return { api, posts };
+  };
+  const req = { projectId: 'p', today: '2026-12-23', ngayCan: '2027-01-06', ghiChu: 'x', dong: [{ vatTuId: 'v', soLuong: '1' }] };
+
+  it.each([
+    ['NHAP', 'gd', ['gui', 'duyet']],
+    ['CHO_DUYET', 'gd', ['duyet']],
+    ['CHO_DUYET', null, []],
+    ['DA_DUYET', 'gd', []],
+  ] as const)('đề xuất đang %s (người duyệt: %s): chỉ làm bước còn thiếu, không lập thêm', async (trangThai, director, steps) => {
+    const { api, posts } = fake({ '/du-an/p/de-xuat-vat-tu': [{ id: 'cu', trangThai, ghiChu: 'x' }] });
+    expect(await addRequisition(api, { manager: 'cht', director }, req)).toBe(steps.length > 0);
+    expect(posts.map((p) => p.path)).toEqual(steps.map((s) => `/de-xuat-vat-tu/cu/${s}`));
+  });
+
+  const spec = { projectId: 'p', storeId: 'k', today: '2026-12-23', hanThanhToan: '2027-01-22', so: '1', kyHieu: 'A' };
+  const order = { id: 'd', thueSuatPhanVan: 800, dong: [{ id: 'l1', soLuong: '6', daNhan: '3', donGia: '100' }, { id: 'l2', soLuong: '4', daNhan: '0', donGia: '50' }] };
+
+  it('đã nhập kho mà chưa có hóa đơn: lập hóa đơn đúng số đã nhận, không nhập kho thêm', async () => {
+    const { api, posts } = fake({ '/du-an/p/hoa-don-nha-cung-cap': [], '/du-an/p/don-mua': [{ id: 'd', trangThai: 'DA_DUYET' }], '/don-mua/d': order });
+    expect(await addPendingInvoice(api, { keeper: 'tk', accountant: 'kt' }, spec)).toBe('THEM');
+    expect(posts.map((p) => p.path)).toEqual(['/du-an/p/hoa-don-nha-cung-cap']);
+    expect(posts[0]!.body.dong).toEqual([{ dongDonMuaId: 'l1', soLuong: '3', donGia: '100' }]);
+  });
+
+  it('đơn đã nhận hàng và đã có hóa đơn: bỏ qua', async () => {
+    const { api, posts } = fake({ '/du-an/p/hoa-don-nha-cung-cap': [{ trangThai: 'DA_DUYET', donMuaId: 'd' }], '/du-an/p/don-mua': [{ id: 'd', trangThai: 'DA_DUYET' }], '/don-mua/d': order });
+    expect(await addPendingInvoice(api, { keeper: 'tk', accountant: 'kt' }, spec)).toBe('KHONG');
+    expect(posts).toEqual([]);
   });
 });
 
