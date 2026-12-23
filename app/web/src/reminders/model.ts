@@ -94,7 +94,8 @@ export const KIND_LABELS: Record<ReminderKind, string> = {
  * Loại chỉ có ở hộp thông báo (không phải mục nhắc của trung tâm nhắc hạn, không có ô lọc). M32-15 (docs/67 mục 11 điểm 3): thông báo
  * "báo cáo" khoản đội trưởng tự quyết theo hạn mức tới Phòng Tổng hợp, PGĐ khu vực — chỉ để biết, không có trang nguồn.
  */
-export const NOTIFICATION_ONLY_LABELS: Record<string, string> = { TU_QUYET: 'Đội tự quyết' };
+// GY-0041: KET_QUA_DUYET — chứng từ của mình đã duyệt xong mọi cấp hoặc bị trả lại (thông báo cho người lập, người trình).
+export const NOTIFICATION_ONLY_LABELS: Record<string, string> = { TU_QUYET: 'Đội tự quyết', KET_QUA_DUYET: 'Kết quả duyệt' };
 export const kindLabel = (kind: string): string => KIND_LABELS[kind as ReminderKind] ?? NOTIFICATION_ONLY_LABELS[kind] ?? kind;
 
 /** Thứ tự loại ở ô lọc khi máy chủ (bản cũ) không trả `cacLoai`. */
@@ -107,7 +108,8 @@ export const KIND_ORDER = Object.keys(KIND_LABELS) as ReminderKind[];
  */
 export function sourcePath(loai: ReminderKind, id: string, duAnId?: string | null, khoa?: string): string | null {
   // M32-15: thông báo đội tự quyết chỉ để biết — mã là phiên duyệt, không có trang riêng.
-  if ((loai as string) === 'TU_QUYET') return null;
+  // GY-0041: thông báo kết quả duyệt — mã là phiên duyệt, không có trang riêng (nội dung đã ghi tên chứng từ).
+  if ((loai as string) === 'TU_QUYET' || (loai as string) === 'KET_QUA_DUYET') return null;
   if (loai === 'BAO_LANH') return 'bao-lanh';
   if (loai === 'NHAT_KY') return `nhat-ky/${id}`;
   if (loai === 'TON_TAI_NGHIEM_THU') return `nghiem-thu/${id}`;

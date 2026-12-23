@@ -45,6 +45,7 @@ import {
 } from './approval-calc.js';
 import { subjectEmployeeOf } from './approval-people.js';
 import { DOC_TYPE_DEFS, defaultPolicyFor, type DocInfo, type DocType } from './approval-doc-types.js';
+import { notifyApprovalResult } from './approval-result-notify.js';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any;
@@ -424,6 +425,8 @@ export async function decideApproval(db: Db, prisma: PrismaService, me: UserCont
   const checklistResult = branch && checklist.length ? checklist.map((c) => ({ ma: c.ma, ketQua: c.ketQua, ghiChu: c.ghiChu?.trim() || null })) : undefined;
   await db.approvalStep.create({ data: { requestId: r.id, projectId: r.projectId, level: level.cap, decision: input.decision, userId: me.userId, onBehalfOfId: step.onBehalfOfId, delegationId: capacity.delegation?.id ?? null, comment: input.comment?.trim() || null, decidedAt: now, ...(branch ? { branchCode: branch.ma } : {}), ...(checklistResult ? { checklistResult } : {}) } });
   await writeAudit(db, { entityType: 'ApprovalRequest', entityId: r.id, action: input.decision, projectId: r.projectId, userId: me.userId, before: { trangThai: r.status, cap: r.currentLevel }, after: { trangThai: data.status ?? r.status, cap: data.currentLevel === undefined ? r.currentLevel : data.currentLevel, thayCho: step.onBehalfOfId, uyQuyen: capacity.delegation?.id ?? null, ...(branch ? { nhanh: branch.ma, viecKiem: checklistResult ?? [] } : {}) } });
+  // GY-0041: phiên kết thúc (duyệt xong cấp cuối hoặc trả lại) thì báo người lập, người trình trong ứng dụng.
+  if (data.status === 'DA_DUYET' || data.status === 'TRA_LAI') await notifyApprovalResult(db, r, data.status, me.userId, input.comment, now);
   return db.approvalRequest.findUniqueOrThrow({ where: { id: r.id }, include: { steps: { orderBy: { decidedAt: 'asc' } } } }) as Promise<RequestRow>;
 }
 
