@@ -1,0 +1,9 @@
+{
+  "ma": "GY-0036",
+  "maTraLoi": "GY-0036-20261223-1239",
+  "noiBo": false,
+  "trangThai": "CHO_XAC_NHAN",
+  "mucUuTien": "P3",
+  "phienBanSua": "ef1151c",
+  "noiDung": "Anh đã xem video thứ hai. Các em đang mở mục Báo cáo → \"Báo cáo tuần của dự án\". Trang đó chỉ để xem và xuất Excel số liệu đã tổng hợp (có nút Xem, Xuất Excel, Lưu bản này), không có ô nhập khối lượng, nên không làm được mục 3. Ô nhập khối lượng nằm ở trang khác tên là \"Báo cáo tuần nhanh\".\n\nCác em làm lại như sau (đăng nhập kt.na01.gialap):\n1. Ở đầu trang, chọn dự án GLC-NA-01.\n2. Bấm nút \"Thêm\" ở góc phải thanh dưới cùng, trong nhóm \"Thi công\" bấm \"Báo cáo tuần nhanh\".\n3. Nếu đầu trang báo tuần này đã gửi và có nút \"Trả về nháp để sửa\" thì bấm, ghi lý do, bấm \"Xác nhận trả lại\". Nếu không có nút đó thì bấm \"Tuần sau\".\n4. Tìm hạng mục, nhập khối lượng tuần này, kéo xuống cuối bấm \"Lưu nháp\".\n\nNếu làm đúng các bước trên mà vẫn không nhập được, các em bấm \"Chưa ổn\" và quay lại màn hình \"Báo cáo tuần nhanh\" giúp anh."
+}
