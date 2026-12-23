@@ -4,14 +4,14 @@
   "loai": "LOI",
   "tieuDe": "Bài 13. Phiếu chuyển giao tài liệu cho bên ngoài- mục 1",
   "noiDung": "Ko tìm thấy ng để nhận phiếu\r\n\r\nĐiền gì nó cũng hiện ko tìm thấy ai",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "DA_DONG",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": "183c6f11",
   "soLanMoLai": 0,
   "lyDoMoLai": null,
-  "haiLong": null,
+  "haiLong": 5,
   "nguoiGui": {
     "hoTen": "Pháp chế giả lập",
     "vaiTro": [
