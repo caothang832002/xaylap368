@@ -1,5 +1,6 @@
 // M9-2 (docs/45 mục 2, 3): truy vấn dùng chung cho định mức vật tư. Mọi truy vấn nhận client đã gắn lớp lọc phạm vi dự án.
-import { confirmedQuantities, contractQuantities } from '../diary/diary-queries.js';
+import { confirmedQuantities, confirmedWorkLinesMany, contractQuantities } from '../diary/diary-queries.js';
+import { pickEffectiveVersion } from '../contracts/versioning.js';
 import { sumByLine } from '../diary/diary-progress.js';
 import { formatQuantity, parseQuantity } from '../money/money.js';
 import type { ScopedPrisma } from '../prisma/prisma.service.js';
@@ -146,12 +147,78 @@ export async function normCheck(db: ScopedPrisma, projectId: string, at: Date, l
 
 /** Bảng định mức – đã dùng – còn được dùng theo dòng BOQ của một hợp đồng tại ngày `at` (docs/45 mục 5). */
 export async function normComparison(db: ScopedPrisma, contract: { id: string; projectId: string }, at: Date) {
-  const setting = await normSetting(db, contract.projectId);
-  const { versionId, norms } = await normsAt(db, contract.id, at);
-  const boq = await contractQuantities(db, contract.id, at);
-  const done = sumByLine(await confirmedQuantities(db, contract.id, at));
-  const issued = await netIssued(db, contract.projectId, boq.lines.map((l) => l.lineKey), at);
-  const lineOf = new Map(boq.lines.map((l) => [l.lineKey, l]));
+  return (await normComparisons(db, [contract], at)).get(contract.id)!;
+}
+
+/**
+ * RS-2312c: như `normComparison` cho NHIỀU hợp đồng — ngưỡng, phiên bản, định mức, dòng BOQ, nhật ký đã xác nhận, phiếu xuất và phiếu
+ * hoàn đọc một lần cho cả danh sách rồi chia về từng hợp đồng, tính bằng đúng `comparisonFrom`. `normComparison` (một hợp đồng) đi qua
+ * hàm này nên hai đường cùng số. Phiên bản hiệu lực của BOQ chọn bằng `pickEffectiveVersion` như `contractQuantities`.
+ */
+export async function normComparisons(db: ScopedPrisma, contracts: readonly { id: string; projectId: string }[], at: Date) {
+  const out = new Map<string, Awaited<ReturnType<typeof comparisonFrom>>>();
+  if (!contracts.length) return out;
+  const contractIds = [...new Set(contracts.map((c) => c.id))];
+  const projectIds = [...new Set(contracts.map((c) => c.projectId))];
+  const settingOf = new Map((await db.stockNormSetting.findMany({ where: { projectId: { in: projectIds } } })).map((s) => [s.projectId, s]));
+  const versionsAll = await db.contractVersion.findMany({ where: { contractId: { in: contractIds }, status: 'HIEU_LUC', effectiveDate: { lte: at } } });
+  const versionsOf = new Map(contractIds.map((id) => [id, versionsAll.filter((v) => v.contractId === id)]));
+  const chainOf = new Map(contractIds.map((id) => [id, effectiveOrder(versionsOf.get(id)!).map((v) => v.id)]));
+  const normRowsAll = await normRows(db, [...new Set([...chainOf.values()].flat())]);
+  const boqVersionOf = new Map(contractIds.map((id) => [id, pickEffectiveVersion(versionsOf.get(id)!, at)]));
+  const boqVersionIds = [...new Set([...boqVersionOf.values()].flatMap((v) => (v ? [v.id] : [])))];
+  const boqAll = boqVersionIds.length ? await db.boqLine.findMany({ where: { versionId: { in: boqVersionIds } }, select: { versionId: true, lineKey: true, code: true, description: true, unit: true, quantity: true }, orderBy: { sortOrder: 'asc' } }) : [];
+  const doneOf = await confirmedWorkLinesMany(db, contractIds, at);
+  const linesOf = new Map(contractIds.map((id) => { const v = boqVersionOf.get(id); return [id, v ? boqAll.filter((l) => l.versionId === v.id).map((l) => ({ lineKey: l.lineKey, code: l.code, description: l.description, unit: l.unit, quantity: scaled(l.quantity) })) : []] as const; }));
+  const issuedOf = await netIssuedMany(db, contracts.map((c) => ({ key: c.id, projectId: c.projectId, lineKeys: linesOf.get(c.id)!.map((l) => l.lineKey) })), at);
+  for (const contract of contracts) {
+    const saved = settingOf.get(contract.projectId);
+    const setting: NormSetting = saved ? { warnBp: saved.warnBp, approveBp: saved.approveBp, basis: saved.basis, macDinh: false } : { ...DEFAULT_NORM_THRESHOLDS, basis: 'NHAT_KY_XAC_NHAN', macDinh: true };
+    const chain = chainOf.get(contract.id)!;
+    const chainSet = new Set(chain);
+    const norms = resolveNorms(chain, normRowsAll.filter((r) => chainSet.has(r.versionId)));
+    const done = sumByLine(doneOf.get(contract.id)!.map((l) => ({ lineKey: l.lineKey, quantity: l.quantity })));
+    out.set(contract.id, comparisonFrom(setting, chain.at(-1) ?? null, norms, linesOf.get(contract.id)!, done, issuedOf.get(contract.id)!));
+  }
+  return out;
+}
+
+/** Như `netIssued` cho nhiều nhóm (dự án, các dòng BOQ): phiếu xuất và phiếu hoàn đọc một lần, mỗi nhóm cộng đúng phần của mình. */
+async function netIssuedMany(db: ScopedPrisma, groups: readonly { key: string; projectId: string; lineKeys: readonly string[] }[], upTo: Date): Promise<Map<string, Map<string, bigint>>> {
+  const out = new Map<string, Map<string, bigint>>(groups.map((g) => [g.key, new Map()]));
+  const asked = groups.filter((g) => g.lineKeys.length);
+  if (!asked.length) return out;
+  const date = { date: { lte: upTo } };
+  const issues = await db.stockVoucherLine.findMany({
+    where: { projectId: { in: [...new Set(asked.map((g) => g.projectId))] }, boqLineKey: { in: [...new Set(asked.flatMap((g) => g.lineKeys))] }, voucher: { kind: 'PHIEU_XUAT', status: 'DA_GHI_SO', ...date } },
+    select: { id: true, projectId: true, boqLineKey: true, materialId: true, quantity: true },
+  });
+  const returns = issues.length
+    ? await db.stockVoucherLine.findMany({ where: { sourceLineId: { in: issues.map((l) => l.id) }, voucher: { kind: 'PHIEU_HOAN', status: 'DA_GHI_SO', ...date } }, select: { sourceLineId: true, quantity: true } })
+    : [];
+  for (const g of asked) {
+    const totals = out.get(g.key)!;
+    const keys = new Set(g.lineKeys);
+    const keyOfLine = new Map<string, string>();
+    for (const l of issues) {
+      if (l.projectId !== g.projectId || !keys.has(l.boqLineKey!)) continue;
+      const key = normKey(l.boqLineKey!, l.materialId);
+      keyOfLine.set(l.id, key);
+      totals.set(key, (totals.get(key) ?? 0n) + scaled(l.quantity));
+    }
+    for (const r of returns) {
+      const key = keyOfLine.get(r.sourceLineId!);
+      if (key !== undefined) totals.set(key, (totals.get(key) ?? 0n) - scaled(r.quantity));
+    }
+  }
+  return out;
+}
+
+type BoqLineQuantity = { lineKey: string; code: string | null; description: string; unit: string | null; quantity: bigint };
+
+/** Tính bảng so sánh từ dữ liệu đã nạp (không truy vấn). */
+function comparisonFrom(setting: NormSetting, versionId: string | null, norms: Awaited<ReturnType<typeof normsAt>>['norms'], lines: BoqLineQuantity[], done: Map<string, bigint>, issued: Map<string, bigint>) {
+  const lineOf = new Map(lines.map((l) => [l.lineKey, l]));
   const rows: (ComparisonRow & { hasNorm: boolean })[] = [];
   const seen = new Set<string>();
   for (const [key, norm] of norms) {
@@ -168,9 +235,9 @@ export async function normComparison(db: ScopedPrisma, contract: { id: string; p
     if (!line) continue;
     rows.push({ lineKey, materialId, rate: 0n, contractQuantity: line.quantity, doneQuantity: done.get(lineKey) ?? 0n, issued: quantity, demand: 0n, allowedToDate: 0n, allowed: 0n, remaining: 0n, level: 0, usageBp: null, hasNorm: false });
   }
-  const order = new Map(boq.lines.map((l, i) => [l.lineKey, i]));
+  const order = new Map(lines.map((l, i) => [l.lineKey, i]));
   rows.sort((a, b) => order.get(a.lineKey)! - order.get(b.lineKey)! || a.materialId.localeCompare(b.materialId));
-  return { setting, versionId, lines: boq.lines, rows };
+  return { setting, versionId, lines, rows };
 }
 
 /**

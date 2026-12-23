@@ -219,26 +219,45 @@ const SERIOUS = ['NGHIEM_TRONG', 'RAT_NGHIEM_TRONG'] as const;
  * Sự cố: chưa đóng = chưa ĐÓNG, chưa HỦY; nghiêm trọng = tai nạn lao động hoặc mức Nghiêm trọng, Rất nghiêm trọng, xảy ra trong số ngày xét.
  */
 export async function qualitySafetyInput(scoped: ScopedPrisma, me: UserContext, projectId: string, at: Date, cfg: HealthConfig): Promise<Pick<HealthInput, 'chatLuong' | 'anToan'>> {
+  return (await qualitySafetyInputs(scoped, me, [projectId], at, cfg)).get(projectId)!;
+}
+
+/**
+ * RS-2312c: như `qualitySafetyInput` cho nhiều dự án — đọc NCR và sự cố của cả danh sách một lần rồi đếm theo từng dự án bằng đúng các
+ * điều kiện trước đây (NCR mở: vấn đề hiện trường trạng thái MO, DA_SUA; quá hạn: MO và hạn trước ngày xem; sự cố mở: trạng thái mở, xảy ra
+ * đến hết ngày xem; nghiêm trọng: không hủy, xảy ra trong số ngày xét, là tai nạn lao động hoặc mức nghiêm trọng trở lên).
+ */
+export async function qualitySafetyInputs(scoped: ScopedPrisma, me: UserContext, projectIds: readonly string[], at: Date, cfg: HealthConfig): Promise<Map<string, Pick<HealthInput, 'chatLuong' | 'anToan'>>> {
   const internal = !me.external;
-  let chatLuong: HealthInput['chatLuong'] = null;
-  if (internal && can(me, 'CHAT_LUONG_XEM', projectId)) {
-    const [ncrMo, ncrQuaHan] = await Promise.all([
-      scoped.nonConformance.count({ where: { projectId, siteIssue: { status: { in: [...OPEN_NCR] } } } }),
-      scoped.nonConformance.count({ where: { projectId, siteIssue: { status: 'MO', dueDate: { lt: startOfDay(at) } } } }),
-    ]);
-    chatLuong = { ncrMo, ncrQuaHan };
+  const ids = [...new Set(projectIds)];
+  const qualityIds = internal ? ids.filter((id) => can(me, 'CHAT_LUONG_XEM', id)) : [];
+  const safetyIds = internal ? ids.filter((id) => can(me, 'AN_TOAN_XEM', id)) : [];
+  const day = startOfDay(at);
+  const since = new Date(day.getTime() - (cfg.anToan.soNgayXet - 1) * 86_400_000);
+  const end = new Date(day.getTime() + 86_400_000);
+  const ncrs = qualityIds.length ? await scoped.nonConformance.findMany({ where: { projectId: { in: qualityIds }, siteIssue: { status: { in: [...OPEN_NCR] } } }, select: { projectId: true, siteIssue: { select: { status: true, dueDate: true } } } }) : [];
+  // Mọi trạng thái mở đều khác HUY nên một lần đọc "không hủy, xảy ra trước hết ngày xem" đủ cho cả hai số.
+  const events = safetyIds.length ? await scoped.safetyEvent.findMany({ where: { projectId: { in: safetyIds }, status: { not: 'HUY' }, occurredAt: { lt: end } }, select: { projectId: true, status: true, occurredAt: true, kind: true, severity: true } }) : [];
+  const openEvent: readonly string[] = OPEN_EVENT;
+  const serious: readonly string[] = SERIOUS;
+  const out = new Map<string, Pick<HealthInput, 'chatLuong' | 'anToan'>>();
+  for (const id of ids) {
+    let chatLuong: HealthInput['chatLuong'] = null;
+    if (qualityIds.includes(id)) {
+      const own = ncrs.filter((n) => n.projectId === id);
+      chatLuong = { ncrMo: own.length, ncrQuaHan: own.filter((n) => n.siteIssue.status === 'MO' && n.siteIssue.dueDate < day).length };
+    }
+    let anToan: HealthInput['anToan'] = null;
+    if (safetyIds.includes(id)) {
+      const own = events.filter((e) => e.projectId === id);
+      anToan = {
+        suCoMo: own.filter((e) => openEvent.includes(e.status)).length,
+        suCoNghiemTrong: own.filter((e) => e.occurredAt >= since && (e.kind === 'TAI_NAN_LAO_DONG' || serious.includes(e.severity))).length,
+      };
+    }
+    out.set(id, { chatLuong, anToan });
   }
-  let anToan: HealthInput['anToan'] = null;
-  if (internal && can(me, 'AN_TOAN_XEM', projectId)) {
-    const since = new Date(startOfDay(at).getTime() - (cfg.anToan.soNgayXet - 1) * 86_400_000);
-    const end = new Date(startOfDay(at).getTime() + 86_400_000);
-    const [suCoMo, suCoNghiemTrong] = await Promise.all([
-      scoped.safetyEvent.count({ where: { projectId, status: { in: [...OPEN_EVENT] }, occurredAt: { lt: end } } }),
-      scoped.safetyEvent.count({ where: { projectId, status: { not: 'HUY' }, occurredAt: { gte: since, lt: end }, OR: [{ kind: 'TAI_NAN_LAO_DONG' }, { severity: { in: [...SERIOUS] } }] } }),
-    ]);
-    anToan = { suCoMo, suCoNghiemTrong };
-  }
-  return { chatLuong, anToan };
+  return out;
 }
 
 function startOfDay(d: Date): Date {

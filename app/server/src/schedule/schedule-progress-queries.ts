@@ -55,6 +55,18 @@ export async function scheduleProgress(prisma: PrismaService, scoped: ScopedPris
 }
 
 /**
+ * RS-2312c: tình hình thực hiện của NHIỀU bản tiến độ một lần (cách tính mặc định, như `scheduleProgress(prisma, scoped, schedule, at)`):
+ * nạp dữ liệu qua `loadScheduleInputs` một lần rồi tính từng bản bằng đúng `progressFrom`, nên số không lệch với khi xem một bản.
+ */
+export async function scheduleProgresses(prisma: PrismaService, scoped: ScopedPrisma, schedules: readonly ScheduleRow[], at: Date) {
+  const out = new Map<string, Awaited<ReturnType<typeof progressFrom>>>();
+  if (!schedules.length) return out;
+  const inputs = await loadScheduleInputs(prisma, scoped, schedules, at);
+  for (const schedule of schedules) out.set(schedule.id, await progressFrom(prisma, scoped, schedule, at, inputs.get(schedule.id)!));
+  return out;
+}
+
+/**
  * GL-8g (docs/48 mục 4.3): nạp dữ liệu tính tình hình của NHIỀU bản tiến độ một lần — mỗi bảng đọc một lần cho cả danh sách (không
  * truy vấn lặp theo từng bản tiến độ) rồi chia về từng bản. `scheduleProgress` (một bản) cũng nạp qua hàm này nên hai đường cùng số.
  * Nạp sẵn dòng của baseline ĐÃ DUYỆT mới nhất (baseline mặc định) và tên người chụp, người duyệt của nó.

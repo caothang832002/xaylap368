@@ -16,13 +16,13 @@ import { unitFilterProjects } from '../access/region-scope.js';
 import { BadRequestException, Body, Controller, Get, Put, Query } from '@nestjs/common';
 import { requirePermission } from '../common/guards.js';
 import { writeAudit } from '../common/audit.js';
-import { countHealth, HEALTH_SETTING_KEY, HealthConfigInput, defaultHealthConfig, loadHealthConfig, projectHealth, qualitySafetyInput, worstColor, type HealthConfig, type ProjectHealth } from './project-health.js';
+import { countHealth, HEALTH_SETTING_KEY, HealthConfigInput, defaultHealthConfig, loadHealthConfig, projectHealth, qualitySafetyInput, qualitySafetyInputs, worstColor, type HealthConfig, type ProjectHealth } from './project-health.js';
 import { canSeeContractPriceTotals, outputContextFor } from '../access/redaction.js';
 import { can, type UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
-import { loadLedger } from '../cashflow/cashflow-queries.js';
+import { loadLedgers, type Ledger } from '../cashflow/cashflow-queries.js';
 import { ownShare } from '../cashflow/debt-calc.js';
-import { cashflowConfig, contractDebt, jvMembersOf } from '../cashflow/debt-queries.js';
+import { cashflowConfig, contractDebts } from '../cashflow/debt-queries.js';
 import { parseInput, zDate, zUuid } from '../common/validation.js';
 import { pickEffectiveVersion, today } from '../contracts/versioning.js';
 import { confirmationDueDate } from '../diary/diary-progress.js';
@@ -30,15 +30,15 @@ import { selfShare } from '../jv/joint-venture.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { diaryConfirmDays, reminderThresholds } from '../reminders/reminders.controller.js';
 import { reminderLevel } from '../reminders/reminders.js';
-import { normComparison } from '../stock/norm-queries.js';
+import { normComparisons } from '../stock/norm-queries.js';
 import { AWAITING_DECISION_STATUSES } from '../changes/changes-calc.js';
 import { milestoneRows } from '../changes/milestone-queries.js';
 import { changeOverview, debtAfterCutoff, openingOverview, outstandingAdvance, overviewTotals, type OverviewRow } from './overview-calc.js';
 import { afterCutoff, openingBeforeVat, type OpeningBalance } from '../projects/opening-balance-calc.js';
 import type { Money } from '../money/money.js';
 import { loadApprovedOpenings, openingAllocated } from '../projects/opening-balances.controller.js';
-import { loadCostReport } from '../cost/cost-report-queries.js';
-import { activeScheduleProgress } from '../cost/progress-cost.js';
+import { loadCostReports } from '../cost/cost-report-queries.js';
+import { activeScheduleProgresses } from '../cost/progress-cost.js';
 import { buildOverviewMaterials } from './overview-materials.js';
 import { buildOverviewSupplement } from './overview-supplement.js';
 import { phaseCodeWhere } from '../projects/setup-queries.js';
@@ -48,7 +48,6 @@ import { invoicedTotalAsOf } from './invoices-as-of.js';
 import { projectProvince, rankProvinces } from './province-ranking.js';
 import { loadProvinceConfig } from '../projects/province-catalog.js';
 
-const OVERVIEW_CONCURRENCY = 4;
 const isoDay = (d: Date) => d.toISOString().slice(0, 10);
 
 /** M32-16e: phần số đầu kỳ đã cộng vào dòng dự án của tổng quan (null = không được xem số tiền hoặc chưa áp dụng). */
@@ -74,7 +73,31 @@ interface Settings {
   confirmDays: number;
 }
 
-type ProjectNumbers = { row: Awaited<ReturnType<OverviewController['projectRow']>>; den: ProjectHealth };
+/** Một dòng dự án của tổng quan (đã che theo quyền). */
+export type ProjectRow = OverviewRow & {
+  coLienDanh: boolean;
+  soHopDongGiaoThauBiChe: number;
+  soDauKy: OverviewOpening | null;
+  tienDoThucTePhanVan: number | null;
+  tienDoKeHoachPhanVan: number | null;
+  tienDoChenhLechPhanVan: number | null;
+  tienDoSoViecCham: number | null;
+  chiPhiThucHienPhanVan: number | null;
+  chiPhiMuc: 'VANG' | 'DO' | null;
+};
+type ProjectNumbers = { row: ProjectRow; den: ProjectHealth };
+
+/** Gom theo khóa, giữ thứ tự đọc. */
+function groupBy<T>(rows: readonly T[], key: (row: T) => string): Map<string, T[]> {
+  const out = new Map<string, T[]>();
+  for (const r of rows) {
+    const k = key(r);
+    const list = out.get(k);
+    if (list) list.push(r);
+    else out.set(k, [r]);
+  }
+  return out;
+}
 
 @Controller()
 export class OverviewController {
@@ -82,17 +105,19 @@ export class OverviewController {
 
   /**
    * Rà soát 23/12: mở Tổng quan, Điều hành là trình duyệt gọi cùng lúc GET /tong-quan và GET /tong-quan/den-suc-khoe, hai đường cùng tính lại số của từng
-   * dự án. Phần ĐANG TÍNH của cùng người (cùng quyền), cùng dự án, cùng ngày và cấu hình thì dùng chung; tính xong là bỏ nên không bao giờ trả số cũ.
+   * dự án. Phần ĐANG TÍNH của cùng người (cùng quyền), cùng danh sách dự án, cùng ngày và cấu hình thì dùng chung; tính xong là bỏ nên không bao giờ
+   * trả số cũ. RS-2312c: tính cả danh sách một lần (`projectRows`), không còn tính từng dự án.
    */
-  private readonly computing = new Map<string, Promise<ProjectNumbers>>();
+  private readonly computing = new Map<string, Promise<Map<string, ProjectNumbers>>>();
 
-  private projectNumbers(scoped: ScopedPrisma, me: UserContext, projectId: string, settings: Settings, healthConfig: HealthConfig): Promise<ProjectNumbers> {
-    const key = JSON.stringify([projectId, me, settings, healthConfig], (_k, v: unknown) => (typeof v === 'bigint' ? `${v}n` : v instanceof Set || v instanceof Map ? [...v] : v));
+  private projectNumbers(scoped: ScopedPrisma, me: UserContext, projectIds: readonly string[], settings: Settings, healthConfig: HealthConfig): Promise<Map<string, ProjectNumbers>> {
+    const key = JSON.stringify([[...projectIds].sort(), me, settings, healthConfig], (_k, v: unknown) => (typeof v === 'bigint' ? `${v}n` : v instanceof Set || v instanceof Map ? [...v] : v));
     const running = this.computing.get(key);
     if (running) return running;
     const work = (async () => {
-      const row = await this.projectRow(scoped, me, projectId, settings);
-      return { row, den: await this.health(scoped, me, projectId, row, settings.at, healthConfig) };
+      const rows = await this.projectRows(scoped, me, projectIds, settings);
+      const qs = await qualitySafetyInputs(scoped, me, projectIds, settings.at, healthConfig);
+      return new Map([...rows].map(([id, row]) => [id, { row, den: this.health(row, qs.get(id)!, healthConfig) }] as const));
     })();
     this.computing.set(key, work);
     const done = () => void this.computing.delete(key);
@@ -110,12 +135,12 @@ export class OverviewController {
     if (unitFilter.invalid) throw new BadRequestException('Mã khu vực, đội không hợp lệ.');
     const phaseWhere = await phaseCodeWhere(this.prisma, giaiDoan);
     const projects = await scoped.project.findMany({ where: unitFilter.ids ? { AND: [phaseWhere, { id: { in: [...unitFilter.ids] } }] } : phaseWhere, select: { id: true, code: true, name: true, location: true, provinceCode: true }, orderBy: { code: 'asc' } });
-    // GL-6b: với bộ công ty giả lập (20 dự án) tính tuần tự từng dự án chậm quá 2 giây — tính song song theo nhóm nhỏ (không
-    // vượt số kết nối của Prisma), giữ nguyên thứ tự dự án. Chỉ đọc nên chạy song song không đổi số nào.
+    // GL-6b đã tính song song từng dự án; RS-2312c gom mọi dự án vào một lần tính (mỗi bảng đọc một lần), giữ nguyên thứ tự dự án.
     const provinces = await loadProvinceConfig(this.prisma);
     const healthConfig = await loadHealthConfig(this.prisma);
-    const rows = await mapLimited(projects, OVERVIEW_CONCURRENCY, async (project) => {
-      const { row, den } = await this.projectNumbers(scoped, me, project.id, settings, healthConfig);
+    const numbers = await this.projectNumbers(scoped, me, projects.map((p) => p.id), settings, healthConfig);
+    const rows = projects.map((project) => {
+      const { row, den } = numbers.get(project.id)!;
       return { duAnId: project.id, ma: project.code, ten: project.name, ...projectProvince(provinces, project.provinceCode, project.location), ...row, den };
     });
     // GD-15: số dự án theo đèn tổng cho dải đèn đầu trang; từng tỉnh có số đèn và màu xấu nhất của các dự án trong tỉnh.
@@ -150,10 +175,8 @@ export class OverviewController {
     const scoped = this.prisma.forUser(me);
     const projects = await scoped.project.findMany({ where: duAnId ? { id: duAnId } : {}, select: { id: true, code: true, name: true }, orderBy: { code: 'asc' } });
     const healthConfig = await loadHealthConfig(this.prisma);
-    const rows = await mapLimited(projects, OVERVIEW_CONCURRENCY, async (project) => {
-      const { den } = await this.projectNumbers(scoped, me, project.id, settings, healthConfig);
-      return { duAnId: project.id, ma: project.code, ten: project.name, den };
-    });
+    const numbers = await this.projectNumbers(scoped, me, projects.map((p) => p.id), settings, healthConfig);
+    const rows = projects.map((project) => ({ duAnId: project.id, ma: project.code, ten: project.name, den: numbers.get(project.id)!.den }));
     return { ngay: settings.at, duAn: rows, demDen: countHealth(rows.map((r) => r.den.tong.mau)) };
   }
 
@@ -176,8 +199,7 @@ export class OverviewController {
   }
 
   /** GD-15: đèn của một dự án từ dòng tổng quan (đã che theo quyền) cộng số NCR, sự cố. */
-  private async health(scoped: ScopedPrisma, me: UserContext, projectId: string, row: Awaited<ReturnType<OverviewController['projectRow']>>, at: Date, cfg: HealthConfig): Promise<ProjectHealth> {
-    const qs = await qualitySafetyInput(scoped, me, projectId, at, cfg);
+  private health(row: ProjectRow, qs: Awaited<ReturnType<typeof qualitySafetyInput>>, cfg: HealthConfig): ProjectHealth {
     return projectHealth(
       {
         tienDo: { coTienDo: row.tienDoChenhLechPhanVan !== null, chenhLechPhanVan: row.tienDoChenhLechPhanVan, tyLeThucTePhanVan: row.tienDoThucTePhanVan, tyLeKeHoachPhanVan: row.tienDoKeHoachPhanVan, mocQuaHan: row.mocQuaHan },
@@ -226,132 +248,163 @@ export class OverviewController {
     return { ...base, daNghiemThu: accepted, daThu: add.daThu, noPhieuGia: unpaid, khongQuyDuocTruocThue: accepted === null };
   }
 
-  /** M12-7d: % tiến độ của bản đang dùng (null khi chưa có) và % thực hiện chi phí (null khi không được xem hoặc chưa có dự toán đã duyệt). */
-  private async progressAndCost(scoped: ScopedPrisma, me: UserContext, projectId: string, at: Date) {
-    const progress = await activeScheduleProgress(this.prisma, scoped, projectId, at);
-    let cost: { tyLe: number | null; muc: 'VANG' | 'DO' | null } | null = null;
-    if (can(me, 'CHI_PHI_XEM', projectId)) {
-      const { budget, report } = await loadCostReport(this.prisma, scoped, projectId, at, can(me, 'XEM_DON_GIA_GIAO_THAU', projectId));
-      if (budget) cost = { tyLe: report.tongHop.tyLeThucHienPhanVan, muc: report.tongHop.muc };
-    }
-    return {
-      tienDoThucTePhanVan: progress ? progress.tongHop.tyLeThucTePhanVan : null,
-      tienDoKeHoachPhanVan: progress ? progress.tongHop.tyLeKeHoachPhanVan : null,
-      tienDoChenhLechPhanVan: progress ? progress.tongHop.chenhLechPhanVan : null,
-      tienDoSoViecCham: progress ? progress.tongHop.soViecCham : null,
-      chiPhiThucHienPhanVan: cost ? cost.tyLe : null,
-      chiPhiMuc: cost ? cost.muc : null,
-    };
-  }
-
-  private async projectRow(scoped: ScopedPrisma, me: UserContext, projectId: string, s: Settings): Promise<OverviewRow & { coLienDanh: boolean; soHopDongGiaoThauBiChe: number; soDauKy: OverviewOpening | null } & Awaited<ReturnType<OverviewController['progressAndCost']>>> {
+  /**
+   * RS-2312c: số của NHIỀU dự án một lần. Trước đây mỗi dự án, mỗi hợp đồng đọc riêng từng bảng (khoảng 120 truy vấn một dự án, 1.800–2.600
+   * truy vấn cho bộ 20 dự án mỗi lần mở Tổng quan, Điều hành). Nay mỗi bảng đọc một lần cho cả danh sách rồi chia về từng dự án, từng
+   * hợp đồng; phần tính giữ nguyên từng dòng như trước (cùng hàm công nợ `contractDebts`, sổ `loadLedgers`, báo cáo chi phí `loadCostReports`,
+   * tiến độ `activeScheduleProgresses` — các hàm một hợp đồng, một dự án cũng đi qua đúng các hàm này) nên số không đổi.
+   */
+  private async projectRows(scoped: ScopedPrisma, me: UserContext, projectIds: readonly string[], s: Settings): Promise<Map<string, ProjectRow>> {
+    const result = new Map<string, ProjectRow>();
+    if (!projectIds.length) return result;
+    const ids = [...new Set(projectIds)];
     const out = outputContextFor(me);
-    const seesCash = can(me, 'DONG_TIEN_XEM', projectId);
-    const seesStock = can(me, 'KHO_XEM', projectId);
-    const contracts = await scoped.contract.findMany({ where: { projectId }, orderBy: { signedDate: 'asc' } });
-    const row: OverviewRow = {
-      giaTriHopDong368: 0n,
-      daNghiemThu368: seesCash ? 0n : null, daXuatHoaDon368: seesCash ? 0n : null, daThu368: seesCash ? 0n : null, conPhaiThu368: seesCash ? 0n : null, phaiThuQuaHan368: seesCash ? 0n : null,
-      conPhaiTra: seesCash ? 0n : null, phaiTraQuaHan: seesCash ? 0n : null,
-      tamUngNhanChuaThuHoi368: 0n, tamUngGiaoChuaThuHoi: 0n, phatSinhChoChapThuan: 0n,
-      soPhatSinhChoChapThuan: 0, giaHanChoChapThuan: 0, soNgayGiaHanChoChapThuan: 0, mocQuaHan: 0,
-      baoLanhSapHetHan: 0, baoLanhQuaHan: 0, nhatKyChoXacNhan: 0, nhatKyQuaHanXacNhan: 0,
-      vuotDinhMucCanhBao: seesStock ? 0 : null, vuotDinhMucCanDuyet: seesStock ? 0 : null,
-    };
-    let hasJv = false;
-    let hiddenSubcontracts = 0;
+    const viewDay = isoDay(s.at);
+    const contractsAll = await scoped.contract.findMany({ where: { projectId: { in: ids } }, orderBy: { signedDate: 'asc' } });
+    const contractsOf = groupBy(contractsAll, (c) => c.projectId);
     // M32-16e (docs/66 mục 7; docs/67 mục 4.5): số đầu kỳ ĐÃ DUYỆT — chứng từ phần mềm của hợp đồng nhận thầu có ngày ≤ ngày chốt đã nằm
     // trong số đầu kỳ nên không cộng nữa (cùng quy tắc với báo cáo TONG_HOP_SXKD_NAM); số đầu kỳ cộng vào khi ngày xem ≥ ngày chốt.
-    const opening = (await loadApprovedOpenings(scoped, [projectId])).get(projectId) ?? null;
-    const cutoff = opening?.cutoffIso ?? null;
-    // Issue #52 mục 03 (TQ-1 docs/46: `?ngay=` là xem TẠI một ngày): chỉ cộng nghiệm thu và tiền thu phát sinh đến hết ngày xem,
-    // và (khi có số đầu kỳ) sau ngày chốt. Trước đây chứng từ ghi sau ngày xem vẫn được cộng khi xem lại một ngày cũ.
-    // Ngày xem trước ngày chốt thì số đầu kỳ chưa cộng (openingOverview trả null) — khi đó chứng từ trước ngày chốt được cộng như
-    // dự án chưa có số đầu kỳ, để không mất phần đã phát sinh đến ngày xem.
-    const viewDay = isoDay(s.at);
-    const useOpening = cutoff !== null && viewDay >= cutoff;
-    const keep = (d: Date) => isoDay(d) <= viewDay && (!useOpening || afterCutoff(isoDay(d), cutoff));
+    const openings = await loadApprovedOpenings(scoped, ids);
+    const useOpeningOf = (projectId: string) => { const cutoff = openings.get(projectId)?.cutoffIso ?? null; return cutoff !== null && viewDay >= cutoff; };
+    const seesCashOf = new Map(ids.map((id) => [id, can(me, 'DONG_TIEN_XEM', id)] as const));
 
-    for (const contract of contracts) {
-      const advances = await scoped.advance.findMany({ where: { contractId: contract.id }, include: { disbursements: { select: { amount: true, status: true } }, recoveries: { select: { amount: true } } } });
-      const advanceBalance = advances.reduce((sum, a) => sum + outstandingAdvance(a), 0n);
-      if (contract.direction === 'GIAO_THAU') {
-        // Hợp đồng giao thầu: mọi số đều để lộ giá giao thầu, nên cần quyền xem đơn giá giao thầu (như báo cáo công nợ M5-2).
-        if (!canSeeContractPriceTotals(out, contract)) {
-          hiddenSubcontracts += 1;
+    // Chọn hợp đồng cần đọc từng nhóm số — đúng các nhánh của vòng tính bên dưới.
+    const visibleSub = contractsAll.filter((c) => c.direction === 'GIAO_THAU' && canSeeContractPriceTotals(out, c));
+    const main = contractsAll.filter((c) => c.direction !== 'GIAO_THAU');
+    const mainCash = main.filter((c) => seesCashOf.get(c.projectId));
+    const debtContracts = [...visibleSub.filter((c) => seesCashOf.get(c.projectId)), ...mainCash];
+    const allIds = contractsAll.map((c) => c.id);
+    const mainIdsAll = main.map((c) => c.id);
+    const advancesOf = groupBy(allIds.length ? await scoped.advance.findMany({ where: { contractId: { in: allIds } }, include: { disbursements: { select: { amount: true, status: true } }, recoveries: { select: { amount: true } } } }) : [], (a) => a.contractId);
+    const membersOf = groupBy(mainIdsAll.length ? await scoped.jvMember.findMany({ where: { contractId: { in: mainIdsAll } }, include: { partner: { select: { id: true, name: true, isInternal: true } } }, orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] }) : [], (m) => m.contractId);
+    const partyBIds = [...new Set(main.map((c) => c.partyBId))];
+    const partyBOf = new Map((partyBIds.length ? await this.prisma.partner.findMany({ where: { id: { in: partyBIds } }, select: { id: true, isInternal: true } }) : []).map((p) => [p.id, p]));
+    const versionsOf = groupBy(mainIdsAll.length ? await scoped.contractVersion.findMany({ where: { contractId: { in: mainIdsAll } } }) : [], (v) => v.contractId);
+    const mainCashIds = mainCash.map((c) => c.id);
+    const ledgers = mainCashIds.length ? await loadLedgers(scoped, mainCashIds) : new Map<string, Ledger>();
+    const eventsOf = groupBy(mainCashIds.length ? await scoped.acceptanceEvent.findMany({ where: { contractId: { in: mainCashIds }, supersededAt: null }, select: { contractId: true, amount: true, acceptedDate: true } }) : [], (e) => e.contractId);
+    const debts = await contractDebts(scoped, this.prisma, debtContracts, s.cashflow, s.at);
+    const openingCashIds = mainCash.filter((c) => useOpeningOf(c.projectId)).map((c) => c.id);
+    const periodDatesOf = groupBy(openingCashIds.length ? await scoped.paymentPeriod.findMany({ where: { contractId: { in: openingCashIds } }, select: { id: true, contractId: true, toDate: true } }) : [], (p) => p.contractId);
+    const guaranteesOf = groupBy(await scoped.guarantee.findMany({ where: { projectId: { in: ids }, status: 'HIEU_LUC' }, select: { projectId: true, expiryDate: true } }), (g) => g.projectId ?? '');
+    const waitingDiariesOf = groupBy(await scoped.siteDiary.findMany({ where: { projectId: { in: ids }, status: 'CHO_XAC_NHAN' }, select: { projectId: true, submittedAt: true } }), (d) => d.projectId);
+    const changesOf = groupBy(mainIdsAll.length ? await scoped.contractChange.findMany({ where: { projectId: { in: ids }, contractId: { in: mainIdsAll }, kind: { in: ['PHAT_SINH', 'GIA_HAN'] }, status: { in: [...AWAITING_DECISION_STATUSES] } }, select: { projectId: true, kind: true, proposedAmount: true, proposedDays: true } }) : [], (c) => c.projectId);
+    const milestonesOf = groupBy(await milestoneRows(scoped, { projectId: { in: ids } }, s.at), (m) => m.projectId);
+    const progressOf = await activeScheduleProgresses(this.prisma, scoped, ids, s.at);
+    const norms = await normComparisons(scoped, contractsAll.filter((c) => can(me, 'KHO_XEM', c.projectId)), s.at);
+    const costIds = ids.filter((id) => can(me, 'CHI_PHI_XEM', id));
+    const costs = costIds.length ? await loadCostReports(this.prisma, scoped, costIds, s.at, (id) => can(me, 'XEM_DON_GIA_GIAO_THAU', id)) : new Map<string, never>();
+
+    for (const projectId of ids) {
+      const seesCash = seesCashOf.get(projectId)!;
+      const seesStock = can(me, 'KHO_XEM', projectId);
+      const contracts = contractsOf.get(projectId) ?? [];
+      const row: OverviewRow = {
+        giaTriHopDong368: 0n,
+        daNghiemThu368: seesCash ? 0n : null, daXuatHoaDon368: seesCash ? 0n : null, daThu368: seesCash ? 0n : null, conPhaiThu368: seesCash ? 0n : null, phaiThuQuaHan368: seesCash ? 0n : null,
+        conPhaiTra: seesCash ? 0n : null, phaiTraQuaHan: seesCash ? 0n : null,
+        tamUngNhanChuaThuHoi368: 0n, tamUngGiaoChuaThuHoi: 0n, phatSinhChoChapThuan: 0n,
+        soPhatSinhChoChapThuan: 0, giaHanChoChapThuan: 0, soNgayGiaHanChoChapThuan: 0, mocQuaHan: 0,
+        baoLanhSapHetHan: 0, baoLanhQuaHan: 0, nhatKyChoXacNhan: 0, nhatKyQuaHanXacNhan: 0,
+        vuotDinhMucCanhBao: seesStock ? 0 : null, vuotDinhMucCanDuyet: seesStock ? 0 : null,
+      };
+      let hasJv = false;
+      let hiddenSubcontracts = 0;
+      const opening = openings.get(projectId) ?? null;
+      const cutoff = opening?.cutoffIso ?? null;
+      // Issue #52 mục 03 (TQ-1 docs/46: `?ngay=` là xem TẠI một ngày): chỉ cộng nghiệm thu và tiền thu phát sinh đến hết ngày xem,
+      // và (khi có số đầu kỳ) sau ngày chốt. Trước đây chứng từ ghi sau ngày xem vẫn được cộng khi xem lại một ngày cũ.
+      // Ngày xem trước ngày chốt thì số đầu kỳ chưa cộng (openingOverview trả null) — khi đó chứng từ trước ngày chốt được cộng như
+      // dự án chưa có số đầu kỳ, để không mất phần đã phát sinh đến ngày xem.
+      const useOpening = cutoff !== null && viewDay >= cutoff;
+      const keep = (d: Date) => isoDay(d) <= viewDay && (!useOpening || afterCutoff(isoDay(d), cutoff));
+
+      for (const contract of contracts) {
+        const advanceBalance = (advancesOf.get(contract.id) ?? []).reduce((sum, a) => sum + outstandingAdvance(a), 0n);
+        if (contract.direction === 'GIAO_THAU') {
+          // Hợp đồng giao thầu: mọi số đều để lộ giá giao thầu, nên cần quyền xem đơn giá giao thầu (như báo cáo công nợ M5-2).
+          if (!canSeeContractPriceTotals(out, contract)) {
+            hiddenSubcontracts += 1;
+            continue;
+          }
+          row.tamUngGiaoChuaThuHoi! += advanceBalance;
+          if (seesCash) {
+            const debt = debts.get(contract.id)!;
+            row.conPhaiTra! += debt.phan368.conLai;
+            row.phaiTraQuaHan! += debt.phan368.quaHan;
+          }
           continue;
         }
-        row.tamUngGiaoChuaThuHoi! += advanceBalance;
-        if (seesCash) {
-          const debt = await contractDebt(scoped, this.prisma, contract, s.cashflow, s.at);
-          row.conPhaiTra! += debt.phan368.conLai;
-          row.phaiTraQuaHan! += debt.phan368.quaHan;
+        const members = (membersOf.get(contract.id) ?? []).map((m) => ({ id: m.id, role: m.role, value: m.value, isInternal: m.partner.isInternal, partnerId: m.partner.id, name: m.partner.name }));
+        const share = { direction: 'NHAN_THAU' as const, partyBIsInternal: partyBOf.get(contract.partyBId)?.isInternal ?? false, members };
+        const own = (amount: bigint) => ownShare(amount, share, null);
+        if (members.length > 0) hasJv = true;
+        // Giá trị hợp đồng: trần hôm nay (phiên bản hiệu lực tại ngày xét), chưa có phiên bản hiệu lực thì giá trị ban đầu — như báo cáo giá trị của M1.
+        row.giaTriHopDong368 += selfShare(pickEffectiveVersion(versionsOf.get(contract.id) ?? [], s.at)?.value ?? contract.value, members, share.partyBIsInternal);
+        row.tamUngNhanChuaThuHoi368 += own(advanceBalance);
+        if (!seesCash) continue;
+        // Ba mốc của M5 (docs/44): đã nghiệm thu – đã xuất hóa đơn – đã thu, cùng cách lấy số với API tổng hợp dòng tiền của hợp đồng.
+        const ledger = ledgers.get(contract.id)!;
+        const events = eventsOf.get(contract.id) ?? [];
+        row.daNghiemThu368! += own(events.filter((e) => keep(e.acceptedDate)).reduce((sum, e) => sum + e.amount, 0n));
+        // Issue #52 X09: chỉ hóa đơn đã lập đến hết ngày xem, trạng thái như tại ngày đó (invoices-as-of.ts).
+        row.daXuatHoaDon368! += own(invoicedTotalAsOf(ledger.invoices, viewDay));
+        row.daThu368! += own(ledger.liveEntries.filter((e) => keep(e.date)).reduce((sum, e) => sum + e.amount, 0n));
+        const debt = debts.get(contract.id)!;
+        if (!useOpening) {
+          row.conPhaiThu368! += debt.phan368.conLai;
+          row.phaiThuQuaHan368! += debt.phan368.quaHan;
+        } else if (cutoff !== null) {
+          // Kỳ thanh toán xếp theo ngày cuối kỳ (như doanh thu của TONG_HOP_SXKD_NAM), hóa đơn chưa gắn kỳ theo ngày hóa đơn.
+          const periodDates = periodDatesOf.get(contract.id) ?? [];
+          const dateOf = new Map<string, string>([...periodDates.map((p) => [p.id, isoDay(p.toDate)] as const), ...ledger.invoices.map((i) => [i.id, isoDay(i.date)] as const)]);
+          const after = debtAfterCutoff(debt.khoan, dateOf, cutoff);
+          row.conPhaiThu368! += after.conLai368;
+          row.phaiThuQuaHan368! += after.quaHan368;
         }
-        continue;
       }
-      const members = await jvMembersOf(scoped, contract.id);
-      const partyB = await this.prisma.partner.findUnique({ where: { id: contract.partyBId }, select: { isInternal: true } });
-      const share = { direction: 'NHAN_THAU' as const, partyBIsInternal: partyB?.isInternal ?? false, members };
-      const own = (amount: bigint) => ownShare(amount, share, null);
-      if (members.length > 0) hasJv = true;
-      // Giá trị hợp đồng: trần hôm nay (phiên bản hiệu lực tại ngày xét), chưa có phiên bản hiệu lực thì giá trị ban đầu — như báo cáo giá trị của M1.
-      const versions = await scoped.contractVersion.findMany({ where: { contractId: contract.id } });
-      row.giaTriHopDong368 += selfShare(pickEffectiveVersion(versions, s.at)?.value ?? contract.value, members, share.partyBIsInternal);
-      row.tamUngNhanChuaThuHoi368 += own(advanceBalance);
-      if (!seesCash) continue;
-      // Ba mốc của M5 (docs/44): đã nghiệm thu – đã xuất hóa đơn – đã thu, cùng cách lấy số với API tổng hợp dòng tiền của hợp đồng.
-      const ledger = await loadLedger(scoped, contract.id);
-      const events = await scoped.acceptanceEvent.findMany({ where: { contractId: contract.id, supersededAt: null }, select: { amount: true, acceptedDate: true } });
-      row.daNghiemThu368! += own(events.filter((e) => keep(e.acceptedDate)).reduce((sum, e) => sum + e.amount, 0n));
-      // Issue #52 X09: chỉ hóa đơn đã lập đến hết ngày xem, trạng thái như tại ngày đó (invoices-as-of.ts).
-      row.daXuatHoaDon368! += own(invoicedTotalAsOf(ledger.invoices, viewDay));
-      row.daThu368! += own(ledger.liveEntries.filter((e) => keep(e.date)).reduce((sum, e) => sum + e.amount, 0n));
-      const debt = await contractDebt(scoped, this.prisma, contract, s.cashflow, s.at);
-      if (!useOpening) {
-        row.conPhaiThu368! += debt.phan368.conLai;
-        row.phaiThuQuaHan368! += debt.phan368.quaHan;
-      } else if (cutoff !== null) {
-        // Kỳ thanh toán xếp theo ngày cuối kỳ (như doanh thu của TONG_HOP_SXKD_NAM), hóa đơn chưa gắn kỳ theo ngày hóa đơn.
-        const periodDates = await scoped.paymentPeriod.findMany({ where: { contractId: contract.id }, select: { id: true, toDate: true } });
-        const dateOf = new Map<string, string>([...periodDates.map((p) => [p.id, isoDay(p.toDate)] as const), ...ledger.invoices.map((i) => [i.id, isoDay(i.date)] as const)]);
-        const after = debtAfterCutoff(debt.khoan, dateOf, cutoff);
-        row.conPhaiThu368! += after.conLai368;
-        row.phaiThuQuaHan368! += after.quaHan368;
+      const soDauKy = opening ? await this.addOpening(scoped, row, opening, contracts, seesCash, s.at) : null;
+      // Còn hợp đồng giao thầu bị che: không trả số thiếu (dễ bị hiểu là số đủ) — trả null cho các số của giao thầu.
+      if (hiddenSubcontracts > 0) {
+        row.tamUngGiaoChuaThuHoi = null;
+        row.conPhaiTra = null;
+        row.phaiTraQuaHan = null;
       }
-    }
-    const soDauKy = opening ? await this.addOpening(scoped, row, opening, contracts, seesCash, s.at) : null;
-    // Còn hợp đồng giao thầu bị che: không trả số thiếu (dễ bị hiểu là số đủ) — trả null cho các số của giao thầu.
-    if (hiddenSubcontracts > 0) {
-      row.tamUngGiaoChuaThuHoi = null;
-      row.conPhaiTra = null;
-      row.phaiTraQuaHan = null;
-    }
 
-    // Bảo lãnh còn hiệu lực trên sổ: đến mốc nhắc (sắp hết hạn) hoặc đã quá ngày hết hạn — cùng mốc với bảng nhắc hạn.
-    const guarantees = await scoped.guarantee.findMany({ where: { projectId, status: 'HIEU_LUC' }, select: { expiryDate: true } });
-    for (const g of guarantees) {
-      const level = reminderLevel(g.expiryDate, s.at, s.thresholds);
-      if (level?.kind === 'QUA_HAN') row.baoLanhQuaHan += 1;
-      else if (level) row.baoLanhSapHetHan += 1;
-    }
-    const waiting = await scoped.siteDiary.findMany({ where: { projectId, status: 'CHO_XAC_NHAN' }, select: { submittedAt: true } });
-    row.nhatKyChoXacNhan = waiting.length;
-    row.nhatKyQuaHanXacNhan = waiting.filter((d) => d.submittedAt && confirmationDueDate(d.submittedAt, s.at, s.confirmDays)).length;
-    if (seesStock) {
-      for (const contract of contracts) {
-        const { rows } = await normComparison(scoped, contract, s.at);
-        row.vuotDinhMucCanhBao! += rows.filter((r) => r.level === 1).length;
-        row.vuotDinhMucCanDuyet! += rows.filter((r) => r.level === 2).length;
+      // Bảo lãnh còn hiệu lực trên sổ: đến mốc nhắc (sắp hết hạn) hoặc đã quá ngày hết hạn — cùng mốc với bảng nhắc hạn.
+      for (const g of guaranteesOf.get(projectId) ?? []) {
+        const level = reminderLevel(g.expiryDate, s.at, s.thresholds);
+        if (level?.kind === 'QUA_HAN') row.baoLanhQuaHan += 1;
+        else if (level) row.baoLanhSapHetHan += 1;
       }
+      const waiting = waitingDiariesOf.get(projectId) ?? [];
+      row.nhatKyChoXacNhan = waiting.length;
+      row.nhatKyQuaHanXacNhan = waiting.filter((d) => d.submittedAt && confirmationDueDate(d.submittedAt, s.at, s.confirmDays)).length;
+      if (seesStock) {
+        for (const contract of contracts) {
+          const { rows } = norms.get(contract.id)!;
+          row.vuotDinhMucCanhBao! += rows.filter((r) => r.level === 1).length;
+          row.vuotDinhMucCanDuyet! += rows.filter((r) => r.level === 2).length;
+        }
+      }
+      // M11-7 (docs/47 mục 10): phát sinh, gia hạn đã trình chưa có quyết định của các hợp đồng NHẬN THẦU (368 đề nghị bên giao thầu) —
+      // cùng định nghĩa với ô số liệu của sổ thay đổi, nên bấm từ tổng quan ra sổ thay đổi thấy đúng số đó. Giá trị của hợp đồng nhận
+      // thầu không bị che. Mốc quá hạn: mọi mốc của dự án chưa đạt mà đã qua ngày hiện hành (như dòng nhắc MOC_HOP_DONG).
+      Object.assign(row, changeOverview(changesOf.get(projectId) ?? [], milestonesOf.get(projectId) ?? []));
+      // M12-7d: % tiến độ của bản đang dùng (null khi chưa có) và % thực hiện chi phí (null khi không được xem hoặc chưa có dự toán đã duyệt).
+      const progress = progressOf.get(projectId) ?? null;
+      const costReport = costs.get(projectId);
+      const cost = costReport?.budget ? { tyLe: costReport.report.tongHop.tyLeThucHienPhanVan, muc: costReport.report.tongHop.muc } : null;
+      result.set(projectId, {
+        ...row, coLienDanh: hasJv, soHopDongGiaoThauBiChe: hiddenSubcontracts, soDauKy,
+        tienDoThucTePhanVan: progress ? progress.tongHop.tyLeThucTePhanVan : null,
+        tienDoKeHoachPhanVan: progress ? progress.tongHop.tyLeKeHoachPhanVan : null,
+        tienDoChenhLechPhanVan: progress ? progress.tongHop.chenhLechPhanVan : null,
+        tienDoSoViecCham: progress ? progress.tongHop.soViecCham : null,
+        chiPhiThucHienPhanVan: cost ? cost.tyLe : null,
+        chiPhiMuc: cost ? cost.muc : null,
+      });
     }
-    // M11-7 (docs/47 mục 10): phát sinh, gia hạn đã trình chưa có quyết định của các hợp đồng NHẬN THẦU (368 đề nghị bên giao thầu) —
-    // cùng định nghĩa với ô số liệu của sổ thay đổi, nên bấm từ tổng quan ra sổ thay đổi thấy đúng số đó. Giá trị của hợp đồng nhận
-    // thầu không bị che. Mốc quá hạn: mọi mốc của dự án chưa đạt mà đã qua ngày hiện hành (như dòng nhắc MOC_HOP_DONG).
-    const mainIds = contracts.filter((c) => c.direction === 'NHAN_THAU').map((c) => c.id);
-    const waitingChanges = mainIds.length
-      ? await scoped.contractChange.findMany({ where: { projectId, contractId: { in: mainIds }, kind: { in: ['PHAT_SINH', 'GIA_HAN'] }, status: { in: [...AWAITING_DECISION_STATUSES] } }, select: { kind: true, proposedAmount: true, proposedDays: true } })
-      : [];
-    Object.assign(row, changeOverview(waitingChanges, await milestoneRows(scoped, { projectId: { in: [projectId] } }, s.at)));
-    return { ...row, coLienDanh: hasJv, soHopDongGiaoThauBiChe: hiddenSubcontracts, soDauKy, ...(await this.progressAndCost(scoped, me, projectId, s.at)) };
+    return result;
   }
 }
