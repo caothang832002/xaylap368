@@ -1,14 +1,14 @@
 {
   "ma": "GY-0036",
-  "canTraLoi": true,
+  "canTraLoi": false,
   "loai": "LOI",
   "tieuDe": "Bài 10. Báo cáo tuần nhanh trên điện thoại",
   "noiDung": "Chỗ  nhập khối lượng\r\ntuần này  thì ko cho nhập",
-  "trangThai": "MO_LAI",
+  "trangThai": "CHO_XAC_NHAN",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
-  "phienBanSua": "ef1151c6",
+  "phienBanSua": "ef1151c",
   "soLanMoLai": 1,
   "lyDoMoLai": "Mục số 3 ko test đc\nThiếu chức năng",
   "haiLong": null,
@@ -67,6 +67,22 @@
           "tep": "tep/e83b94b1-1798000726843_2291868637295223352_g531958728530072983.mp4"
         }
       ]
+    },
+    {
+      "luc": "2026-12-23T05:41:05.324Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": true,
+      "noiDung": "Ghi chú cho anh Cao Thắng: lần mở lại này không phải lỗi mới. Video cho thấy người thử vào nhầm Báo cáo → Báo cáo tuần của dự án (trang chỉ xem, mã TUAN_DU_AN) thay vì Thêm → Báo cáo tuần nhanh. Bản sửa ef1151c vẫn giữ nguyên. Nếu nhiều người tìm nhầm, anh cân nhắc thêm lối tắt từ trang Báo cáo tuần của dự án sang Báo cáo tuần nhanh (đề xuất, chưa làm).",
+      "tep": []
+    },
+    {
+      "luc": "2026-12-23T05:41:05.417Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Anh đã xem video thứ hai. Các em đang mở mục Báo cáo → \"Báo cáo tuần của dự án\". Trang đó chỉ để xem và xuất Excel số liệu đã tổng hợp (có nút Xem, Xuất Excel, Lưu bản này), không có ô nhập khối lượng, nên không làm được mục 3. Ô nhập khối lượng nằm ở trang khác tên là \"Báo cáo tuần nhanh\".\n\nCác em làm lại như sau (đăng nhập kt.na01.gialap):\n1. Ở đầu trang, chọn dự án GLC-NA-01.\n2. Bấm nút \"Thêm\" ở góc phải thanh dưới cùng, trong nhóm \"Thi công\" bấm \"Báo cáo tuần nhanh\".\n3. Nếu đầu trang báo tuần này đã gửi và có nút \"Trả về nháp để sửa\" thì bấm, ghi lý do, bấm \"Xác nhận trả lại\". Nếu không có nút đó thì bấm \"Tuần sau\".\n4. Tìm hạng mục, nhập khối lượng tuần này, kéo xuống cuối bấm \"Lưu nháp\".\n\nNếu làm đúng các bước trên mà vẫn không nhập được, các em bấm \"Chưa ổn\" và quay lại màn hình \"Báo cáo tuần nhanh\" giúp anh.",
+      "tep": []
     }
   ]
 }
