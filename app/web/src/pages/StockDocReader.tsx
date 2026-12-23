@@ -9,7 +9,7 @@ import { Camera, FileUp, ScanText } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { api } from '../api';
 import { AuthImage } from '../camera/AuthImage';
-import { ActionButton, errorText, Status, useLoad, type Loaded } from '../components/common';
+import { ActionButton, canDo, errorText, Status, useLoad, type Loaded, type Me } from '../components/common';
 import { Button, Card, CheckInput, DateInput, EmptyState, Notice, PagedDataTable, SelectInput, StatusBadge, TextArea, TextInput, type Column } from '../components/ui';
 import { flattenWbs, type WbsNode } from '../diary/model';
 import { href } from '../router';
@@ -486,8 +486,24 @@ function ReviewBody({ projectId, detail, state }: { projectId: string; detail: D
 
 // ---------------------------------------------------------------- M22-9b: phiếu đề nghị vật tư
 
+/**
+ * Người xem được phần "Chụp phiếu đề nghị": quyền lập đề xuất vật tư hoặc quyền đọc phiếu ở dự án (cùng điều kiện với máy chủ,
+ * src/ai/document.controller.ts `requireReadPermission`). GY-0040: chỉ để không gọi ngầm hai lời gọi bị từ chối (403) với vai trò
+ * không có quyền, ví dụ đội trưởng; máy chủ vẫn là nơi quyết định.
+ */
+export function canSeeRequisitionScan(me: Me, projectId: string): boolean {
+  return canDo(me, 'VAT_TU_DE_XUAT', projectId) || canDo(me, 'DOC_PHIEU', projectId);
+}
+
 /** Thẻ Đề xuất: nút "Chụp phiếu đề nghị" (ẩn khi chưa đọc được) và các lần đọc phiếu đề nghị. Người không có quyền đọc thì không hiện gì. */
 export function RequisitionScanPanel({ projectId }: { projectId: string }) {
+  // GY-0040: chờ biết người dùng có quyền rồi mới gọi máy chủ.
+  const me = useLoad(() => api.get<Me>('/toi'), []);
+  if (!me.data || !canSeeRequisitionScan(me.data, projectId)) return null;
+  return <RequisitionScanPanelBody projectId={projectId} />;
+}
+
+function RequisitionScanPanelBody({ projectId }: { projectId: string }) {
   const available = useLoad(() => api.get<DocAvailability>(`/du-an/${projectId}/doc-phieu/kha-dung?loai=${REQUISITION_KIND}`).catch(() => null), [projectId]);
   const list = useLoad(() => api.get<DocListRow[]>(`/du-an/${projectId}/doc-phieu?loai=${REQUISITION_KIND}`).catch(() => [] as DocListRow[]), [projectId]);
   const a = available.data;
