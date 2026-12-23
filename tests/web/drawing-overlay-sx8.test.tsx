@@ -7,6 +7,8 @@ import { DrawingsTab } from '../../app/web/src/pages/DossierPage';
 import { DrawingMarkup, DrawingOverlayCompare } from '../../app/web/src/pages/DrawingOverlay';
 import { mockServer, type Handler } from './helpers';
 
+vi.mock('../../app/web/src/pages/PdfPageCanvas', () => ({ PdfPageCanvas: ({ path, label }: { path: string; label: string }) => <div role="img" aria-label={label} data-duong-dan={path} /> }));
+
 const REVS = [
   { id: 'r1', thuTu: 1, kyHieu: 'A', trangThai: 'DA_DUYET' },
   { id: 'r2', thuTu: 2, kyHieu: 'B', trangThai: 'DA_DUYET' },
@@ -88,6 +90,27 @@ describe('SX-8: tô chỗ khác', () => {
     expect(screen.getByRole('img', { name: 'Dời: M200' })).toBeInTheDocument();
     expect(screen.getByText(/Tệp gốc không bị sửa/)).toBeInTheDocument();
     expect(server.calls.filter((call) => call.url.includes('so-sanh-pdf'))).toHaveLength(1);
+  });
+
+  it('GY-0033: các ô tô màu nằm trên hình bản vẽ mới; đổi được sang bản cũ để xem chữ đã mất', async () => {
+    mockServer({
+      '/api/ban-ve/bv1/so-sanh-pdf': {
+        phienA: { id: 'r1', kyHieu: 'A', tepId: 'f1', tenTep: 'a.pdf' },
+        phienB: { id: 'r2', kyHieu: 'B', tepId: 'f2', tenTep: 'b.pdf' },
+        coLopChu: true,
+        ghiChu: 'Thêm 0 chỗ, mất 1 chỗ, dời 0 chỗ. Tệp gốc không bị sửa.',
+        tomTat: { them: 0, mat: 1, doi: 0 },
+        trang: [{ soTrang: 1, rong: 595, cao: 842, vung: [{ loai: 'MAT', chu: 'COT CU', xPhanVan: 2000, yPhanVan: 1500, rongPhanVan: 400, caoPhanVan: 200, tuXPhanVan: null, tuYPhanVan: null }] }],
+      },
+    });
+    render(<DrawingOverlayCompare drawingId="bv1" revisions={REVS} />);
+    open();
+    fireEvent.click(screen.getByRole('button', { name: 'Tô chỗ khác' }));
+    expect(await screen.findByRole('img', { name: 'Hình bản vẽ phiên bản B, trang 1' })).toHaveAttribute('data-duong-dan', '/ban-ve/phien-ban/r2/tep/f2/xem');
+    expect(screen.queryByRole('img', { name: 'Mất: COT CU' })).toBeNull(); // chữ đã mất chỉ tô trên bản cũ
+    fireEvent.click(screen.getByRole('button', { name: 'Bản cũ (A): chỗ đã mất' }));
+    expect(screen.getByRole('img', { name: 'Hình bản vẽ phiên bản A, trang 1' })).toHaveAttribute('data-duong-dan', '/ban-ve/phien-ban/r1/tep/f1/xem');
+    expect(screen.getByRole('img', { name: 'Mất: COT CU' })).toBeInTheDocument();
   });
 
   it('không có lớp chữ thì hiện cảnh báo của máy chủ', async () => {

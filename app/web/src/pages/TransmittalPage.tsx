@@ -83,7 +83,7 @@ export function CreateTransmittalDialog({ initial = [], maxDays, onClose, onDone
             onClose();
           }}
         >
-          Lập phiếu và gửi
+          {picked.length > 0 ? `Lập phiếu và gửi (${picked.length} tài liệu)` : 'Lập phiếu và gửi'}
         </ActionButton>
       )}
     >
@@ -170,7 +170,7 @@ function TransmittalInfo({ row, showMaker }: { row: TransmittalDetail; showMaker
       <dt>Hạn xem</dt>
       <dd>{vnDateTime(row.hetHan)}</dd>
       <dt>Tải tệp</dt>
-      <dd>{row.choTai ? 'Được tải' : 'Chỉ xem trực tuyến'}</dd>
+      <dd>{row.choTai ? 'Được tải' : 'Chỉ xem trực tuyến (người gửi không chọn Cho tải tệp)'}</dd>
       <dt>Ghi chú</dt>
       <dd>{row.ghiChu || '—'}</dd>
       {row.daNhanLuc && (

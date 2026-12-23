@@ -53,6 +53,8 @@ export interface DrawingDiff {
   removed: number;
   moved: number;
   sizeDiffers: boolean;
+  /** GY-0033: số mảnh chữ có ở cả hai tệp. */
+  kept: number;
   pageCountA: number;
   pageCountB: number;
 }
@@ -191,12 +193,14 @@ export function compareDrawingPages(aPages: PdfPageBoxes[], bPages: PdfPageBoxes
   let moved = 0;
   let hasText = false;
   let anySize = false;
+  let textsB = 0;
   for (let index = 0; index < limit; index += 1) {
     const a = aPages[index];
     const b = bPages[index];
     if (a?.boxes.some((box) => normalizeDrawingText(box.text)) || b?.boxes.some((box) => normalizeDrawingText(box.text))) hasText = true;
     const differs = sizeDiffers(a, b);
     if (differs) anySize = true;
+    textsB += (b?.boxes ?? []).filter((box) => normalizeDrawingText(box.text)).length;
     let regions = comparePageBoxes(a?.boxes ?? [], b?.boxes ?? []);
     if (!a && b && regions.length === 0) regions = [fullPage('THEM', '(trang chỉ có ở phiên bản mới)')];
     if (a && !b && regions.length === 0) regions = [fullPage('MAT', '(trang chỉ có ở phiên bản cũ)')];
@@ -223,9 +227,16 @@ export function compareDrawingPages(aPages: PdfPageBoxes[], bPages: PdfPageBoxes
     removed,
     moved,
     sizeDiffers: anySize,
+    kept: Math.max(0, textsB - pages.reduce((sum, page) => sum + page.regions.filter((region) => region.kind === 'THEM').length, 0)),
     pageCountA: aPages.length,
     pageCountB: bPages.length,
   };
+}
+
+/** GY-0033: hai tệp khác hẳn nhau (giống dưới 5% số mảnh chữ, có từ 20 chỗ khác) thì nhiều khả năng là đính nhầm tệp. */
+export function unrelatedFiles(diff: DrawingDiff): boolean {
+  const changed = diff.added + diff.removed;
+  return changed >= 20 && diff.kept * 20 < diff.kept + changed;
 }
 
 export function comparisonNote(diff: DrawingDiff): string {
@@ -235,6 +246,7 @@ export function comparisonNote(diff: DrawingDiff): string {
   const parts: string[] = [];
   if (diff.added + diff.removed + diff.moved === 0) parts.push('Không thấy chữ khác giữa hai phiên bản. Nét vẽ không nằm trong lớp chữ thì không được tô.');
   else parts.push(`Thêm ${diff.added} chỗ, mất ${diff.removed} chỗ, dời ${diff.moved} chỗ.`);
+  if (unrelatedFiles(diff)) parts.push('Hai tệp gần như không có chữ nào giống nhau, có thể đã đính nhầm tệp không phải bản vẽ này.');
   if (diff.sizeDiffers) parts.push('Có trang khác khổ giấy; vị trí tính theo phần trăm từng trang.');
   if (diff.truncatedPages) parts.push(`Chỉ so ${MAX_COMPARE_PAGES} trang đầu.`);
   if (diff.pages.some((page) => page.truncated)) parts.push('Một trang có quá nhiều mảnh chữ, chỉ so phần đầu trang đó.');

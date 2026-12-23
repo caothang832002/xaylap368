@@ -19,6 +19,7 @@ import {
 import type { Catalog, Watchers } from '../dossier/drawing-catalog';
 import type { HistoryRow } from '../fieldwork/model';
 import { formatDate } from '../format';
+import { vnToday } from '../safety/model';
 import { TrailLink } from '../audit/TrailLink';
 import { href } from '../router';
 import { goTo } from './CreateForms';
@@ -711,7 +712,7 @@ function DrawingDetail({ id, projectId, onChange }: { id: string; projectId: str
           {d.phienBan.length === 0 && <p className="ui-chu-phu">Chưa có phiên bản nào. Thêm phiên bản thiết kế kèm tệp bản vẽ.</p>}
           <div className="ui-ds-the">
             {d.phienBan.map((r) => (
-              <RevisionCard key={r.id} projectId={projectId} rev={r} canEdit={canEdit} canApprove={canApprove} canMark={canMark} isMine={access.isMe(r.nguoiLapId)} onDone={done} />
+              <RevisionCard key={r.id} projectId={projectId} rev={r} approvers={d.goiYNguoiDuyet ?? []} canEdit={canEdit} canApprove={canApprove} canMark={canMark} isMine={access.isMe(r.nguoiLapId)} onDone={done} />
             ))}
           </div>
           <RevisionCompare revisions={d.phienBan.map((r) => ({ id: r.id, thuTu: r.thuTu, kyHieu: r.kyHieu, trangThai: r.trangThai }))} />
@@ -729,7 +730,7 @@ function DrawingDetail({ id, projectId, onChange }: { id: string; projectId: str
   );
 }
 
-function RevisionCard({ projectId, rev, canEdit, canApprove, canMark, isMine, onDone }: { projectId: string; rev: Revision; canEdit: boolean; canApprove: boolean; canMark: boolean; isMine: boolean; onDone: () => void }) {
+function RevisionCard({ projectId, rev, approvers, canEdit, canApprove, canMark, isMine, onDone }: { projectId: string; rev: Revision; approvers: string[]; canEdit: boolean; canApprove: boolean; canMark: boolean; isMine: boolean; onDone: () => void }) {
   const [form, setForm] = useState<ApproveForm>(EMPTY_APPROVE_FORM);
   const set = (change: Partial<ApproveForm>) => setForm((f) => ({ ...f, ...change }));
   const name = `${DRAWING_KIND_LABELS[rev.loai] ?? rev.loai} ${rev.kyHieu}`;
@@ -793,15 +794,16 @@ function RevisionCard({ projectId, rev, canEdit, canApprove, canMark, isMine, on
         ) : (
           <form onSubmit={(e) => e.preventDefault()}>
             <div className="ui-luoi-o">
-              <TextInput label={`Người hoặc đơn vị duyệt ${name}`} value={form.nguoiDuyet} onChange={(e) => set({ nguoiDuyet: e.target.value })} />
-              <TextInput label={`Số văn bản duyệt ${name}`} value={form.vanBanDuyet} onChange={(e) => set({ vanBanDuyet: e.target.value })} />
-              <DateInput label={`Ngày duyệt ${name}`} value={form.ngayDuyet} onChange={(e) => set({ ngayDuyet: e.target.value })} />
+              <TextInput label={`Người hoặc đơn vị duyệt ${name}`} value={form.nguoiDuyet} onChange={(e) => set({ nguoiDuyet: e.target.value })} list={approvers.length ? `goi-y-duyet-${rev.id}` : undefined} hint={approvers.length ? 'Chọn trong gợi ý hoặc ghi đủ họ tên, tên đơn vị.' : 'Ghi đủ họ tên hoặc tên đơn vị.'} />
+              {approvers.length > 0 && <datalist id={`goi-y-duyet-${rev.id}`}>{approvers.map((text) => <option key={text} value={text} />)}</datalist>}
+              <TextInput label={`Số văn bản duyệt ${name}`} value={form.vanBanDuyet} onChange={(e) => set({ vanBanDuyet: e.target.value })} hint="Cả số và ký hiệu, ví dụ 113/QĐ-BQLDA." />
+              <DateInput label={`Ngày duyệt ${name}`} value={form.ngayDuyet} onChange={(e) => set({ ngayDuyet: e.target.value })} max={vnToday()} hint="Không sau hôm nay." />
             </div>
             <div className="ui-thanh">
               <ActionButton action={async () => api.post(`/ban-ve/phien-ban/${rev.id}/duyet`, toApprovePayload(form))} onDone={onDone}>
                 Ghi nhận đã duyệt {name}
               </ActionButton>
-              <span className="ui-chu-phu ui-chu-nho">Ghi theo văn bản duyệt; cần có tệp bản vẽ trước.</span>
+              <span className="ui-chu-phu ui-chu-nho">Ghi đúng theo văn bản duyệt. Tên người ghi nhận và giờ ghi được lưu lại.</span>
             </div>
           </form>
         )

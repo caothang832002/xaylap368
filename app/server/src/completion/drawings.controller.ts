@@ -15,7 +15,9 @@ import { requirePermission } from '../common/guards.js';
 import { parseInput, zDate, zUuid } from '../common/validation.js';
 import { historyOf, projectOr404, ReasonInput, userNames, zOptionalText, zText } from '../fieldwork/fieldwork-queries.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
+import { vnDate } from '../work/work-calendar.js';
 import { DRAWING_ATTACHMENT } from './completion-queries.js';
+import { approvalProblem } from './drawing-approval.js';
 import { drawingConfig, drawingRecipients, recordRevisionNotices, USE_STATUS_LABELS } from './drawing-tracking.js';
 import { canAddRevision, CDE_SETTING_KEY, CDE_STATE_LABELS, CDE_STATES, cdeConfigFrom, cdeState, currentRevisions, DRAWING_KINDS, drawingUseStatus, selfApprovalBlocked, usableForConstruction, type CdeState } from './records-calc.js';
 import { RELEASE_VIEW_SETTING_KEY, releaseViewCheck, releaseViewConfigFrom } from './drawing-release-view.js';
@@ -135,6 +137,8 @@ export class DrawingsController {
     if (row.status !== 'NHAP') throw new ConflictException('Chỉ ghi nhận duyệt được phiên bản còn nháp.');
     if (selfApprovalBlocked(row.kind, row.createdById, me.userId)) throw new ForbiddenException('Người lập bản điều chỉnh, bản hoàn công không tự ghi nhận duyệt cho bản của mình (PL-07, IAM-02). Cần người khác có quyền ghi nhận.');
     const input = parseInput(ApproveInput, body);
+    const problem = approvalProblem(input, await this.knownApprovers(scoped, row.projectId), vnDate(new Date()));
+    if (problem) throw new BadRequestException(problem);
     // VC-1: 368 bật cấu hình thì phải qua Chia sẻ trước khi Phát hành.
     if (!row.sharedAt && cdeConfigFrom((await this.prisma.appSetting.findUnique({ where: { key: CDE_SETTING_KEY } }))?.value).batBuocChiaSeTruocPhatHanh) {
       throw new ConflictException('Phiên bản còn ở trạng thái Đang soạn. Theo cấu hình của công ty, phải chia sẻ để xem xét trước khi ghi nhận duyệt (Phát hành).');
@@ -230,6 +234,14 @@ export class DrawingsController {
     if (clash) throw new ConflictException(`Số hiệu bản vẽ "${input.soHieu}" đã có trong dự án.`);
   }
 
+  /** GY-0033: tên gợi ý cho ô người duyệt là các bên khai trong thông tin dự án (chủ đầu tư, ban quản lý, tư vấn giám sát). */
+  private async knownApprovers(scoped: ScopedPrisma, projectId: string): Promise<string[]> {
+    const project = await scoped.project.findUnique({ where: { id: projectId }, select: { investorId: true, pmuId: true, supervisorId: true } });
+    const ids = [project?.investorId, project?.pmuId, project?.supervisorId].filter((id): id is string => !!id);
+    const parties = ids.length ? await this.prisma.partner.findMany({ where: { id: { in: ids } }, select: { name: true }, orderBy: { name: 'asc' } }) : [];
+    return parties.map((party) => party.name);
+  }
+
   private async view(scoped: ScopedPrisma, me: UserContext, row: DrawingRow) {
     const names = await userNames(this.prisma, [row.createdById, ...row.revisions.flatMap((r) => [r.createdById, r.recordedById, r.sharedById])]);
     const name = (id: string | null) => (id ? (names.get(id) ?? null) : null);
@@ -253,6 +265,7 @@ export class DrawingsController {
         // VC-1: vòng đời bốn trạng thái và cờ "được dùng thi công" (chỉ bản Phát hành đang thi công).
         nguoiChiaSe: name(r.sharedById),
       })),
+      goiYNguoiDuyet: can(me, 'BAN_VE_DUYET', row.projectId) ? await this.knownApprovers(scoped, row.projectId) : [],
       lichSu: await historyOf(scoped, this.prisma, 'Drawing', row.id),
     };
   }

@@ -152,7 +152,7 @@ describe('VC-3b: phía nội bộ', () => {
     expect(picked).toHaveTextContent('Bản vẽ trụ T3');
 
     // Chưa chọn người nhận: báo lỗi, không gửi.
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Lập phiếu và gửi' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: /Lập phiếu và gửi/ }));
     expect(await within(dialog).findByText('Cần chọn tài khoản ngoài nhận phiếu.')).toBeInTheDocument();
     expect(server.calls.some((c) => c.method === 'POST')).toBe(false);
 
@@ -163,7 +163,7 @@ describe('VC-3b: phía nội bộ', () => {
     expect(within(dialog).getByText(/hồ sơ thiết kế phải đã Phát hành/)).toBeInTheDocument();
     fireEvent.change(within(dialog).getByLabelText(/Hạn xem tài liệu/), { target: { value: '2026-12-20' } });
     fireEvent.click(within(dialog).getByRole('checkbox', { name: /Cho tải tệp/ }));
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Lập phiếu và gửi' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: /Lập phiếu và gửi/ }));
     await waitFor(() => expect(window.location.hash).toBe('#/kho-ho-so/phieu-chuyen-giao/t7'));
     const post = server.calls.find((c) => c.method === 'POST');
     expect(JSON.parse(String(post!.body))).toEqual({ nguoiNhanId: 'u9', mucDich: 'DE_THI_CONG', taiLieuIds: ['d1'], choTai: true, hetHan: '2026-12-20T23:59:59+07:00' });

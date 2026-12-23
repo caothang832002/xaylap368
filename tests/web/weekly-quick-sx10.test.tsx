@@ -247,6 +247,23 @@ describe('SX-10: màn hình Báo cáo tuần nhanh', () => {
     expect(screen.getByRole('button', { name: /Lấy từ nhật ký/ })).toBeInTheDocument();
   });
 
+  it('GY-0036: báo cáo đã gửi thì nói rõ vì sao ô khối lượng khóa; người gửi trả được về nháp ngay ở đầu trang, người không có quyền thì không có nút', async () => {
+    stubMatchMedia(true);
+    const sentView: WeeklyQuickWeekView = { ...WEEK_VIEW, trangThai: 'DA_GUI', nguoiGui: 'Kỹ thuật giả lập', thaoTac: { luu: false, gui: false, xacNhan: false, traLai: true } };
+    mockServer({ '/api/du-an/p1/bao-cao-tuan-nhanh/tuan': sentView, '/api/du-an/p1/bao-cao-tuan-nhanh': [] });
+    const { unmount } = render(<WeeklyQuickReportPage projectId="p1" initialWeek="2026-W50" />);
+    expect(await screen.findByText('Báo cáo tuần này đã gửi (Kỹ thuật giả lập) nên các ô khối lượng đang khóa')).toBeInTheDocument();
+    expect(screen.getAllByLabelText(/Khối lượng tuần này/)[0]).toHaveAttribute('readonly');
+    fireEvent.click(screen.getByRole('button', { name: 'Trả về nháp để sửa' }));
+    expect(await screen.findByLabelText('Lý do trả lại')).toBeInTheDocument();
+    unmount();
+
+    mockServer({ '/api/du-an/p1/bao-cao-tuan-nhanh/tuan': { ...sentView, thaoTac: { ...sentView.thaoTac, traLai: false } }, '/api/du-an/p1/bao-cao-tuan-nhanh': [] });
+    render(<WeeklyQuickReportPage projectId="p1" initialWeek="2026-W50" />);
+    expect(await screen.findByText(/nhờ người gửi hoặc chỉ huy trưởng trả báo cáo về nháp/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Trả về nháp để sửa' })).toBeNull();
+  });
+
   it('người duyệt xác nhận hoặc trả lại có lý do qua hộp thoại; chuyển thẻ Lịch sử xem các tuần cũ', async () => {
     const submittedView: WeeklyQuickWeekView = {
       ...WEEK_VIEW,

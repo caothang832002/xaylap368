@@ -272,6 +272,8 @@ export interface DrawingHeader {
 export interface Drawing extends DrawingHeader {
   nguoiLap: string | null;
   phienBan: Revision[];
+  /** GY-0033: tên các bên của dự án, gợi ý cho ô người duyệt (chỉ người có quyền ghi nhận duyệt). */
+  goiYNguoiDuyet?: string[];
   lichSu: HistoryRow[];
 }
 

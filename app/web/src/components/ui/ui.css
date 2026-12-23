@@ -3842,6 +3842,27 @@ button.ui-bieu-do-vanh-muc:hover,
   overflow: hidden;
 }
 
+/* GY-0033: hình trang PDF nằm dưới các ô tô màu. Nền trắng ở cả giao diện tối vì PDF in trên giấy trắng. */
+.ui-ban-ve-nen {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: white;
+}
+
+.ui-ban-ve-nen[hidden] {
+  display: none;
+}
+
+.ui-ban-ve-nen-chu {
+  position: absolute;
+  top: var(--kc-2);
+  left: var(--kc-3);
+  margin: 0;
+  color: var(--chu-phu);
+}
+
 .ui-ban-ve-trang-trong {
   aspect-ratio: 297 / 210;
 }
@@ -3859,14 +3880,35 @@ button.ui-bieu-do-vanh-muc:hover,
   border: 2px solid var(--dat);
 }
 
+.ui-ban-ve-nen ~ .ui-ban-ve-vung-them {
+  background: color-mix(in srgb, var(--dat) 18%, transparent);
+  border: 0;
+  outline: 2px solid var(--dat);
+  outline-offset: 3px;
+}
+
 .ui-ban-ve-vung-mat {
   background: color-mix(in srgb, var(--loi) 35%, transparent);
   border: 2px solid var(--loi);
 }
 
+.ui-ban-ve-nen ~ .ui-ban-ve-vung-mat {
+  background: color-mix(in srgb, var(--loi) 18%, transparent);
+  border: 0;
+  outline: 2px solid var(--loi);
+  outline-offset: 3px;
+}
+
 .ui-ban-ve-vung-doi {
   background: color-mix(in srgb, var(--cho) 35%, transparent);
   border: 2px solid var(--cho);
+}
+
+.ui-ban-ve-nen ~ .ui-ban-ve-vung-doi {
+  background: color-mix(in srgb, var(--cho) 18%, transparent);
+  border: 0;
+  outline: 2px solid var(--cho);
+  outline-offset: 3px;
 }
 
 .ui-ban-ve-mau {

@@ -248,6 +248,10 @@ describe.skipIf(!hasDatabase)('M6-2: hồ sơ vật liệu, bản vẽ, gói xu�
     await upload(engineer, 'DrawingRevision', a.id, 'KC-T2-01-A.pdf');
     await post(engineer, `/ban-ve/phien-ban/${a.id}/duyet`, approval(), 403); // kỹ thuật hiện trường không có quyền ghi nhận duyệt
     await post(chief, `/ban-ve/phien-ban/${a.id}/duyet`, approval({ vanBanDuyet: ' ' }), 400);
+    // GY-0033: tên gõ bừa, số văn bản chỉ có số, ngày duyệt ở tương lai thì không nhận.
+    await post(chief, `/ban-ve/phien-ban/${a.id}/duyet`, approval({ nguoiDuyet: 'vtpp' }), 400);
+    await post(chief, `/ban-ve/phien-ban/${a.id}/duyet`, approval({ vanBanDuyet: '113' }), 400);
+    await post(chief, `/ban-ve/phien-ban/${a.id}/duyet`, approval({ ngayDuyet: new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10) }), 400);
     d = (await post(chief, `/ban-ve/phien-ban/${a.id}/duyet`, approval())) as Drawing;
     expect(revOf(d, 'A')).toMatchObject({ trangThai: 'DA_DUYET', laBanHienHanh: true, nguoiDuyet: 'Chủ đầu tư giả lập', vanBanDuyet: 'QĐ-01/2026 (giả lập)', soTep: 1 });
     expect(d).toMatchObject({ banHienHanh: { kyHieu: 'A', loai: 'THIET_KE' }, soBanChoDuyet: 0 });

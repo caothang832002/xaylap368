@@ -76,6 +76,13 @@ function forecastSummaryText(row: WeeklyQuickLineView): string {
   return FORECAST_STATUS_LABELS[row.trangThaiDuBao];
 }
 
+/** GY-0036: vì sao tuần này không nhập được khối lượng. */
+function lockedReason(view: WeeklyQuickWeekView): string {
+  if (view.trangThai === 'DA_GUI') return `Báo cáo tuần này đã gửi${view.nguoiGui ? ` (${view.nguoiGui})` : ''} nên các ô khối lượng đang khóa`;
+  if (view.trangThai === 'DA_XAC_NHAN') return `Báo cáo tuần này đã được xác nhận${view.nguoiXacNhan ? ` (${view.nguoiXacNhan})` : ''} nên các ô khối lượng đang khóa`;
+  return 'Bạn chỉ xem được báo cáo tuần này';
+}
+
 export function WeeklyQuickReportPage({ projectId, initialWeek }: { projectId: string; initialWeek: string | null }) {
   const narrow = useNarrow();
   const [tab, setTab] = useState<PageTab>('tuan');
@@ -221,6 +228,12 @@ export function WeeklyQuickReportPage({ projectId, initialWeek }: { projectId: s
     } finally {
       setBusy(false);
     }
+  };
+
+  const openReturn = () => {
+    setReturnError(null);
+    setReturnReason('');
+    setReturnOpen(true);
   };
 
   const submitReturn = async () => {
@@ -432,6 +445,18 @@ export function WeeklyQuickReportPage({ projectId, initialWeek }: { projectId: s
                   </div>
                 </div>
               </Card>
+
+              {/* GY-0036: báo cáo đã gửi thì khóa ô nhập. Nói rõ lý do ngay trên đầu, có nút mở lại cho người được phép. */}
+              {!editable && (
+                <Notice passive tone="cho" title={lockedReason(view)}>
+                  <p>{view.thaoTac.traLai ? 'Muốn sửa số liệu thì trả báo cáo về nháp, sửa xong gửi lại. Muốn nhập tuần khác thì bấm Tuần trước hoặc Tuần sau.' : 'Muốn sửa thì nhờ người gửi hoặc chỉ huy trưởng trả báo cáo về nháp.'}</p>
+                  {view.thaoTac.traLai && (
+                    <Button variant="phu" small disabled={busy} onClick={openReturn}>
+                      <RotateCcw size={16} aria-hidden="true" /> Trả về nháp để sửa
+                    </Button>
+                  )}
+                </Notice>
+              )}
 
               {view.lyDoTraLai && (
                 <Notice passive tone="loi" title="Lý do trả lại lần trước">
@@ -809,11 +834,7 @@ export function WeeklyQuickReportPage({ projectId, initialWeek }: { projectId: s
                     <Button
                       variant="nguy-hiem"
                       disabled={busy}
-                      onClick={() => {
-                        setReturnError(null);
-                        setReturnReason('');
-                        setReturnOpen(true);
-                      }}
+                      onClick={openReturn}
                     >
                       <RotateCcw size={16} aria-hidden="true" /> Trả lại về nháp
                     </Button>

@@ -4,13 +4,14 @@ import { useState } from 'react';
 import { api } from '../api';
 import { ActionButton, errorText, Status, useLoad } from '../components/common';
 import { Button, Card, DataTable, Dialog, Notice, SelectInput, TextArea, TextInput, type Column } from '../components/ui';
-import { type FileFlags } from '../dossier/drawing-catalog';
+import { type FileFlags, viewPath } from '../dossier/drawing-catalog';
 import {
   boxFromCorners, DIFF_LABELS, MARKUP_COLOR_CLASS, MARKUP_COLOR_LABELS, MARKUP_KIND_LABELS, markTooSmall, overlayPair, pageNumber, percentBox,
   type OverlayRevision,
 } from '../dossier/drawing-compare';
 import { pinBasisPoints } from '../dossier/drawing-pins';
 import { FileViewer } from './DrawingCatalog';
+import { PdfPageCanvas } from './PdfPageCanvas';
 
 interface DiffRegion {
   loai: string;
@@ -24,8 +25,8 @@ interface DiffRegion {
 }
 
 interface CompareResult {
-  phienA: { id: string; kyHieu: string; tenTep: string };
-  phienB: { id: string; kyHieu: string; tenTep: string };
+  phienA: { id: string; kyHieu: string; tepId?: string; tenTep: string };
+  phienB: { id: string; kyHieu: string; tepId?: string; tenTep: string };
   coLopChu: boolean;
   ghiChu: string;
   tomTat: { them: number; mat: number; doi: number };
@@ -60,6 +61,8 @@ export function DrawingOverlayCompare({ drawingId, revisions }: { drawingId: str
   const [right, setRight] = useState(pair?.[1] ?? '');
   const [open, setOpen] = useState(false);
   const [page, setPage] = useState(0);
+  // GY-0033: hình nền là trang của bản mới (thấy chỗ thêm) hoặc bản cũ (thấy chữ đã mất).
+  const [under, setUnder] = useState<'moi' | 'cu'>('moi');
   const [result, setResult] = useState<CompareResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -84,6 +87,9 @@ export function DrawingOverlayCompare({ drawingId, revisions }: { drawingId: str
     }
   };
   const sheet = result?.trang[page];
+  const shownRev = result ? (under === 'moi' ? result.phienB : result.phienA) : null;
+  // Có hình nền thì mỗi bên chỉ tô chỗ của bên đó: chữ mới không đè lên chữ cũ ở cùng vị trí.
+  const regionShown = (kind: string) => !shownRev?.tepId || (kind === 'MAT') === (under === 'cu');
   return (
     <details className="ui-the ui-gap-mo" onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary>So sánh chồng lớp (tô chỗ khác)</summary>
@@ -118,8 +124,13 @@ export function DrawingOverlayCompare({ drawingId, revisions }: { drawingId: str
               )}
               {sheet && (
                 <>
+                  <div className="ui-thanh" role="group" aria-label="Hình nền">
+                    <Button small variant={under === 'moi' ? 'chinh' : 'phu'} aria-pressed={under === 'moi'} onClick={() => setUnder('moi')}>{`Bản mới (${result.phienB.kyHieu}): chỗ thêm, dời`}</Button>
+                    <Button small variant={under === 'cu' ? 'chinh' : 'phu'} aria-pressed={under === 'cu'} onClick={() => setUnder('cu')}>{`Bản cũ (${result.phienA.kyHieu}): chỗ đã mất`}</Button>
+                  </div>
                   <div className="ui-ban-ve-trang" style={{ aspectRatio: `${Math.max(sheet.rong, 1)} / ${Math.max(sheet.cao, 1)}` }} aria-label={`Trang so sánh ${sheet.soTrang}`}>
-                    {sheet.vung.map((region, index) => (
+                    {shownRev?.tepId && <PdfPageCanvas path={viewPath(shownRev.id, shownRev.tepId)} page={sheet.soTrang} label={`Hình bản vẽ phiên bản ${shownRev.kyHieu}, trang ${sheet.soTrang}`} />}
+                    {sheet.vung.filter((region) => regionShown(region.loai)).map((region, index) => (
                       <div
                         key={`${region.loai}-${region.xPhanVan}-${region.yPhanVan}-${index}`}
                         className={`ui-ban-ve-vung ${REGION_CLASS[region.loai] ?? ''}`}
