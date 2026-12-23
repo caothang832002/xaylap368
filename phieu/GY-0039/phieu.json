@@ -8,7 +8,7 @@
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
-  "phienBanSua": "9df173b",
+  "phienBanSua": "55aeac0",
   "soLanMoLai": 0,
   "lyDoMoLai": null,
   "haiLong": null,
@@ -73,6 +73,14 @@
       "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
       "noiBo": false,
       "noiDung": "Chủ dự án đã duyệt ý của các em và phần mềm đã làm xong: mục nào các em ghim thì hiện ngay ở đầu nhóm \"Việc của bạn\" trên máy tính. Ghim lưu riêng theo từng tài khoản, tối đa 12 mục; trên điện thoại, thanh nút dưới cùng lấy 5 mục ghim sau cùng. Bản demo cập nhật trong khoảng 30 phút nữa.\n\nCách dùng:\n1. Bấm \"Tất cả chức năng\" ở cuối menu bên trái.\n2. Bấm biểu tượng đinh ghim cạnh mục hay dùng (rê chuột vào sẽ thấy chữ \"Ghim lên đầu Việc của bạn\").\n3. Bấm \"Chỉ hiện việc của bạn\" để về menu gọn: mục vừa ghim đứng đầu danh sách.\n4. Muốn bỏ thì bấm lại đinh ghim cạnh mục đó (chữ \"Bỏ ghim\").\n\nCác em dùng thử rồi xác nhận giúp anh nhé.",
+      "tep": []
+    },
+    {
+      "luc": "2026-12-23T19:11:03.943Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Ý ghim mục hay dùng của các em đã được duyệt, anh đã làm xong và đưa lên bản demo.\n\nGiờ ghim mục nào thì mục đó đứng đầu nhóm \"Việc của bạn\" ở menu bên trái, theo thứ tự các em ghim. Mỗi tài khoản có danh sách ghim riêng, tối đa 12 mục. Trên điện thoại, thanh nút dưới cùng lấy 5 mục ghim sau cùng.\n\nCách thử:\n1. Bấm Ctrl+F5 để tải lại trang.\n2. Bấm \"Tất cả chức năng\" ở cuối menu bên trái.\n3. Bấm nút hình đinh ghim cạnh mục các em hay dùng.\n4. Bấm \"Chỉ hiện việc của bạn\": mục vừa ghim nằm trên cùng. Bấm đinh ghim lần nữa để bỏ ghim.\n\nDanh sách ghim lưu trong trình duyệt của máy đang dùng, nên sang máy khác các em phải ghim lại. Thử xong các em bấm xác nhận giúp anh nhé.",
       "tep": []
     }
   ]
