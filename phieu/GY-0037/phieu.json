@@ -4,14 +4,14 @@
   "loai": "LOI",
   "tieuDe": "Bài 13. Phiếu chuyển giao tài liệu cho bên ngoài - mục 2",
   "noiDung": "Không có nút  Tải tài liệu\r\nVà cũng chỉ có 1 tài liệu chứ ko có 2",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "DA_DONG",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": "ef1151c6",
   "soLanMoLai": 0,
   "lyDoMoLai": null,
-  "haiLong": null,
+  "haiLong": 5,
   "nguoiGui": {
     "hoTen": "Pháp chế giả lập",
     "vaiTro": [
