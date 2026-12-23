@@ -1,7 +1,9 @@
 {
-  "xuatLuc": "2026-12-23T08:41:04.737Z",
+  "xuatLuc": "2026-12-23T08:56:04.331Z",
   "soPhieu": 24,
-  "canTraLoi": [],
+  "canTraLoi": [
+    "GY-0040"
+  ],
   "phieu": [
     {
       "ma": "GY-0001",
@@ -143,7 +145,7 @@
     },
     {
       "ma": "GY-0040",
-      "trangThai": "CHO_XAC_NHAN",
+      "trangThai": "MO_LAI",
       "loai": "LOI",
       "tieuDe": "Giờ không lập đc đơn mua"
     }

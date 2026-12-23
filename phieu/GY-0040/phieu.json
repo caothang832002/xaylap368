@@ -1,16 +1,16 @@
 {
   "ma": "GY-0040",
-  "canTraLoi": false,
+  "canTraLoi": true,
   "loai": "LOI",
   "tieuDe": "Giờ không lập đc đơn mua",
   "noiDung": "Giờ không lập đc đơn mua",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "MO_LAI",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": null,
-  "soLanMoLai": 0,
-  "lyDoMoLai": null,
+  "soLanMoLai": 1,
+  "lyDoMoLai": "1.\tNhờ anh nạp lại dữ liệu giả lập gốc trên [https://368.bonben.us](https://368.bonben.us) để em kiểm tra lại một lượt cuối cho sạch trước buổi demo. Qua mấy lượt thử vừa rồi, dữ liệu chờ duyệt mẫu đã dùng hết ở 5 chỗ:\n•\tGLC-NA-01 (Đơn mua): Các đơn DM-0001 → DM-0011 đã mua hết các dòng đề xuất vật tư đã duyệt, nên vào Lập đơn mua ở Bài 7 đang báo không còn dòng nào chưa mua để thử các mốc 10tr / 15tr / 20tr / 50tr.\n•\tGLC-NA-01 (Đối chiếu 3 chiều): Hết hóa đơn khớp ở trạng thái Chờ duyệt (hiện chỉ còn 1C26TAM số 0000500 và 1C26TCNA01 số 0000001).\n•\tGLC-NA-01 (Nhật ký): 3 ngày gần nhất (21/12–23/12) đều đã có nhật ký nên tạo mới bị chặn trùng (lỗi 409).\n•\tGLC-NA-04 (Đề xuất vật tư): DX-0001 → DX-0004 đã duyệt hết (lượt trước em thử duyệt một phần 460,607 → 230 thành công), không còn đề xuất Chờ duyệt.\n•\tGLC-NA-01 (Thanh toán): Kỳ 1 → Kỳ 4 đã chốt hết; đồng thời nạp lại cũng giúp dọn luôn dữ liệu thử phát sinh (các sổ nội bộ SO-BT, biên bản BGDD-0003, bản vẽ E1/E2-1139, các lần ghi thu 50tr trên GLC-NA-02).\n2.\tSẵn nhờ anh xem giúp em 2 điểm nghiệp vụ và 1 lỗi 403 nhỏ em gặp trong lúc kiểm tra:\n•\tBài 8g (GLC-TH-01): CHT duyệt thẻ chấm công thành công (mục Chưa có đơn giá = 0) nhưng Sổ chi phí vẫn giữ nguyên 145 dòng và tổng 41.622.351.675 đ — nhờ anh xem giúp do thẻ vừa duyệt có giờ/đơn giá bằng 0 hay chưa tự đẩy sang Sổ chi phí.\n•\tBài 8 mới (GL-CAU-01): Ghim lỗi Ảnh 360 giao cho antoan.tb.gialap xử lý và đóng bình thường, nhưng đăng nhập tài khoản đó vào mục Việc của tôi (#/cong-viec) thì không thấy hiện việc.\n•\tBài 7i (GLC-NA-01): Anh đã mở tab Đơn mua cho doitruong.1.gialap rồi, nhưng lúc vào màn hình này hệ thống vẫn gọi ngầm GET .../doc-phieu/kha-dung?loai=DE_NGHI_VAT_TU và báo lỗi 403 (2 lần) — nhờ anh ẩn bớt lời gọi này với vai trò Đội trưởng giúp em cho gọn.",
   "haiLong": null,
   "nguoiGui": {
     "hoTen": "Pháp chế giả lập",
@@ -59,6 +59,14 @@
       "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
       "noiBo": false,
       "noiDung": "Anh đã xem ảnh các em gửi. Đây không phải lỗi phần mềm: dòng chữ \"Không có dòng đề xuất đã duyệt nào còn chưa mua\" nghĩa là ở dự án GLC-NA-01, các dòng đề xuất vật tư đã duyệt đều đã được lập đơn mua hết số lượng. Đơn mua chỉ lập được theo đề xuất vật tư đã duyệt, nên cần có đề xuất mới.\n\nAnh là trợ lý AI nên không tạo thay dữ liệu trên máy chủ được (đề xuất vật tư, hóa đơn). Các em tự tạo theo các bước sau:\n1. Đăng nhập tài khoản có quyền lập đề xuất (ví dụ chỉ huy trưởng), vào dự án GLC-NA-01, mục \"Vật tư, kho\", thẻ \"Đề xuất\".\n2. Mở khung \"Lập đề xuất vật tư\", chọn vật tư, nhập số lượng, ngày cần (bấm \"Thêm dòng vật tư\" nếu cần nhiều dòng), rồi bấm \"Lưu nháp đề xuất\".\n3. Mở đề xuất vừa lưu, bấm \"Gửi duyệt\".\n4. Đăng nhập tài khoản giám đốc dự án (người duyệt, khác người lập), mở đề xuất đó, bấm \"Duyệt\".\n5. Quay lại thẻ \"Đơn mua\", khung \"Lập đơn mua\" sẽ hiện dòng vừa duyệt để lập đơn.\n\nHóa đơn chờ duyệt cho bài E2E-06: sau khi đơn mua được duyệt và nhập kho theo đơn mua (thẻ \"Nhập, xuất\"), các em vào thẻ \"Đối chiếu ba chiều\", khung \"Nhập hóa đơn nhà cung cấp\" để nhập hóa đơn khớp với đơn và phiếu nhập.",
+      "tep": []
+    },
+    {
+      "luc": "2026-12-23T08:43:53.320Z",
+      "tu": "NGUOI_GUI",
+      "nguoiViet": "Pháp chế giả lập",
+      "noiBo": false,
+      "noiDung": "Chưa ổn: 1.\tNhờ anh nạp lại dữ liệu giả lập gốc trên [https://368.bonben.us](https://368.bonben.us) để em kiểm tra lại một lượt cuối cho sạch trước buổi demo. Qua mấy lượt thử vừa rồi, dữ liệu chờ duyệt mẫu đã dùng hết ở 5 chỗ:\n•\tGLC-NA-01 (Đơn mua): Các đơn DM-0001 → DM-0011 đã mua hết các dòng đề xuất vật tư đã duyệt, nên vào Lập đơn mua ở Bài 7 đang báo không còn dòng nào chưa mua để thử các mốc 10tr / 15tr / 20tr / 50tr.\n•\tGLC-NA-01 (Đối chiếu 3 chiều): Hết hóa đơn khớp ở trạng thái Chờ duyệt (hiện chỉ còn 1C26TAM số 0000500 và 1C26TCNA01 số 0000001).\n•\tGLC-NA-01 (Nhật ký): 3 ngày gần nhất (21/12–23/12) đều đã có nhật ký nên tạo mới bị chặn trùng (lỗi 409).\n•\tGLC-NA-04 (Đề xuất vật tư): DX-0001 → DX-0004 đã duyệt hết (lượt trước em thử duyệt một phần 460,607 → 230 thành công), không còn đề xuất Chờ duyệt.\n•\tGLC-NA-01 (Thanh toán): Kỳ 1 → Kỳ 4 đã chốt hết; đồng thời nạp lại cũng giúp dọn luôn dữ liệu thử phát sinh (các sổ nội bộ SO-BT, biên bản BGDD-0003, bản vẽ E1/E2-1139, các lần ghi thu 50tr trên GLC-NA-02).\n2.\tSẵn nhờ anh xem giúp em 2 điểm nghiệp vụ và 1 lỗi 403 nhỏ em gặp trong lúc kiểm tra:\n•\tBài 8g (GLC-TH-01): CHT duyệt thẻ chấm công thành công (mục Chưa có đơn giá = 0) nhưng Sổ chi phí vẫn giữ nguyên 145 dòng và tổng 41.622.351.675 đ — nhờ anh xem giúp do thẻ vừa duyệt có giờ/đơn giá bằng 0 hay chưa tự đẩy sang Sổ chi phí.\n•\tBài 8 mới (GL-CAU-01): Ghim lỗi Ảnh 360 giao cho antoan.tb.gialap xử lý và đóng bình thường, nhưng đăng nhập tài khoản đó vào mục Việc của tôi (#/cong-viec) thì không thấy hiện việc.\n•\tBài 7i (GLC-NA-01): Anh đã mở tab Đơn mua cho doitruong.1.gialap rồi, nhưng lúc vào màn hình này hệ thống vẫn gọi ngầm GET .../doc-phieu/kha-dung?loai=DE_NGHI_VAT_TU và báo lỗi 403 (2 lần) — nhờ anh ẩn bớt lời gọi này với vai trò Đội trưởng giúp em cho gọn.",
       "tep": []
     }
   ]
