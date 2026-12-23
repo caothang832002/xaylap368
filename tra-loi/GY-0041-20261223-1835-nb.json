@@ -1,0 +1,6 @@
+{
+  "ma": "GY-0041",
+  "maTraLoi": "GY-0041-20261223-1835-nb",
+  "noiBo": true,
+  "noiDung": "Ghi chú nội bộ cho anh Cao Thắng: đã sửa lỗi không có thông báo sau khi duyệt xong (commit 8cd87c3, việc GY-0041 XONG trong docs/01): chỉ thêm thông báo trong ứng dụng cho người lập, người trình; không đổi luồng duyệt, hạn mức. Người gửi hỏi thêm chống xé nhỏ đơn mua (cộng lũy kế), trần tự quyết theo tháng, báo thủ kho và nhà cung cấp: em đã ghi vào docs/69 dòng GY-0041, chờ anh ghi Duyệt/Không. Đề nghị làm trước dạng cảnh báo (không chặn), mức tiền và số ngày là cấu hình."
+}

@@ -1,0 +1,8 @@
+{
+  "ma": "GY-0041",
+  "maTraLoi": "GY-0041-20261223-1835",
+  "noiBo": false,
+  "trangThai": "CHO_XAC_NHAN",
+  "phienBanSua": "8cd87c3",
+  "noiDung": "Các em báo đúng, đây là thiếu sót của phần mềm: trước đây duyệt xong cấp cuối chỉ đổi trạng thái trên danh sách, không báo ai.\n\nAnh đã sửa: từ bản mới, khi một chứng từ (đơn mua, đề xuất vật tư, và các chứng từ khác đi qua luồng duyệt) được duyệt xong mọi cấp hoặc bị trả lại, phần mềm tự gửi thông báo vào chuông (góc trên bên phải) cho người lập và người trình, ghi rõ tên chứng từ, kết quả, và lý do nếu bị trả lại. Bản demo cập nhật trong khoảng 30 phút.\n\nCách thử lại:\n1. Lập một đơn mua mới, bấm trình duyệt.\n2. Lần lượt đăng nhập các tài khoản duyệt và duyệt đủ các cấp.\n3. Đăng nhập lại tài khoản người lập, bấm chuông: có thông báo loại \"Kết quả duyệt\" của đơn đó.\n\nLưu ý: thông báo hiện chỉ có trong phần mềm (chuông, trên cả điện thoại lẫn máy tính khi mở phần mềm), chưa gửi tin nhắn Zalo hay email; chưa báo thủ kho và nhà cung cấp.\n\nHai câu hỏi thêm của các em:\n- Chống xé nhỏ đơn (cộng lũy kế các đơn cùng đề xuất, hoặc cùng dự án và nhà cung cấp trong 7–30 ngày): hiện phần mềm CHƯA có, bảng hạn mức đang xét số tiền của từng đơn.\n- Trần tổng theo tuần, tháng cho quyền tự quyết: hiện cũng CHƯA có.\nHai ý này (và báo thủ kho, nhà cung cấp) đụng đến hạn mức và luồng duyệt nên anh đã ghi thành đề xuất, chờ anh Cao Thắng duyệt rồi mới làm."
+}
