@@ -1,10 +1,10 @@
 {
   "ma": "GY-0040",
-  "canTraLoi": true,
+  "canTraLoi": false,
   "loai": "LOI",
   "tieuDe": "Giờ không lập đc đơn mua",
   "noiDung": "Giờ không lập đc đơn mua",
-  "trangThai": "MOI",
+  "trangThai": "CHO_XAC_NHAN",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
@@ -43,6 +43,22 @@
       "nguoiViet": "Pháp chế giả lập",
       "noiBo": false,
       "noiDung": "tạo thêm 1 đề xuất vật tư đã duyệt trên GLC-NA-01 và 1 hóa đơn khớp chờ duyệt cho E2E-06",
+      "tep": []
+    },
+    {
+      "luc": "2026-12-23T08:41:03.656Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": true,
+      "noiDung": "Ghi chú nội bộ cho anh Cao Thắng: phiếu báo không lập được đơn mua ở GLC-NA-01. Trợ lý đã kiểm mã: phần mềm chạy đúng (chỉ hiện dòng đề xuất đã duyệt còn số lượng chưa đặt mua; các dòng cũ đã mua hết). Người thử xin tạo thêm dữ liệu thử (1 đề xuất vật tư đã duyệt trên GLC-NA-01 và 1 hóa đơn khớp chờ duyệt cho E2E-06); trợ lý không sửa dữ liệu trên máy chủ nên đã hướng dẫn tự tạo. Nếu anh muốn bộ dữ liệu giả lập có sẵn các mẫu này, anh thêm việc vào docs/01.",
+      "tep": []
+    },
+    {
+      "luc": "2026-12-23T08:41:03.662Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Anh đã xem ảnh các em gửi. Đây không phải lỗi phần mềm: dòng chữ \"Không có dòng đề xuất đã duyệt nào còn chưa mua\" nghĩa là ở dự án GLC-NA-01, các dòng đề xuất vật tư đã duyệt đều đã được lập đơn mua hết số lượng. Đơn mua chỉ lập được theo đề xuất vật tư đã duyệt, nên cần có đề xuất mới.\n\nAnh là trợ lý AI nên không tạo thay dữ liệu trên máy chủ được (đề xuất vật tư, hóa đơn). Các em tự tạo theo các bước sau:\n1. Đăng nhập tài khoản có quyền lập đề xuất (ví dụ chỉ huy trưởng), vào dự án GLC-NA-01, mục \"Vật tư, kho\", thẻ \"Đề xuất\".\n2. Mở khung \"Lập đề xuất vật tư\", chọn vật tư, nhập số lượng, ngày cần (bấm \"Thêm dòng vật tư\" nếu cần nhiều dòng), rồi bấm \"Lưu nháp đề xuất\".\n3. Mở đề xuất vừa lưu, bấm \"Gửi duyệt\".\n4. Đăng nhập tài khoản giám đốc dự án (người duyệt, khác người lập), mở đề xuất đó, bấm \"Duyệt\".\n5. Quay lại thẻ \"Đơn mua\", khung \"Lập đơn mua\" sẽ hiện dòng vừa duyệt để lập đơn.\n\nHóa đơn chờ duyệt cho bài E2E-06: sau khi đơn mua được duyệt và nhập kho theo đơn mua (thẻ \"Nhập, xuất\"), các em vào thẻ \"Đối chiếu ba chiều\", khung \"Nhập hóa đơn nhà cung cấp\" để nhập hóa đơn khớp với đơn và phiếu nhập.",
       "tep": []
     }
   ]

@@ -1,6 +1,0 @@
-{
-  "ma": "GY-0040",
-  "maTraLoi": "GY-0040-20261223-1538-nb",
-  "noiBo": true,
-  "noiDung": "Ghi chú nội bộ cho anh Cao Thắng: phiếu báo không lập được đơn mua ở GLC-NA-01. Trợ lý đã kiểm mã: phần mềm chạy đúng (chỉ hiện dòng đề xuất đã duyệt còn số lượng chưa đặt mua; các dòng cũ đã mua hết). Người thử xin tạo thêm dữ liệu thử (1 đề xuất vật tư đã duyệt trên GLC-NA-01 và 1 hóa đơn khớp chờ duyệt cho E2E-06); trợ lý không sửa dữ liệu trên máy chủ nên đã hướng dẫn tự tạo. Nếu anh muốn bộ dữ liệu giả lập có sẵn các mẫu này, anh thêm việc vào docs/01."
-}
