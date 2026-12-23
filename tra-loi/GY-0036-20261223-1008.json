@@ -1,8 +1,0 @@
-{
-  "ma": "GY-0036",
-  "maTraLoi": "GY-0036-20261223-1008",
-  "noiDung": "Tuần này đã có báo cáo ở trạng thái \"Đã gửi\" (trong video, chữ này nằm cạnh tên trang), nên phần mềm khóa các ô khối lượng. Lỗi là phần mềm không nói lý do, các em bấm mãi không được mà không biết tại sao. Anh đã thêm dòng báo ngay đầu trang, kèm nút để mở lại.\n\nKhoảng 30 phút nữa các em tải lại trang trên điện thoại rồi thử với kt.na01.gialap:\n1. Mở Báo cáo tuần nhanh. Nếu có nút \"Trả về nháp để sửa\" thì bấm, ghi lý do, bấm \"Xác nhận trả lại\".\n2. Nếu không có nút đó thì bấm \"Tuần sau\", tuần đó chưa gửi nên nhập được.\n3. Tìm hạng mục, nhập khối lượng tuần này, rồi kéo xuống cuối bấm \"Lưu nháp\".",
-  "noiBo": false,
-  "trangThai": "CHO_XAC_NHAN",
-  "phienBanSua": "ef1151c6"
-}

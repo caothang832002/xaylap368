@@ -1,14 +1,14 @@
 {
   "ma": "GY-0033",
-  "canTraLoi": true,
+  "canTraLoi": false,
   "loai": "LOI",
   "tieuDe": "Bài 14. Bản vẽ: bốn trạng thái và so sánh chồng lớp",
   "noiDung": "Không biết mục nào để test",
-  "trangThai": "MO_LAI",
+  "trangThai": "CHO_XAC_NHAN",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
-  "phienBanSua": "183c6f11",
+  "phienBanSua": "ef1151c6",
   "soLanMoLai": 1,
   "lyDoMoLai": "A ơi\nAI làm vớ vẩn lắm\nCó 2 vấn đề:\n1- Chỗ số văn bản và họ tên người điền linh tinh cũng đc, nó cũng cho duyệt\n2- Chỗ So sánh chồng lớp (tô chỗ khác) nó tô linh tinh, trong khi không có nội dung gì, trắng tinh",
   "haiLong": null,
@@ -73,6 +73,14 @@
           "tep": "tep/d784e45c-1.PNG"
         }
       ]
+    },
+    {
+      "luc": "2026-12-23T03:11:06.322Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Cả hai điểm các em chỉ ra đều đúng, anh đã sửa.\n\n1. Ghi nhận duyệt: giờ phần mềm không nhận tên gõ cho có như \"vtpp\", không nhận số văn bản chỉ có \"113\", và không cho chọn ngày duyệt sau hôm nay (trong ảnh các em chọn 24/12 mà vẫn duyệt được, đó là lỗi). Ô người duyệt có gợi ý tên các bên của dự án. Phần mềm không tra được văn bản ngoài đời có thật hay không, nên tên người ghi nhận và giờ ghi luôn được lưu lại.\n\n2. So sánh chồng lớp: trước đây chỉ hiện ô màu trên nền trắng nên không ai hiểu. Giờ hiện hình bản vẽ thật, chỗ khác được khoanh màu ngay trên đó. Trong ảnh các em so một bản vẽ với tệp hướng dẫn 24 trang nên gần như chỗ nào cũng khác. Gặp hai tệp không liên quan như vậy, phần mềm sẽ nhắc là có thể đính nhầm.\n\nKhoảng 30 phút nữa các em bấm F5 rồi thử lại trên bản vẽ GLC-NA-01-MB-01:\n- Với gdda.cum1.gialap: ở phiên bản C, ghi lý do rồi bấm \"Hủy Điều chỉnh C\".\n- Với kt.na01.gialap: thêm phiên bản D loại Điều chỉnh, đính một tệp PDF, bấm \"Chia sẻ để xem xét\".\n- Quay lại gdda.cum1.gialap: ghi nhận duyệt phiên bản D. Thử gõ bừa trước, phải bị báo lỗi, rồi ghi đúng.\n- Kéo xuống \"So sánh chồng lớp\": chọn phiên bản cũ A, phiên bản mới B, bấm \"Tô chỗ khác\". Hai nút phía trên hình để đổi giữa bản mới và bản cũ.",
+      "tep": []
     }
   ]
 }

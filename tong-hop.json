@@ -1,11 +1,7 @@
 {
-  "xuatLuc": "2026-12-23T02:56:04.534Z",
+  "xuatLuc": "2026-12-23T03:11:07.441Z",
   "soPhieu": 21,
-  "canTraLoi": [
-    "GY-0033",
-    "GY-0036",
-    "GY-0037"
-  ],
+  "canTraLoi": [],
   "phieu": [
     {
       "ma": "GY-0001",
@@ -105,7 +101,7 @@
     },
     {
       "ma": "GY-0033",
-      "trangThai": "MO_LAI",
+      "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "Bài 14. Bản vẽ: bốn trạng thái và so sánh chồng lớp"
     },
@@ -123,13 +119,13 @@
     },
     {
       "ma": "GY-0036",
-      "trangThai": "MOI",
+      "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "Bài 10. Báo cáo tuần nhanh trên điện thoại"
     },
     {
       "ma": "GY-0037",
-      "trangThai": "MOI",
+      "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "Bài 13. Phiếu chuyển giao tài liệu cho bên ngoài - mục 2"
     }

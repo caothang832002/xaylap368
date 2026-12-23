@@ -1,8 +1,0 @@
-{
-  "ma": "GY-0037",
-  "maTraLoi": "GY-0037-20261223-1008",
-  "noiDung": "Hai việc này đều do lúc lập phiếu ở bước 1:\n- Không có nút Tải vì người gửi chưa tích ô \"Cho tải tệp\". Không tích thì bên nhận chỉ được xem, trong phiếu có ghi \"Chỉ xem trực tuyến\". Tài liệu hướng dẫn thiếu bước này, anh đã bổ sung.\n- Phiếu PCG-2026-0002 lúc gửi chỉ có 1 tài liệu nên bên nhận cũng chỉ thấy 1.\n\nAnh sửa thêm cho dễ nhận ra: phiếu ghi rõ vì sao không tải được, và nút gửi hiện số tài liệu, ví dụ \"Lập phiếu và gửi (2 tài liệu)\". Khoảng 30 phút nữa có.\n\nCác em thử lại:\n1. tonghop.tp.gialap lập phiếu mới. Tìm \"bàn giao mặt bằng\" rồi \"phê duyệt thiết kế\", mỗi lần thêm dòng của GLC-NA-01, để phiếu có đủ 2 tài liệu.\n2. Chọn người nhận \"Tư vấn giám sát giả lập Vega\", tích ô \"Cho tải tệp\", rồi gửi.\n3. tvgs.na01.gialap mở phiếu mới: phải thấy 2 tài liệu, mỗi dòng có nút Xem và Tải.",
-  "noiBo": false,
-  "trangThai": "CHO_XAC_NHAN",
-  "phienBanSua": "ef1151c6"
-}
