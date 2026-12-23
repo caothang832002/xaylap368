@@ -1,0 +1,40 @@
+{
+  "ma": "GY-0036",
+  "canTraLoi": true,
+  "loai": "LOI",
+  "tieuDe": "Bài 10. Báo cáo tuần nhanh trên điện thoại",
+  "noiDung": "Chỗ  nhập khối lượng\r\ntuần này  thì ko cho nhập",
+  "trangThai": "MOI",
+  "mucUuTien": "P3",
+  "anhHuong": null,
+  "coCachKhac": null,
+  "phienBanSua": null,
+  "soLanMoLai": 0,
+  "lyDoMoLai": null,
+  "haiLong": null,
+  "nguoiGui": {
+    "hoTen": "Pháp chế giả lập",
+    "vaiTro": [
+      "PHAP_CHE"
+    ]
+  },
+  "nguCanh": {
+    "trang": "gop-y/xu-ly",
+    "duongDan": "https://368.bonben.us/#/gop-y/xu-ly",
+    "trinhDuyet": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+    "manHinh": "2133x1103",
+    "phienBan": null
+  },
+  "taoLuc": "2026-12-23T01:39:23.452Z",
+  "hanTraLoi": "2026-12-24T01:39:00.000Z",
+  "hanSua": "2027-01-04T01:39:00.000Z",
+  "tep": [
+    {
+      "ten": "1797989797993_2291868637295223352_g531958728530072983.mp4",
+      "loai": "video/mp4",
+      "kichThuoc": 17305462,
+      "tep": "tep/e3dd0471-1797989797993_2291868637295223352_g531958728530072983.mp4"
+    }
+  ],
+  "tin": []
+}

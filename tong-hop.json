@@ -1,7 +1,9 @@
 {
-  "xuatLuc": "2026-12-23T01:26:04.162Z",
-  "soPhieu": 19,
-  "canTraLoi": [],
+  "xuatLuc": "2026-12-23T01:41:04.247Z",
+  "soPhieu": 20,
+  "canTraLoi": [
+    "GY-0036"
+  ],
   "phieu": [
     {
       "ma": "GY-0001",
@@ -116,6 +118,12 @@
       "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "Bài 16. Sổ theo dõi nội bộ tự thiết kế- mục 1"
+    },
+    {
+      "ma": "GY-0036",
+      "trangThai": "MOI",
+      "loai": "LOI",
+      "tieuDe": "Bài 10. Báo cáo tuần nhanh trên điện thoại"
     }
   ]
 }
