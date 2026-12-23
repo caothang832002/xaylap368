@@ -1,7 +1,0 @@
-{
-  "ma": "GY-0038",
-  "maTraLoi": "GY-0038-20261223-1139",
-  "noiDung": "Đây không phải lỗi, anh giải thích cách làm nhé. Phần mềm không tự gửi thư cho chủ đầu tư: các em vẫn gửi bộ hồ sơ như thường lệ, rồi bấm nút trên phần mềm để ghi nhận là đã gửi.\n\nNgười bấm \"Gửi hồ sơ\" là Phòng hợp đồng (người lập kỳ thanh toán). Tài khoản Kế toán không có nút này, nên các em không thấy là đúng.\n\nPhòng hợp đồng làm như sau (trong trang kỳ thanh toán 4):\n1. Mở thẻ \"Bộ hồ sơ\", xem dòng báo đã đủ tài liệu chưa.\n2. Mở thẻ \"Bản in\", bấm \"In bản này\" (in ra giấy hoặc lưu PDF) rồi gửi chủ đầu tư theo cách công ty vẫn làm.\n3. Gửi xong, bấm \"Gửi hồ sơ\" ở thanh các bước, bấm đồng ý. Kỳ chuyển sang \"Đã gửi\".\n\nSau đó đến lượt Kế toán:\n4. Khi chủ đầu tư chấp nhận, gõ số vào ô \"Giá trị được chấp nhận (đồng)\" rồi bấm \"Ghi giá trị được chấp nhận\".\n5. Bấm \"Chốt kỳ\" để ghi thu hồi tạm ứng và tiền giữ lại vào sổ.\n\nNếu chủ đầu tư không chấp nhận thì người duyệt bấm \"Trả lại\" để sửa kỳ. Nếu bấm \"Gửi hồ sơ\" mà báo \"Chưa xác nhận quy định áp dụng cho hợp đồng\" thì hợp đồng cần được xác nhận quy định áp dụng trước, các em báo lại anh nhé.",
-  "noiBo": false,
-  "trangThai": "CHO_XAC_NHAN"
-}

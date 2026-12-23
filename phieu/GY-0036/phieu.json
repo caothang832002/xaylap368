@@ -1,16 +1,16 @@
 {
   "ma": "GY-0036",
-  "canTraLoi": false,
+  "canTraLoi": true,
   "loai": "LOI",
   "tieuDe": "Bài 10. Báo cáo tuần nhanh trên điện thoại",
   "noiDung": "Chỗ  nhập khối lượng\r\ntuần này  thì ko cho nhập",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "MO_LAI",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": "ef1151c6",
-  "soLanMoLai": 0,
-  "lyDoMoLai": null,
+  "soLanMoLai": 1,
+  "lyDoMoLai": "Mục số 3 ko test đc\nThiếu chức năng",
   "haiLong": null,
   "nguoiGui": {
     "hoTen": "Pháp chế giả lập",
@@ -44,6 +44,29 @@
       "noiBo": false,
       "noiDung": "Tuần này đã có báo cáo ở trạng thái \"Đã gửi\" (trong video, chữ này nằm cạnh tên trang), nên phần mềm khóa các ô khối lượng. Lỗi là phần mềm không nói lý do, các em bấm mãi không được mà không biết tại sao. Anh đã thêm dòng báo ngay đầu trang, kèm nút để mở lại.\n\nKhoảng 30 phút nữa các em tải lại trang trên điện thoại rồi thử với kt.na01.gialap:\n1. Mở Báo cáo tuần nhanh. Nếu có nút \"Trả về nháp để sửa\" thì bấm, ghi lý do, bấm \"Xác nhận trả lại\".\n2. Nếu không có nút đó thì bấm \"Tuần sau\", tuần đó chưa gửi nên nhập được.\n3. Tìm hạng mục, nhập khối lượng tuần này, rồi kéo xuống cuối bấm \"Lưu nháp\".",
       "tep": []
+    },
+    {
+      "luc": "2026-12-23T04:39:47.939Z",
+      "tu": "NGUOI_GUI",
+      "nguoiViet": "Pháp chế giả lập",
+      "noiBo": false,
+      "noiDung": "Chưa ổn: Mục số 3 ko test đc\nThiếu chức năng",
+      "tep": []
+    },
+    {
+      "luc": "2026-12-23T04:40:04.675Z",
+      "tu": "NGUOI_GUI",
+      "nguoiViet": "Pháp chế giả lập",
+      "noiBo": false,
+      "noiDung": "Mục số 3 ko test đc\r\nThiếu chức năng",
+      "tep": [
+        {
+          "ten": "1798000726843_2291868637295223352_g531958728530072983.mp4",
+          "loai": "video/mp4",
+          "kichThuoc": 12769076,
+          "tep": "tep/e83b94b1-1798000726843_2291868637295223352_g531958728530072983.mp4"
+        }
+      ]
     }
   ]
 }

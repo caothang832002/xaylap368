@@ -1,8 +1,8 @@
 {
-  "xuatLuc": "2026-12-23T04:26:04.372Z",
+  "xuatLuc": "2026-12-23T04:41:04.523Z",
   "soPhieu": 22,
   "canTraLoi": [
-    "GY-0038"
+    "GY-0036"
   ],
   "phieu": [
     {
@@ -121,7 +121,7 @@
     },
     {
       "ma": "GY-0036",
-      "trangThai": "CHO_XAC_NHAN",
+      "trangThai": "MO_LAI",
       "loai": "LOI",
       "tieuDe": "Bài 10. Báo cáo tuần nhanh trên điện thoại"
     },
@@ -133,7 +133,7 @@
     },
     {
       "ma": "GY-0038",
-      "trangThai": "MOI",
+      "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "mục gửi cho chủ đầu tư"
     }
