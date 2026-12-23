@@ -1,9 +1,8 @@
 {
-  "xuatLuc": "2026-12-23T07:26:04.194Z",
-  "soPhieu": 23,
+  "xuatLuc": "2026-12-23T07:41:05.948Z",
+  "soPhieu": 24,
   "canTraLoi": [
-    "GY-0036",
-    "GY-0039"
+    "GY-0040"
   ],
   "phieu": [
     {
@@ -122,7 +121,7 @@
     },
     {
       "ma": "GY-0036",
-      "trangThai": "MO_LAI",
+      "trangThai": "DANG_XU_LY",
       "loai": "LOI",
       "tieuDe": "Bài 10. Báo cáo tuần nhanh trên điện thoại"
     },
@@ -140,9 +139,15 @@
     },
     {
       "ma": "GY-0039",
-      "trangThai": "MOI",
+      "trangThai": "DANG_XU_LY",
       "loai": "LOI",
       "tieuDe": "cải tiến hệ thống trông giao diện thân thiện hơn"
+    },
+    {
+      "ma": "GY-0040",
+      "trangThai": "MOI",
+      "loai": "LOI",
+      "tieuDe": "Giờ không lập đc đơn mua"
     }
   ]
 }

@@ -1,10 +1,10 @@
 {
   "ma": "GY-0039",
-  "canTraLoi": true,
+  "canTraLoi": false,
   "loai": "LOI",
   "tieuDe": "cải tiến hệ thống trông giao diện thân thiện hơn",
   "noiDung": "Có 1 vấn đề nữa ko phải là lỗi\r\nmà là góp ý cải tiến hệ thống trông giao diện thân thiện hơn a ạ\r\nCái ghim này\r\nTùy vào cv của từng người\r\nCái nào họ thích, cái nào ho hay dùng thì họ ghim 1 cái\r\nThì nó nhảy sang bên Chỉ hiện việc của bạn\r\nThì giao diện trông thân thiện với ng dùng hơn a ạ",
-  "trangThai": "MOI",
+  "trangThai": "DANG_XU_LY",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
@@ -42,5 +42,22 @@
       "tep": "tep/039f84a6-1797998796370_2291868637295223352_3594150985418154518_6f9f374aa028d006cb65789ab3f8ab8b.jpg"
     }
   ],
-  "tin": []
+  "tin": [
+    {
+      "luc": "2026-12-23T07:41:04.865Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": true,
+      "noiDung": "Ghi chú cho anh Cao Thắng: phiếu gửi loại Lỗi nhưng người gửi nói rõ là đề xuất cải tiến. Em đã ghi vào docs/69 (ghim mục để hiện trong \"Việc của bạn\"), anh ghi \"Duyệt\" hoặc \"Không\" ở cột cuối. Việc nhỏ, chỉ đổi giao diện, không đổi quyền.",
+      "tep": []
+    },
+    {
+      "luc": "2026-12-23T07:41:04.867Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Cảm ơn các em đã góp ý. Hiện nay nút ghim (hình đinh ghim cạnh mỗi mục) chỉ đưa mục đó xuống thanh nút dưới cùng khi mở phần mềm trên điện thoại (tối đa 5 mục), chưa đưa vào nhóm \"Việc của bạn\" trên máy tính. Vì vậy trên máy tính bấm ghim sẽ không thấy gì thay đổi.\n\nÝ của các em (ghim mục hay dùng để nó hiện trong \"Việc của bạn\") anh đã ghi vào danh sách đề xuất, chờ chủ dự án duyệt. Duyệt xong anh sẽ báo lại trong phiếu này.\n\nTrong lúc chờ, các em mở mục khác bằng cách:\n1. Bấm \"Tất cả chức năng\" ở cuối menu bên trái.\n2. Bấm mục cần dùng.\n3. Muốn quay lại menu gọn thì bấm \"Chỉ hiện việc của bạn\".",
+      "tep": []
+    }
+  ]
 }

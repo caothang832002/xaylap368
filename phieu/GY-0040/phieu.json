@@ -1,0 +1,40 @@
+{
+  "ma": "GY-0040",
+  "canTraLoi": true,
+  "loai": "LOI",
+  "tieuDe": "Giờ không lập đc đơn mua",
+  "noiDung": "Giờ không lập đc đơn mua",
+  "trangThai": "MOI",
+  "mucUuTien": "P3",
+  "anhHuong": null,
+  "coCachKhac": null,
+  "phienBanSua": null,
+  "soLanMoLai": 0,
+  "lyDoMoLai": null,
+  "haiLong": null,
+  "nguoiGui": {
+    "hoTen": "Pháp chế giả lập",
+    "vaiTro": [
+      "PHAP_CHE"
+    ]
+  },
+  "nguCanh": {
+    "trang": "du-an/506b0954-1468-451f-9304-c9de66c30215/kho/don-mua",
+    "duongDan": "https://368.bonben.us/#/du-an/506b0954-1468-451f-9304-c9de66c30215/kho/don-mua",
+    "trinhDuyet": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36",
+    "manHinh": "1920x967",
+    "phienBan": null
+  },
+  "taoLuc": "2026-12-23T07:32:18.946Z",
+  "hanTraLoi": "2026-12-24T07:32:00.000Z",
+  "hanSua": "2027-01-04T07:32:00.000Z",
+  "tep": [
+    {
+      "ten": "1.PNG",
+      "loai": "image/png",
+      "kichThuoc": 55693,
+      "tep": "tep/974406b7-1.PNG"
+    }
+  ],
+  "tin": []
+}
