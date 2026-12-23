@@ -4,14 +4,14 @@
   "loai": "LOI",
   "tieuDe": "Bài 16. Sổ theo dõi nội bộ tự thiết kế- mục 1",
   "noiDung": "Trong file ghi Quản trị → Biểu mẫu, sổ theo\r\ndõi nội bộ → tạo biểu mẫu \"Sổ\r\ntheo dõi đổ bê tông\" có 4\r\ntrường (ngày, cấu kiện, khối\r\nlượng m³, ghi chú), vai trò\r\nđược nhập: kỹ thuật hiện\r\ntrường \r\n\r\nNhưng thực tế thiếu hạn mục\r\nKtra kỹ lại",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "DA_DONG",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": "183c6f11",
   "soLanMoLai": 0,
   "lyDoMoLai": null,
-  "haiLong": null,
+  "haiLong": 5,
   "nguoiGui": {
     "hoTen": "Pháp chế giả lập",
     "vaiTro": [
