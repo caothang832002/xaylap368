@@ -4,11 +4,11 @@
   "loai": "LOI",
   "tieuDe": "Giờ không lập đc đơn mua",
   "noiDung": "Giờ không lập đc đơn mua",
-  "trangThai": "DANG_XU_LY",
+  "trangThai": "CHO_XAC_NHAN",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
-  "phienBanSua": "fb89e44",
+  "phienBanSua": "f04a40f",
   "soLanMoLai": 1,
   "lyDoMoLai": "1.\tNhờ anh nạp lại dữ liệu giả lập gốc trên [https://368.bonben.us](https://368.bonben.us) để em kiểm tra lại một lượt cuối cho sạch trước buổi demo. Qua mấy lượt thử vừa rồi, dữ liệu chờ duyệt mẫu đã dùng hết ở 5 chỗ:\n•\tGLC-NA-01 (Đơn mua): Các đơn DM-0001 → DM-0011 đã mua hết các dòng đề xuất vật tư đã duyệt, nên vào Lập đơn mua ở Bài 7 đang báo không còn dòng nào chưa mua để thử các mốc 10tr / 15tr / 20tr / 50tr.\n•\tGLC-NA-01 (Đối chiếu 3 chiều): Hết hóa đơn khớp ở trạng thái Chờ duyệt (hiện chỉ còn 1C26TAM số 0000500 và 1C26TCNA01 số 0000001).\n•\tGLC-NA-01 (Nhật ký): 3 ngày gần nhất (21/12–23/12) đều đã có nhật ký nên tạo mới bị chặn trùng (lỗi 409).\n•\tGLC-NA-04 (Đề xuất vật tư): DX-0001 → DX-0004 đã duyệt hết (lượt trước em thử duyệt một phần 460,607 → 230 thành công), không còn đề xuất Chờ duyệt.\n•\tGLC-NA-01 (Thanh toán): Kỳ 1 → Kỳ 4 đã chốt hết; đồng thời nạp lại cũng giúp dọn luôn dữ liệu thử phát sinh (các sổ nội bộ SO-BT, biên bản BGDD-0003, bản vẽ E1/E2-1139, các lần ghi thu 50tr trên GLC-NA-02).\n2.\tSẵn nhờ anh xem giúp em 2 điểm nghiệp vụ và 1 lỗi 403 nhỏ em gặp trong lúc kiểm tra:\n•\tBài 8g (GLC-TH-01): CHT duyệt thẻ chấm công thành công (mục Chưa có đơn giá = 0) nhưng Sổ chi phí vẫn giữ nguyên 145 dòng và tổng 41.622.351.675 đ — nhờ anh xem giúp do thẻ vừa duyệt có giờ/đơn giá bằng 0 hay chưa tự đẩy sang Sổ chi phí.\n•\tBài 8 mới (GL-CAU-01): Ghim lỗi Ảnh 360 giao cho antoan.tb.gialap xử lý và đóng bình thường, nhưng đăng nhập tài khoản đó vào mục Việc của tôi (#/cong-viec) thì không thấy hiện việc.\n•\tBài 7i (GLC-NA-01): Anh đã mở tab Đơn mua cho doitruong.1.gialap rồi, nhưng lúc vào màn hình này hệ thống vẫn gọi ngầm GET .../doc-phieu/kha-dung?loai=DE_NGHI_VAT_TU và báo lỗi 403 (2 lần) — nhờ anh ẩn bớt lời gọi này với vai trò Đội trưởng giúp em cho gọn.",
   "haiLong": null,
@@ -83,6 +83,22 @@
       "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
       "noiBo": false,
       "noiDung": "Anh đã đọc hết các ý các em ghi. Trả lời từng ý:\n\n1. Nạp lại dữ liệu giả lập gốc: anh là trợ lý AI nên không tự xóa, nạp lại dữ liệu trên máy chủ được. Anh đã chuyển đề nghị này (kèm danh sách 5 chỗ hết dữ liệu chờ duyệt) cho anh Cao Thắng quyết. Trong lúc chờ, các em vẫn tự tạo dữ liệu thử theo các bước anh gửi lần trước (đề xuất vật tư mới → duyệt → lập đơn mua). Riêng nhật ký: lỗi 409 là do mỗi ngày chỉ có một nhật ký; các em chọn một ngày chưa có nhật ký để lập.\n\n2. Bài 8g (sổ chi phí không đổi sau khi duyệt thẻ chấm công): phần mềm có tự ghi sang Sổ chi phí ngay lúc duyệt thẻ, nhưng chỉ ghi dòng có tiền: giờ công (hoặc giờ máy) × đơn giá. Sổ không thêm dòng khi: thẻ có giờ bằng 0; tổ là tổ thầu phụ, tổ khoán (chi phí của họ đi qua hợp đồng giao thầu, hợp đồng khoán); máy là máy thuê (tiền thuê vào sổ qua hóa đơn). Mục \"Chưa có đơn giá\" = 0 nghĩa là không thiếu đơn giá. Các em mở lại thẻ vừa duyệt xem giờ công, tổ đội thuộc loại nào; nếu thẻ có giờ của tổ 368 tự làm mà sổ vẫn không đổi thì các em báo lại, kèm số thẻ, anh kiểm tiếp.\n\n3. Bài 8 mới (ghim Ảnh 360 giao người mà người đó không thấy ở \"Việc của tôi\"): các em báo đúng, \"Việc của tôi\" hiện chưa lấy các ghim đang mở được giao cho mình. Anh đã ghi nhận để sửa (việc GY-0040b), sửa xong anh báo lại. Lưu ý: ghim đã đóng thì sẽ không hiện ở \"Việc của tôi\" nữa.\n\n4. Bài 7i (lỗi 403 ngầm với đội trưởng): anh đã sửa. Phần \"Chụp phiếu đề nghị\" giờ chỉ gọi máy chủ khi người dùng có quyền lập đề xuất vật tư hoặc quyền đọc phiếu, nên đội trưởng không còn hai lỗi 403 đó. Bản demo cập nhật trong khoảng 30 phút.",
+      "tep": []
+    },
+    {
+      "luc": "2026-12-23T13:41:04.475Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": true,
+      "noiDung": "Ghi chú nội bộ cho anh Cao Thắng: việc GY-0040b đã XONG (commit f04a40f): ghim Ảnh 360, bản vẽ, BIM và ghim hỏi đáp còn mở giao cho ai thì hiện ở Việc của tôi. Phiếu chuyển CHO_XAC_NHAN. Đề nghị NẠP LẠI DỮ LIỆU GIẢ LẬP GỐC trên máy demo vẫn chờ anh quyết, luồng G không làm việc này.",
+      "tep": []
+    },
+    {
+      "luc": "2026-12-23T13:41:04.485Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Anh báo thêm về ý Bài 8 (GL-CAU-01) các em gửi lần trước: ghim lỗi giao cho người xử lý nhưng người đó vào \"Việc của tôi\" không thấy việc. Đây đúng là thiếu sót của phần mềm, anh đã sửa xong:\n- Ghim lỗi trên Ảnh 360, trên bản vẽ và trên mô hình BIM giao cho ai thì người đó thấy việc trong \"Việc của tôi\" (nhóm \"Tôi làm\"), bấm vào mở đúng phiếu cần khắc phục. Ghim chuyển sang \"Đang xử lý\" vẫn còn việc (trước đây bị mất).\n- Ghim hỏi đáp trên bản vẽ, BIM giao cho ai thì người đó cũng có việc, bấm vào mở phiếu hỏi đáp.\n- Khi phiếu đã đóng thì việc tự hết, đây là đúng thiết kế. Nếu lần trước các em giao rồi đóng luôn thì sẽ không thấy việc.\nBản demo cập nhật trong khoảng 30 phút.\n\nCách thử lại:\n1. Đăng nhập tài khoản chỉ huy trưởng, mở Ảnh 360 (hoặc bản vẽ) của dự án, ghim một lỗi mới, ở ô \"Giao người xử lý\" chọn antoan.tb.gialap, lưu. Chưa đóng phiếu.\n2. Đăng xuất, đăng nhập antoan.tb.gialap, mở \"Việc của tôi\": có việc của phiếu vừa ghim.\n3. Quay lại tài khoản chỉ huy trưởng đóng phiếu, rồi xem lại ở antoan.tb.gialap: việc đã hết.\n\nĐề nghị nạp lại dữ liệu giả lập gốc vẫn đang chờ anh Cao Thắng quyết. Các ý khác trong phiếu anh đã trả lời ở tin trước. Các em thử xong bấm xác nhận giúp anh nhé.",
       "tep": []
     }
   ]
