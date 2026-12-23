@@ -1,0 +1,40 @@
+{
+  "ma": "GY-0037",
+  "canTraLoi": true,
+  "loai": "LOI",
+  "tieuDe": "Bài 13. Phiếu chuyển giao tài liệu cho bên ngoài - mục 2",
+  "noiDung": "Không có nút  Tải tài liệu\r\nVà cũng chỉ có 1 tài liệu chứ ko có 2",
+  "trangThai": "MOI",
+  "mucUuTien": "P3",
+  "anhHuong": null,
+  "coCachKhac": null,
+  "phienBanSua": null,
+  "soLanMoLai": 0,
+  "lyDoMoLai": null,
+  "haiLong": null,
+  "nguoiGui": {
+    "hoTen": "Pháp chế giả lập",
+    "vaiTro": [
+      "PHAP_CHE"
+    ]
+  },
+  "nguCanh": {
+    "trang": "gop-y/063bc920-6b2e-4949-b571-50525d278c7e",
+    "duongDan": "https://368.bonben.us/#/gop-y/063bc920-6b2e-4949-b571-50525d278c7e",
+    "trinhDuyet": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+    "manHinh": "2133x1103",
+    "phienBan": null
+  },
+  "taoLuc": "2026-12-23T01:57:23.399Z",
+  "hanTraLoi": "2026-12-24T01:57:00.000Z",
+  "hanSua": "2027-01-04T01:57:00.000Z",
+  "tep": [
+    {
+      "ten": "2.PNG",
+      "loai": "image/png",
+      "kichThuoc": 327309,
+      "tep": "tep/c031d938-2.PNG"
+    }
+  ],
+  "tin": []
+}
