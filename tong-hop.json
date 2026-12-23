@@ -1,8 +1,9 @@
 {
-  "xuatLuc": "2026-12-23T09:11:04.287Z",
-  "soPhieu": 24,
+  "xuatLuc": "2026-12-23T09:26:04.167Z",
+  "soPhieu": 25,
   "canTraLoi": [
-    "GY-0040"
+    "GY-0040",
+    "GY-0041"
   ],
   "phieu": [
     {
@@ -148,6 +149,12 @@
       "trangThai": "MO_LAI",
       "loai": "LOI",
       "tieuDe": "Giờ không lập đc đơn mua"
+    },
+    {
+      "ma": "GY-0041",
+      "trangThai": "MOI",
+      "loai": "LOI",
+      "tieuDe": "Không có thông báo về"
     }
   ]
 }

@@ -1,0 +1,57 @@
+{
+  "ma": "GY-0041",
+  "canTraLoi": true,
+  "loai": "LOI",
+  "tieuDe": "Không có thông báo về",
+  "noiDung": "Lúc duyệt xong hết rồi\r\nNhưng ko có thông báo về đt hay máy tính\r\nko có tin nhắn thông báo về thì ng lập đơn ko biết đc",
+  "trangThai": "MOI",
+  "mucUuTien": "P3",
+  "anhHuong": null,
+  "coCachKhac": null,
+  "phienBanSua": null,
+  "soLanMoLai": 0,
+  "lyDoMoLai": null,
+  "haiLong": null,
+  "nguoiGui": {
+    "hoTen": "Pháp chế giả lập",
+    "vaiTro": [
+      "PHAP_CHE"
+    ]
+  },
+  "nguCanh": {
+    "trang": "gop-y",
+    "duongDan": "https://368.bonben.us/#/gop-y",
+    "trinhDuyet": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+    "manHinh": "2133x1103",
+    "phienBan": null
+  },
+  "taoLuc": "2026-12-23T09:16:42.164Z",
+  "hanTraLoi": "2026-12-24T09:16:00.000Z",
+  "hanSua": "2027-01-04T09:16:00.000Z",
+  "tep": [
+    {
+      "ten": "1.PNG",
+      "loai": "image/png",
+      "kichThuoc": 134554,
+      "tep": "tep/1463fed0-1.PNG"
+    }
+  ],
+  "tin": [
+    {
+      "luc": "2026-12-23T09:19:27.852Z",
+      "tu": "NGUOI_GUI",
+      "nguoiViet": "Pháp chế giả lập",
+      "noiBo": false,
+      "noiDung": "Thông báo sau duyệt cuối: Khi Cấp 4/4 duyệt xong, phần mềm đã tự bắn thông báo ngay cho Người lập + Thủ kho + Nhà cung cấp chưa, hay hiện mới chỉ cập nhật trạng thái trên danh sách?",
+      "tep": []
+    },
+    {
+      "luc": "2026-12-23T09:19:58.971Z",
+      "tu": "NGUOI_GUI",
+      "nguoiViet": "Pháp chế giả lập",
+      "noiBo": false,
+      "noiDung": "Chống xé nhỏ đơn (Split PO): Hệ thống đã có cơ chế cộng lũy kế để nâng bậc duyệt chưa — ví dụ cộng tổng các đơn mua thuộc cùng 1 Đề xuất vật tư, hoặc cùng Dự án + Nhà cung cấp trong vòng 7–30 ngày; nếu tổng vượt 20tr thì tự động ép lên bậc 3 (hoặc bật cờ cảnh báo đỏ cho Phòng Tổng hợp / KTT)?\r\n\r\nTrần lũy kế theo tháng cho quyền tự quyết: Với mức tự quyết ≤ 10tr của Đội trưởng (hoặc ≤ 20tr của BĐH khu vực), hệ thống có trần tổng theo tuần/tháng không (VD: mỗi đơn ≤ 10tr nhưng tổng cả tháng tối đa 50tr, vượt trần tháng buộc phải trình cấp trên)?",
+      "tep": []
+    }
+  ]
+}
