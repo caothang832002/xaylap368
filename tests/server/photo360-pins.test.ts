@@ -315,4 +315,13 @@ describe.skipIf(!hasDatabase)('SX-1 ghim lỗi trên ảnh 360 và phiếu khắ
     await t.prisma.siteIssue.update({ where: { id: pin.phieu.id }, data: { status: 'DA_SUA' } });
     expect(await mine(engineer)).toEqual([]);
   });
+
+  it('GY-0040b: cán bộ an toàn cấp công ty được giao ghim ảnh 360 thấy việc ở Việc của tôi', async () => {
+    const companySafety = await createUser(t.prisma, [{ role: 'CAN_BO_AN_TOAN', projectId: null }]);
+    const base = { xPhanVan: 3500, yPhanVan: 4500, loai: 'AN_TOAN', tieuDe: 'Lan can tạm thiếu (giả lập GY-0040b)', hanSua: dayOffset(2) };
+    const pin = (await api(t.app, commander).post(`/anh-360/${photoId}/ghim`, { ...base, nguoiXuLyId: companySafety.id }).expect(201)).body as { phieu: { id: string; so: string } };
+    const body = (await api(t.app, companySafety).get('/viec-cua-toi').expect(200)).body as { muc: { doiTuongId: string; nhom: string }[]; loiNguon: unknown[] };
+    expect(body.loiNguon).toEqual([]);
+    expect(body.muc.filter((m) => m.doiTuongId === pin.phieu.id)).toEqual([expect.objectContaining({ nhom: 'TOI_LAM' })]);
+  });
 });
