@@ -4,11 +4,11 @@
   "loai": "LOI",
   "tieuDe": "cải tiến hệ thống trông giao diện thân thiện hơn",
   "noiDung": "Có 1 vấn đề nữa ko phải là lỗi\r\nmà là góp ý cải tiến hệ thống trông giao diện thân thiện hơn a ạ\r\nCái ghim này\r\nTùy vào cv của từng người\r\nCái nào họ thích, cái nào ho hay dùng thì họ ghim 1 cái\r\nThì nó nhảy sang bên Chỉ hiện việc của bạn\r\nThì giao diện trông thân thiện với ng dùng hơn a ạ",
-  "trangThai": "DANG_XU_LY",
+  "trangThai": "CHO_XAC_NHAN",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
-  "phienBanSua": null,
+  "phienBanSua": "9df173b",
   "soLanMoLai": 0,
   "lyDoMoLai": null,
   "haiLong": null,
@@ -57,6 +57,22 @@
       "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
       "noiBo": false,
       "noiDung": "Cảm ơn các em đã góp ý. Hiện nay nút ghim (hình đinh ghim cạnh mỗi mục) chỉ đưa mục đó xuống thanh nút dưới cùng khi mở phần mềm trên điện thoại (tối đa 5 mục), chưa đưa vào nhóm \"Việc của bạn\" trên máy tính. Vì vậy trên máy tính bấm ghim sẽ không thấy gì thay đổi.\n\nÝ của các em (ghim mục hay dùng để nó hiện trong \"Việc của bạn\") anh đã ghi vào danh sách đề xuất, chờ chủ dự án duyệt. Duyệt xong anh sẽ báo lại trong phiếu này.\n\nTrong lúc chờ, các em mở mục khác bằng cách:\n1. Bấm \"Tất cả chức năng\" ở cuối menu bên trái.\n2. Bấm mục cần dùng.\n3. Muốn quay lại menu gọn thì bấm \"Chỉ hiện việc của bạn\".",
+      "tep": []
+    },
+    {
+      "luc": "2026-12-23T18:41:08.152Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": true,
+      "noiDung": "Ghi chú cho anh Cao Thắng: việc GY-0039 trong docs/01 đã XONG (commit f006cdc, 9df173b, đã lên main 01:34 ngày 24/12). Em đã báo người gửi và chuyển phiếu sang chờ xác nhận.",
+      "tep": []
+    },
+    {
+      "luc": "2026-12-23T18:41:08.163Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Chủ dự án đã duyệt ý của các em và phần mềm đã làm xong: mục nào các em ghim thì hiện ngay ở đầu nhóm \"Việc của bạn\" trên máy tính. Ghim lưu riêng theo từng tài khoản, tối đa 12 mục; trên điện thoại, thanh nút dưới cùng lấy 5 mục ghim sau cùng. Bản demo cập nhật trong khoảng 30 phút nữa.\n\nCách dùng:\n1. Bấm \"Tất cả chức năng\" ở cuối menu bên trái.\n2. Bấm biểu tượng đinh ghim cạnh mục hay dùng (rê chuột vào sẽ thấy chữ \"Ghim lên đầu Việc của bạn\").\n3. Bấm \"Chỉ hiện việc của bạn\" để về menu gọn: mục vừa ghim đứng đầu danh sách.\n4. Muốn bỏ thì bấm lại đinh ghim cạnh mục đó (chữ \"Bỏ ghim\").\n\nCác em dùng thử rồi xác nhận giúp anh nhé.",
       "tep": []
     }
   ]
