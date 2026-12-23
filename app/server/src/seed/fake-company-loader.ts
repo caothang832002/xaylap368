@@ -30,7 +30,7 @@ import { loadProjectFieldwork } from './fake-company-fieldwork.js';
 import { cameraProjects, loadProjectCamera } from './fake-company-camera.js';
 import { loadProjectMaterialLots, type LotSource } from './fake-company-materials.js';
 import { GD25B_UNIT, missingExternalAccounts, openSupplierRfq } from './fake-company-gd25b.js';
-import { addPendingInvoice, addRequisition, GY0040C_NOTES, GY0040C_UNIT, missingPhases } from './fake-company-gy0040c.js';
+import { addPendingInvoice, addRequisition, GY0040C_NOTES, GY0040C_UNIT, missingPhases, rejectedOnly } from './fake-company-gy0040c.js';
 import { loadOtherCosts, loadClosedSubcontractMoney, loadProjectMoney, loadSubcontractMoney, type MoneyActors } from './fake-company-money.js';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -54,8 +54,10 @@ export interface CompanyProgress {
  * GD-21c: phần dở dang được thử lại đúng một lần vì phần đó nay nạp tiếp được sau lần hỏng. `van-phong:cong-ty` trên máy chạy thử bị
  * xếp dở dang (lượt 17:41 ngày 15/12, bản trước khi có `loadCompanyOfficeTail`) nên thiếu biểu mẫu, văn thư, họp giao ban công ty.
  * Phần này tự nhận biết đã làm đủ (có biểu mẫu thì trả DANG_DO), nên thử lại không tạo trùng.
+ * GY-0040d: phần GY-0040c dừng ở bước duyệt đề xuất (lượt 01:44 ngày 24/12) vì máy chạy thử dùng bảng hạn mức của bộ cấu hình mẫu 368.
+ * Mỗi bước của phần này tự nhận việc đã làm.
  */
-export const RETRY_DANG_DO_ONCE = ['van-phong:cong-ty'] as const;
+export const RETRY_DANG_DO_ONCE = ['van-phong:cong-ty', GY0040C_UNIT] as const;
 
 export interface ProgressStore {
   read(): Promise<CompanyProgress | null>;
@@ -2413,17 +2415,30 @@ class CompanyContext {
       .slice(0, soLuong.length).map((vatTuId, i) => ({ vatTuId, soLuong: soLuong[i]! }));
     const idOf = (code: string) => projects.find((x) => x.code === `${code}${this.sfx}`)!.id;
     const manager = (code: string) => this.token(this.username(this.actor('CHI_HUY_TRUONG', code)));
+    // Người duyệt: chỉ đăng nhập tài khoản giả lập nội bộ (tên có đuôi `.gialap`, chung mật khẩu của lệnh nạp), không dùng tài khoản quản trị,
+    // theo đúng danh sách mà phiên duyệt đang chờ.
+    const approvers = async (userIds: string[]) => {
+      const users = (await this.call(this.admin, 'GET', '/nguoi-dung')) as { id: string; username: string; external: boolean; roles: { role: string }[] }[];
+      const names = users.filter((u) => userIds.includes(u.id) && !u.external && u.username.endsWith(`.gialap${this.sfx}`) && !u.roles.some((r) => r.role === 'QUAN_TRI')).map((u) => u.username);
+      const tokens: string[] = [];
+      for (const name of names) {
+        const token = await this.token(name).catch(rejectedOnly([401, 403])); // tài khoản đã đổi mật khẩu, bị khóa thì bỏ qua
+        if (token) tokens.push(token);
+      }
+      return tokens;
+    };
     const buy = list[0];
     if (buy) {
-      const made = await addRequisition(this.api, { manager: await manager(buy.ma), director: await this.token(this.username(this.actor('GIAM_DOC_DU_AN', buy.ma))) },
+      const made = await addRequisition(this.api, { manager: await manager(buy.ma), approvers },
         { projectId: idOf(buy.ma), today, ngayCan: addDays(today, 14), ghiChu: GY0040C_NOTES.daDuyet, dong: linesOf('THEP', ['12', '10', '8', '6']) });
-      if (made) this.opts.log?.(`GY-0040c: đã thêm đề xuất vật tư đã duyệt ở ${buy.ma}.`);
+      if (made === 'THEM') this.opts.log?.(`GY-0040c: đã thêm đề xuất vật tư đã duyệt ở ${buy.ma}.`);
+      if (made === 'CHO_NGUOI_DUYET') this.opts.log?.(`GY-0040c: đề xuất vật tư ở ${buy.ma} đã gửi, còn chờ duyệt (không tài khoản giả lập nào duyệt được cấp đang chờ).`);
     }
     const wait = list[3];
     if (wait) {
-      const made = await addRequisition(this.api, { manager: await manager(wait.ma), director: null },
+      const made = await addRequisition(this.api, { manager: await manager(wait.ma), approvers: null },
         { projectId: idOf(wait.ma), today, ngayCan: addDays(today, 14), ghiChu: GY0040C_NOTES.choDuyet, dong: linesOf('XI_MANG', ['40', '25']) });
-      if (made) this.opts.log?.(`GY-0040c: đã thêm đề xuất vật tư chờ duyệt ở ${wait.ma}.`);
+      if (made === 'THEM') this.opts.log?.(`GY-0040c: đã thêm đề xuất vật tư chờ duyệt ở ${wait.ma}.`);
     }
     // Hóa đơn chờ duyệt trả: thử lần lượt từng dự án, có một cái là đủ. Dự án không nhập được (kỳ kho đã khóa…) thì sang dự án sau.
     for (const [i, p] of list.entries()) {

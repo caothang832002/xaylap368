@@ -4,8 +4,8 @@ import { readFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hashPassword } from '../../app/server/src/auth/password.js';
-import { addPendingInvoice, addRequisition, GY0040C_NOTES, GY0040C_UNIT, halfRemaining, missingPhases, PHASE_OF_STAGE } from '../../app/server/src/seed/fake-company-gy0040c.js';
-import { companyUnits, lateUnits, loadCompanyStep, memoryProgressStore } from '../../app/server/src/seed/fake-company-loader.js';
+import { addPendingInvoice, addRequisition, GY0040C_NOTES, GY0040C_UNIT, halfRemaining, missingPhases, PHASE_OF_STAGE, waitingApprovers } from '../../app/server/src/seed/fake-company-gy0040c.js';
+import { companyUnits, lateUnits, loadCompanyStep, memoryProgressStore, RETRY_DANG_DO_ONCE } from '../../app/server/src/seed/fake-company-loader.js';
 import { httpApiClient, type ApiClient } from '../../app/server/src/seed/fake-data-loader.js';
 import { createTestApp, hasDatabase, uniq, type TestApp } from './helpers/app.js';
 
@@ -36,26 +36,63 @@ describe('GY-0040c: phần tính thuần', () => {
 });
 
 describe('GY-0040c: làm nốt khi lượt trước dừng giữa chừng', () => {
-  const fake = (reads: Record<string, unknown>) => {
-    const posts: { path: string; body: any }[] = [];
-    const api = { call: async (method: string, path: string, body: unknown) => {
-      if (method === 'GET') return reads[path];
-      posts.push({ path, body });
-      return { id: 'moi', trangThai: 'CHO_DUYET' };
+  const fake = (reads: Record<string, unknown>, stateOf: (path: string, token: string) => string = () => 'CHO_DUYET') => {
+    const posts: { path: string; body: any; token: string }[] = [];
+    const api = { call: async (method: string, path: string, body: unknown, token: string) => {
+      if (method === 'GET') return typeof reads[path] === 'function' ? (reads[path] as () => unknown)() : reads[path];
+      posts.push({ path, body, token });
+      return { id: 'moi', trangThai: stateOf(path, token) };
     } } as unknown as ApiClient;
     return { api, posts };
   };
   const req = { projectId: 'p', today: '2026-12-23', ngayCan: '2027-01-06', ghiChu: 'x', dong: [{ vatTuId: 'v', soLuong: '1' }] };
 
+  const flowPath = '/luong-duyet?loai=DE_XUAT_VAT_TU&chungTuId=cu';
+  const waitingFor = (...ids: string[]) => ({ lanTrinh: [{ trangThai: 'DANG_DUYET', cap: [{ dangCho: { nguoiDuyet: ids.map((id) => ({ id })) }, nhanh: null }] }] });
+  const old = (trangThai: string) => ({ '/du-an/p/de-xuat-vat-tu': [{ id: 'cu', trangThai, ghiChu: 'x' }], [flowPath]: waitingFor('u1') });
+  const same = async (ids: string[]) => ids;
+
   it.each([
-    ['NHAP', 'gd', ['gui', 'duyet']],
-    ['CHO_DUYET', 'gd', ['duyet']],
-    ['CHO_DUYET', null, []],
-    ['DA_DUYET', 'gd', []],
-  ] as const)('đề xuất đang %s (người duyệt: %s): chỉ làm bước còn thiếu, không lập thêm', async (trangThai, director, steps) => {
-    const { api, posts } = fake({ '/du-an/p/de-xuat-vat-tu': [{ id: 'cu', trangThai, ghiChu: 'x' }] });
-    expect(await addRequisition(api, { manager: 'cht', director }, req)).toBe(steps.length > 0);
+    ['NHAP', true, 'THEM', ['gui', 'duyet']],
+    ['CHO_DUYET', true, 'THEM', ['duyet']],
+    ['CHO_DUYET', false, 'DA_CO', []],
+    ['DA_DUYET', true, 'DA_CO', []],
+  ] as const)('đề xuất đang %s (cần duyệt: %s): %s, chỉ làm bước còn thiếu, không lập thêm', async (trangThai, approve, outcome, steps) => {
+    const { api, posts } = fake(old(trangThai), () => 'DA_DUYET');
+    expect(await addRequisition(api, { manager: 'cht', approvers: approve ? same : null }, req)).toBe(outcome);
     expect(posts.map((p) => p.path)).toEqual(steps.map((s) => `/de-xuat-vat-tu/cu/${s}`));
+  });
+
+  it('GY-0040d: duyệt theo người mà luồng đang chờ, qua từng cấp; người không duyệt được thì thử người kế tiếp', async () => {
+    const levels = [waitingFor('hong', 'bdh'), waitingFor('pgd')];
+    const { api, posts } = fake({ ...old('CHO_DUYET'), [flowPath]: () => levels.shift() }, (_path, token) => {
+      if (token === 'hong') throw new Error('POST /x → 403: {}');
+      return token === 'pgd' ? 'DA_DUYET' : 'CHO_DUYET';
+    });
+    expect(await addRequisition(api, { manager: 'cht', approvers: same }, req)).toBe('THEM');
+    expect(posts.map((p) => p.token)).toEqual(['hong', 'bdh', 'pgd']);
+  });
+
+  it('GY-0040d: lỗi máy chủ hay mất mạng khi duyệt thì báo hỏng, không coi là "chờ người duyệt"', async () => {
+    for (const message of ['POST /x → 500: {}', 'fetch failed']) {
+      const { api } = fake(old('CHO_DUYET'), () => { throw new Error(message); });
+      await expect(addRequisition(api, { manager: 'cht', approvers: same }, req)).rejects.toThrow(message);
+    }
+  });
+
+  it('GY-0040d: không ai duyệt được cấp đang chờ thì để đề xuất chờ duyệt, không báo hỏng cả phần nạp', async () => {
+    const { api, posts } = fake(old('CHO_DUYET'));
+    expect(await addRequisition(api, { manager: 'cht', approvers: async () => [] }, req)).toBe('CHO_NGUOI_DUYET');
+    expect(posts).toEqual([]);
+  });
+
+  it('GY-0040d: đọc người đang được chờ ở cấp thường và nhánh song song, bỏ phiên đã kết thúc', () => {
+    const slot = (id: string) => ({ nguoiDuyet: [{ id }] });
+    expect(waitingApprovers({ lanTrinh: [
+      { trangThai: 'DANG_DUYET', cap: [{ dangCho: slot('a'), nhanh: null }, { dangCho: null, nhanh: [{ dangCho: slot('b') }, { dangCho: null }] }] },
+      { trangThai: 'HUY', cap: [{ dangCho: slot('c') }] },
+    ] })).toEqual(['a', 'b']);
+    expect(waitingApprovers({ lanTrinh: [] })).toEqual([]);
   });
 
   const spec = { projectId: 'p', storeId: 'k', today: '2026-12-23', hanThanhToan: '2027-01-22', so: '1', kyHieu: 'A' };
@@ -134,5 +171,36 @@ describe.skipIf(!hasDatabase)('GY-0040c: nạp bù trên cơ sở dữ liệu (P
       // Người lập không tự duyệt.
       expect(rows[0]!.decidedById).not.toBe(rows[0]!.createdById);
     }
+  }, 600_000);
+
+  it('GY-0040d: đề xuất đang chờ ban điều hành khu vực (bộ cấu hình mẫu 368) và phần nạp đã xếp dở dang: thử lại một lần, đúng người duyệt', async () => {
+    expect(RETRY_DANG_DO_ONCE).toContain(GY0040C_UNIT);
+    const p = await project();
+    const db = t.prisma;
+    // Dựng đúng tình trạng máy chạy thử: đề xuất đã gửi, phiên duyệt chụp cấp của ban điều hành khu vực. Sửa bản chụp của riêng phiên này,
+    // không đặt bảng hạn mức chung vì các bài khác dùng cùng cơ sở dữ liệu.
+    await db.materialRequisition.updateMany({ where: { projectId: p.id, note: GY0040C_NOTES.daDuyet }, data: { note: 'Đề xuất của bài trước (giả lập)' } });
+    const manager = await client.login(`cht.na01.gialap${suffix}`, password);
+    const material = await db.material.findFirstOrThrow({ where: { code: { endsWith: suffix } } });
+    const req = await client.call('POST', `/du-an/${p.id}/de-xuat-vat-tu`, { ngay: '2026-12-24', ghiChu: GY0040C_NOTES.daDuyet, dong: [{ vatTuId: material.id, soLuong: '1' }] }, manager);
+    await client.call('POST', `/de-xuat-vat-tu/${req.id}/gui`, {}, manager);
+    const request = await db.approvalRequest.findFirstOrThrow({ where: { docType: 'DE_XUAT_VAT_TU', docId: req.id } });
+    await db.approvalRequest.update({ where: { id: request.id }, data: { levels: (request.levels as Json[]).map((l) => ({ ...l, vaiTro: ['BAN_DIEU_HANH_KV'] })) } });
+    const bdh = await db.user.findUniqueOrThrow({ where: { username: `bdh.khuvuc.gialap${suffix}` } });
+    const status = async () => (await db.materialRequisition.findUniqueOrThrow({ where: { id: req.id } }));
+    const retry = async () => {
+      store.value = { ...store.value!, daNap: store.value!.daNap.filter((u) => u !== GY0040C_UNIT), dangDo: [GY0040C_UNIT], daThuLai: [] };
+      const r = await run();
+      expect(r).toMatchObject({ daNapLanNay: [GY0040C_UNIT], dangDo: [] });
+    };
+
+    // Chưa ai ở dự án giữ vai trò đó: để đề xuất chờ, không duyệt sai người, không làm hỏng phần nạp.
+    await retry();
+    expect((await status()).status).toBe('CHO_DUYET');
+
+    await db.roleAssignment.create({ data: { userId: bdh.id, role: 'BAN_DIEU_HANH_KV', projectId: p.id } });
+    await retry();
+    expect(await status()).toMatchObject({ status: 'DA_DUYET', decidedById: bdh.id });
+    expect(await db.materialRequisition.count({ where: { projectId: p.id, note: GY0040C_NOTES.daDuyet } })).toBe(1);
   }, 600_000);
 });

@@ -46,22 +46,57 @@ export function missingPhases(
   });
 }
 
-/** Lập một đề xuất vật tư (chỉ huy trưởng lập, gửi; có `director` thì giám đốc dự án duyệt). Đã có đề xuất cùng ghi chú thì không lập
- * thêm, chỉ làm nốt bước còn thiếu (lượt trước dừng giữa chừng: còn nháp thì gửi, chờ duyệt thì duyệt). */
+/** THEM: đã lập, đã gửi (và đã duyệt xong nếu có yêu cầu duyệt); CHO_NGUOI_DUYET: đã gửi nhưng không tài khoản giả lập nào duyệt được cấp đang
+ * chờ; DA_CO: đã có từ trước, không phải làm gì. */
+export type RequisitionOutcome = 'THEM' | 'CHO_NGUOI_DUYET' | 'DA_CO';
+
+/** Mã người dùng mà phiên duyệt đang chờ (cấp thường và từng nhánh song song), theo phần trả về của `GET /luong-duyet`. */
+export function waitingApprovers(flow: Json): string[] {
+  const running = ((flow?.lanTrinh ?? []) as Json[]).find((r) => r.trangThai === 'DANG_DUYET');
+  const slots = ((running?.cap ?? []) as Json[]).flatMap((c) => [c.dangCho, ...((c.nhanh ?? []) as Json[]).map((n) => n.dangCho)]);
+  return [...new Set(slots.flatMap((x) => ((x?.nguoiDuyet ?? []) as { id: string }[]).map((u) => u.id)))];
+}
+
+/**
+ * Lập một đề xuất vật tư (chỉ huy trưởng lập, gửi). Có `approvers` thì duyệt đến hết các cấp: mỗi cấp hỏi bộ luồng duyệt đang chờ ai rồi đăng
+ * nhập đúng người đó, vì máy chạy thử có thể đã đổi bảng hạn mức (bộ cấu hình mẫu 368 để ban điều hành khu vực duyệt, không phải giám đốc
+ * dự án). Không đổi bảng hạn mức, không gán thêm vai trò. Đã có đề xuất cùng ghi chú thì không lập thêm, chỉ làm nốt bước còn thiếu.
+ */
 export async function addRequisition(
   api: ApiClient,
-  t: { manager: string; director: string | null },
+  t: { manager: string; approvers: ((userIds: string[]) => Promise<string[]>) | null },
   s: { projectId: string; today: string; ngayCan: string; ghiChu: string; dong: { vatTuId: string; soLuong: string }[] },
-): Promise<boolean> {
-  if (!s.dong.length) return false;
+): Promise<RequisitionOutcome> {
+  if (!s.dong.length) return 'DA_CO';
   const have = (await api.call('GET', `/du-an/${s.projectId}/de-xuat-vat-tu`, {}, t.manager)) as { id: string; trangThai: string; ghiChu?: string | null }[];
   const old = have.find((r) => r.ghiChu === s.ghiChu);
-  if (old && old.trangThai !== 'NHAP' && !(old.trangThai === 'CHO_DUYET' && t.director)) return false;
+  if (old && old.trangThai !== 'NHAP' && !(old.trangThai === 'CHO_DUYET' && t.approvers)) return 'DA_CO';
   const req = old ?? await api.call('POST', `/du-an/${s.projectId}/de-xuat-vat-tu`, { ngay: s.today, ghiChu: s.ghiChu, dong: s.dong.map((d) => ({ ...d, ngayCan: s.ngayCan })) }, t.manager);
   if (!old || old.trangThai === 'NHAP') await api.call('POST', `/de-xuat-vat-tu/${req.id}/gui`, {}, t.manager);
-  if (t.director) await api.call('POST', `/de-xuat-vat-tu/${req.id}/duyet`, {}, t.director);
-  return true;
+  if (!t.approvers) return 'THEM';
+  for (let step = 0; step < MAX_STEPS; step += 1) {
+    const flow = await api.call('GET', `/luong-duyet?loai=DE_XUAT_VAT_TU&chungTuId=${req.id}`, {}, t.manager);
+    let state: string | null = null;
+    for (const token of await t.approvers(waitingApprovers(flow))) {
+      // Người này bị từ chối (tách nhiệm vụ, thuộc nhiều nhánh…) thì thử người kế tiếp đang được chờ. Lỗi khác (máy chủ, mạng) thì báo hỏng.
+      state = await api.call('POST', `/de-xuat-vat-tu/${req.id}/duyet`, {}, token).then((r: Json) => String(r.trangThai), rejectedOnly([400, 403, 409]));
+      if (state) break;
+    }
+    if (!state) return 'CHO_NGUOI_DUYET';
+    if (state !== 'CHO_DUYET') return 'THEM';
+  }
+  return 'CHO_NGUOI_DUYET';
 }
+
+/** Bỏ qua khi máy chủ từ chối theo nghiệp vụ với một trong các mã `codes` (trả null); lỗi khác ném tiếp để phần nạp ghi là hỏng, không ghi xong. */
+export const rejectedOnly = (codes: readonly number[]) => (error: unknown): null => {
+  const status = Number(/ → (\d{3})(?::|$)/.exec(error instanceof Error ? error.message : String(error))?.[1]);
+  if (codes.includes(status)) return null;
+  throw error;
+};
+
+/** Số bước duyệt tối đa cho một đề xuất mẫu (chặn vòng lặp vô hạn; bảng hạn mức thật chỉ có vài cấp). */
+const MAX_STEPS = 10;
 
 /** Số lượng nhập cho hóa đơn mẫu: một nửa phần còn lại, tối thiểu một phần nghìn đơn vị; tính bằng số nguyên phần nghìn. */
 export function halfRemaining(ordered: string, received: string): string | null {
