@@ -10,6 +10,7 @@ import { canSeeContractPriceTotals, outputContextFor } from '../access/redaction
 import type { UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
+import { awaitsDecisionOf } from '../approvals/approval-service.js';
 import { requirePermission } from '../common/guards.js';
 import { parseInput, zDate, zUuid } from '../common/validation.js';
 import { getContractOr404 } from '../contracts/contracts.controller.js';
@@ -200,7 +201,9 @@ export class PaymentsController {
   async get(@CurrentUser() me: UserContext, @Param('id') id: string) {
     const scoped = this.prisma.forUser(me);
     const period = await periodOr404(scoped, id);
-    return periodView(scoped, this.rules, me, await getContractOr404(scoped, period.contractId), period.id);
+    const view = await periodView(scoped, this.rules, me, await getContractOr404(scoped, period.contractId), period.id);
+    // GY-0042b: giao diện hiện nút duyệt, trả lại đúng lượt. null = chưa có phiên duyệt, theo quyền duyệt kỳ như trước.
+    return { ...view, choToiDuyet: period.status === 'CHO_DUYET' ? await awaitsDecisionOf(this.prisma, me, 'KY_THANH_TOAN', period.id) : false };
   }
 
   /**

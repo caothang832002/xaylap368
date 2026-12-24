@@ -70,6 +70,10 @@ describe('M4-4: hàm thuần và đường dẫn', () => {
     expect(availableSteps('NHAP', { ...none, duyet: true })).toEqual([]);
     expect(availableSteps('CHO_DUYET', { ...none, lap: true })).toEqual([]); // người lập không tự duyệt
     expect(availableSteps('CHO_DUYET', { ...none, duyet: true })).toEqual(['DUYET', 'TRA_LAI', 'HUY']);
+    // GY-0042b: kỳ đã vào luồng duyệt thì nút duyệt theo lượt, không theo quyền; hủy kỳ vẫn cần quyền duyệt kỳ.
+    expect(availableSteps('CHO_DUYET', none, true)).toEqual(['DUYET', 'TRA_LAI']);
+    expect(availableSteps('CHO_DUYET', { ...none, duyet: true }, false)).toEqual(['HUY']);
+    expect(availableSteps('DA_DUYET', none, true)).toEqual([]);
     expect(availableSteps('DA_DUYET', { ...none, lap: true, duyet: true })).toEqual(['GUI', 'TRA_LAI']);
     expect(availableSteps('DA_GUI', { ...none, chot: true })).toEqual(['CHAP_NHAN']);
     expect(availableSteps('DUOC_CHAP_NHAN', { ...none, chot: true })).toEqual(['CHOT']);

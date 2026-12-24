@@ -31,6 +31,7 @@ import { cameraProjects, loadProjectCamera } from './fake-company-camera.js';
 import { loadProjectMaterialLots, type LotSource } from './fake-company-materials.js';
 import { GD25B_UNIT, missingExternalAccounts, openSupplierRfq } from './fake-company-gd25b.js';
 import { addPendingInvoice, addRequisition, GY0040C_NOTES, GY0040C_UNIT, missingPhases, rejectedOnly } from './fake-company-gy0040c.js';
+import { GY0042B_UNIT, openInvoiceApprovals } from './fake-company-gy0042b.js';
 import { loadOtherCosts, loadClosedSubcontractMoney, loadProjectMoney, loadSubcontractMoney, type MoneyActors } from './fake-company-money.js';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -140,7 +141,7 @@ export const PROJECT_UNIT_PREFIXES = [
 ] as const;
 
 /** Tiền tố các phần nạp từ đợt GL-8 trở đi (luôn nối sau cùng). Thêm đợt mới thì thêm tiền tố vào đây. */
-export const LATE_UNIT_PREFIXES = ['mua-hang:', 'anh:', 'cong-truong:', 'van-phong:', 'tai-chinh:', 'cong-tac:' /* GD-22a */, 'camera:' /* GD-22d */, 'ho-so-ky-thuat:' /* GD-22b */, 'nang-luc:' /* GD-22c */, 'bo-sung-gd25b:' /* GD-25b */, 'bo-sung-gy0023:' /* GY-0023c */, 'bo-sung-gy0040c:' /* GY-0040c */, 'bo-sung-gy0042:' /* GY-0042 */] as const;
+export const LATE_UNIT_PREFIXES = ['mua-hang:', 'anh:', 'cong-truong:', 'van-phong:', 'tai-chinh:', 'cong-tac:' /* GD-22a */, 'camera:' /* GD-22d */, 'ho-so-ky-thuat:' /* GD-22b */, 'nang-luc:' /* GD-22c */, 'bo-sung-gd25b:' /* GD-25b */, 'bo-sung-gy0023:' /* GY-0023c */, 'bo-sung-gy0040c:' /* GY-0040c */, 'bo-sung-gy0042:' /* GY-0042 */, 'bo-sung-gy0042b:' /* GY-0042b */] as const;
 
 /**
  * Các phần nạp từ đợt GL-8 trở đi. Bài kiểm thử dùng hàm này thay cho danh sách viết cứng, để thêm đợt dữ liệu mới không phải sửa lại
@@ -220,6 +221,8 @@ export function companyUnits(data: Json): string[] {
     GY0042_UNIT,
     // GY-0040c: ghi giai đoạn cho dự án còn trống; thêm đề xuất vật tư, hóa đơn chờ xử lý để thử tiếp (fake-company-gy0040c.ts).
     GY0040C_UNIT,
+    // GY-0042b: sau GY-0040c để hóa đơn phần đó vừa thêm cũng được xét.
+    GY0042B_UNIT,
     // GD-25b: tài khoản ngoài thêm vào tệp sau khi máy đã nạp dự án, yêu cầu báo giá đang nhận cho nhà cung cấp (fake-company-gd25b.ts).
     // Đặt trước phần năng lực để phần năng lực vẫn là phần cuối như bài kiểm thử GD-22c; máy đã nạp xong vẫn nạp phần này ở lượt sau.
     GD25B_UNIT,
@@ -470,6 +473,7 @@ class CompanyContext {
     else if (unit === GY0040C_UNIT) return this.gy0040cTopUp();
     // GY-0042: việc thật (tạo tài khoản còn thiếu, gán vai trò theo dự án) đã làm ở bước bổ sung tài khoản ngay trên, trước phần GL-8 đầu tiên.
     else if (unit === GY0042_UNIT) return 'XONG';
+    else if (unit === GY0042B_UNIT) return this.openInvoiceApprovals();
     else if (unit.startsWith('tai-chinh:')) return this.finance(unit.slice('tai-chinh:'.length));
     else if (unit.startsWith('camera:')) return this.projectCamera(unit.slice('camera:'.length));
     else if (unit.startsWith('ho-so-ky-thuat:')) return this.techDocs(unit.slice('ho-so-ky-thuat:'.length));
@@ -2465,6 +2469,15 @@ class CompanyContext {
         this.opts.log?.(`GY-0040c: chưa thêm được hóa đơn chờ duyệt ở ${p.ma}: ${String((error as Error).message ?? error).slice(0, 200)}`);
       }
     }
+    return 'XONG';
+  }
+
+  private async openInvoiceApprovals(): Promise<'XONG'> {
+    // Máy chạy thử (không có đuôi mã): xét mọi dự án, kể cả dự án người thử tự lập. Kiểm thử chạy chung cơ sở dữ liệu thì chỉ xét dự án của mình.
+    const all = (await this.call(this.admin, 'GET', '/du-an')) as { id: string; code: string }[];
+    const projects = this.sfx ? all.filter((p) => p.code.endsWith(this.sfx)) : all;
+    const opened = await openInvoiceApprovals(this.api, this.admin, projects.map((p) => p.id));
+    if (opened) this.opts.log?.(`GY-0042b: đã đưa ${opened} hóa đơn nhà cung cấp đang chờ vào luồng duyệt.`);
     return 'XONG';
   }
 

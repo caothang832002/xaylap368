@@ -84,6 +84,8 @@ export interface PeriodSummary {
 }
 
 export interface PeriodDetail {
+  /** GY-0042b: kỳ đang chờ đúng tôi duyệt; null = chưa có phiên duyệt (máy chủ cũ không gửi). */
+  choToiDuyet?: boolean | null;
   id: string;
   projectId: string;
   contractId: string;
@@ -148,10 +150,12 @@ export function parseMoneyInput(text: string, fieldName: string, signed = false)
 /** Bước của luồng duyệt mà người dùng làm được ở trạng thái hiện tại, theo quyền (chỉ để ẩn bớt nút; máy chủ quyết định). */
 export type Step = 'TRINH_DUYET' | 'XOA_NHAP' | 'HUY' | 'DUYET' | 'TRA_LAI' | 'GUI' | 'CHAP_NHAN' | 'CHOT' | 'HUY_CHOT';
 
-export function availableSteps(status: PeriodStatus, can: { lap: boolean; duyet: boolean; chot: boolean; huyChot: boolean }): Step[] {
+export function availableSteps(status: PeriodStatus, can: { lap: boolean; duyet: boolean; chot: boolean; huyChot: boolean }, myTurn: boolean | null = null): Step[] {
   const steps: Step[] = [];
   if (status === 'NHAP' && can.lap) steps.push('TRINH_DUYET', 'XOA_NHAP', 'HUY');
-  if (status === 'CHO_DUYET' && can.duyet) steps.push('DUYET', 'TRA_LAI', 'HUY');
+  // GY-0042b: kỳ đã vào luồng duyệt thì chỉ người đúng lượt thấy nút duyệt, trả lại; chưa có phiên (null) thì theo quyền duyệt kỳ.
+  if (status === 'CHO_DUYET' && (myTurn ?? can.duyet)) steps.push('DUYET', 'TRA_LAI');
+  if (status === 'CHO_DUYET' && can.duyet) steps.push('HUY');
   if (status === 'DA_DUYET') {
     if (can.lap) steps.push('GUI');
     if (can.duyet) steps.push('TRA_LAI');

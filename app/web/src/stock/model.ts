@@ -256,6 +256,8 @@ export interface SupplierInvoiceHeader {
 }
 
 export interface SupplierInvoice extends SupplierInvoiceHeader {
+  /** GY-0042b: hóa đơn đang chờ đúng tôi duyệt trả theo luồng duyệt (máy chủ cũ không gửi thì theo quyền). */
+  choToiDuyet?: boolean;
   canhBao: string[];
   doiChieu: { khop: boolean; dungSai: { soLuongPhanVan: number; giaPhanVan: number }; dong: MatchLine[] } | null;
   dong: { id: string; maVatTu: string; tenVatTu: string; donVi: string; soLuong: string; donGia: string; thanhTien: string }[];

@@ -420,6 +420,26 @@ describe('M9-5: đề xuất, định mức, đơn mua, đối chiếu ba chiề
     expect(screen.queryByRole('button', { name: 'Đối chiếu lại' })).toBeNull();
   });
 
+  it('GY-0042b: chưa tới lượt thì kế toán trưởng không thấy nút duyệt trả; Ban điều hành khu vực đến lượt thì mở được đúng hóa đơn, duyệt xong quay về Chờ tôi duyệt', async () => {
+    const list = [{ ...INVOICE_OK, doiChieu: undefined, dong: undefined, canhBao: undefined }];
+    mockServer({ '/api/toi': CHIEF_ACCOUNTANT, '/api/du-an/p1/hoa-don-nha-cung-cap': list, '/api/hoa-don-nha-cung-cap/hd2': { ...INVOICE_OK, choToiDuyet: false } });
+    const first = render(<SupplierInvoicesTab projectId="p1" invoiceId="hd2" />);
+    expect(await screen.findByRole('button', { name: 'Hủy hóa đơn' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Duyệt trả' })).toBeNull();
+    first.unmount();
+
+    const REGION = role('BAN_DIEU_HANH_KV', ['KHO_XEM', 'DON_MUA_XEM', 'VAT_TU_DE_XUAT_DUYET']);
+    const server = mockServer({ '/api/toi': REGION, '/api/du-an/p1': { code: 'GLC-NA-01', name: 'Cầu giả lập' }, '/api/hoa-don-nha-cung-cap/hd2': { ...INVOICE_OK, choToiDuyet: true }, 'POST /api/hoa-don-nha-cung-cap/hd2/duyet-tra': { ...INVOICE_OK, choToiDuyet: false } });
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    render(<StockProjectPage projectId="p1" tab="hoa-don" itemId="hd2" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Duyệt trả' }));
+    await waitFor(() => expect(window.location.hash).toContain('cho-toi-duyet'));
+    const urls = server.calls.map((c) => c.url);
+    // Không gọi danh sách hóa đơn, công nợ, tệp đính kèm, tồn kho: người này không có quyền xem các phần đó.
+    for (const part of ['/du-an/p1/hoa-don-nha-cung-cap', '/cong-no-nha-cung-cap', '/tep?', '/ton-kho']) expect(urls.filter((x) => x.includes(part))).toEqual([]);
+    expect(screen.queryByRole('link', { name: 'Đối chiếu ba chiều' })).toBeNull();
+  });
+
   it('công nợ nhà cung cấp: còn phải trả, quá hạn, trả trước, hàng về chưa có hóa đơn và bảng tuổi nợ — đều là số của máy chủ; máy chủ từ chối thì hiện đúng thông báo', async () => {
     mockServer({ '/api/du-an/p1/cong-no-nha-cung-cap': DEBT });
     const { unmount } = render(<SupplierDebtTab projectId="p1" />);
