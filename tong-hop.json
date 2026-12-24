@@ -1,7 +1,10 @@
 {
-  "xuatLuc": "2026-12-24T03:41:04.798Z",
-  "soPhieu": 25,
-  "canTraLoi": [],
+  "xuatLuc": "2026-12-24T03:56:08.620Z",
+  "soPhieu": 27,
+  "canTraLoi": [
+    "GY-0042",
+    "GY-0043"
+  ],
   "phieu": [
     {
       "ma": "GY-0001",
@@ -137,7 +140,7 @@
     },
     {
       "ma": "GY-0039",
-      "trangThai": "CHO_XAC_NHAN",
+      "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "cải tiến hệ thống trông giao diện thân thiện hơn"
     },
@@ -152,6 +155,18 @@
       "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "Không có thông báo về"
+    },
+    {
+      "ma": "GY-0042",
+      "trangThai": "MOI",
+      "loai": "LOI",
+      "tieuDe": "Không duyệt được đề xuất vật tư"
+    },
+    {
+      "ma": "GY-0043",
+      "trangThai": "MOI",
+      "loai": "LOI",
+      "tieuDe": "Không truy xuất được thông tin vật tư"
     }
   ]
 }

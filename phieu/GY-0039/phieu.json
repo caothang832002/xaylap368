@@ -4,14 +4,14 @@
   "loai": "LOI",
   "tieuDe": "cải tiến hệ thống trông giao diện thân thiện hơn",
   "noiDung": "Có 1 vấn đề nữa ko phải là lỗi\r\nmà là góp ý cải tiến hệ thống trông giao diện thân thiện hơn a ạ\r\nCái ghim này\r\nTùy vào cv của từng người\r\nCái nào họ thích, cái nào ho hay dùng thì họ ghim 1 cái\r\nThì nó nhảy sang bên Chỉ hiện việc của bạn\r\nThì giao diện trông thân thiện với ng dùng hơn a ạ",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "DA_DONG",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": "55aeac0",
   "soLanMoLai": 0,
   "lyDoMoLai": null,
-  "haiLong": null,
+  "haiLong": 5,
   "nguoiGui": {
     "hoTen": "Pháp chế giả lập",
     "vaiTro": [

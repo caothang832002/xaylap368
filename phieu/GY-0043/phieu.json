@@ -1,0 +1,46 @@
+{
+  "ma": "GY-0043",
+  "canTraLoi": true,
+  "loai": "LOI",
+  "tieuDe": "Không truy xuất được thông tin vật tư",
+  "noiDung": "bấm truy vết của từng phiếu xuất kho không truy ra được phiếu nhập và đề xuất mua",
+  "trangThai": "MOI",
+  "mucUuTien": "P3",
+  "anhHuong": null,
+  "coCachKhac": null,
+  "phienBanSua": null,
+  "soLanMoLai": 0,
+  "lyDoMoLai": null,
+  "haiLong": null,
+  "nguoiGui": {
+    "hoTen": "Pháp chế giả lập",
+    "vaiTro": [
+      "PHAP_CHE"
+    ]
+  },
+  "nguCanh": {
+    "trang": "gop-y/8ccc1d0f-f73b-4849-8b37-b8d6d9c4607b",
+    "duongDan": "https://368.bonben.us/#/gop-y/8ccc1d0f-f73b-4849-8b37-b8d6d9c4607b",
+    "trinhDuyet": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+    "manHinh": "2400x1191",
+    "phienBan": null
+  },
+  "taoLuc": "2026-12-24T03:46:44.309Z",
+  "hanTraLoi": "2026-12-25T03:46:00.000Z",
+  "hanSua": "2027-01-05T03:46:00.000Z",
+  "tep": [
+    {
+      "ten": "chup-man-hinh-1798083958287.png",
+      "loai": "image/png",
+      "kichThuoc": 419603,
+      "tep": "tep/f672d76e-chup-man-hinh-1798083958287.png"
+    },
+    {
+      "ten": "chup-man-hinh-1798083970397.png",
+      "loai": "image/png",
+      "kichThuoc": 495246,
+      "tep": "tep/17313d9b-chup-man-hinh-1798083970397.png"
+    }
+  ],
+  "tin": []
+}
