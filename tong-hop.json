@@ -1,11 +1,12 @@
 {
-  "xuatLuc": "2026-12-24T04:56:04.539Z",
-  "soPhieu": 28,
+  "xuatLuc": "2026-12-24T05:11:04.249Z",
+  "soPhieu": 29,
   "canTraLoi": [
     "GY-0040",
     "GY-0042",
     "GY-0043",
-    "GY-0044"
+    "GY-0044",
+    "GY-0045"
   ],
   "phieu": [
     {
@@ -175,6 +176,12 @@
       "trangThai": "MOI",
       "loai": "LOI",
       "tieuDe": "Không thấy nhật kí cần duyệt"
+    },
+    {
+      "ma": "GY-0045",
+      "trangThai": "MOI",
+      "loai": "LOI",
+      "tieuDe": "Nếu CĐT chấp nhận thanh toán ít hơn"
     }
   ]
 }

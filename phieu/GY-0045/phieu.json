@@ -1,0 +1,46 @@
+{
+  "ma": "GY-0045",
+  "canTraLoi": true,
+  "loai": "LOI",
+  "tieuDe": "Nếu CĐT chấp nhận thanh toán ít hơn",
+  "noiDung": "Nếu chủ đầu tư chấp nhận thanh toán ít hơn số đề xuất thì phần còn lại hiển thị ở đâu? Công nợ cần thu hồi của dự án hiển thị ở đâu?",
+  "trangThai": "MOI",
+  "mucUuTien": "P3",
+  "anhHuong": null,
+  "coCachKhac": null,
+  "phienBanSua": null,
+  "soLanMoLai": 0,
+  "lyDoMoLai": null,
+  "haiLong": null,
+  "nguoiGui": {
+    "hoTen": "Pháp chế giả lập",
+    "vaiTro": [
+      "PHAP_CHE"
+    ]
+  },
+  "nguCanh": {
+    "trang": "ho-so-tap-trung",
+    "duongDan": "https://368.bonben.us/#/ho-so-tap-trung",
+    "trinhDuyet": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+    "manHinh": "1920x919",
+    "phienBan": null
+  },
+  "taoLuc": "2026-12-24T04:59:35.462Z",
+  "hanTraLoi": "2026-12-25T04:59:00.000Z",
+  "hanSua": "2027-01-05T04:59:00.000Z",
+  "tep": [
+    {
+      "ten": "chup-man-hinh-1798087589341.png",
+      "loai": "image/png",
+      "kichThuoc": 375856,
+      "tep": "tep/7ec6d6e9-chup-man-hinh-1798087589341.png"
+    },
+    {
+      "ten": "chup-man-hinh-1798087602271.png",
+      "loai": "image/png",
+      "kichThuoc": 389551,
+      "tep": "tep/f43348a5-chup-man-hinh-1798087602271.png"
+    }
+  ],
+  "tin": []
+}
