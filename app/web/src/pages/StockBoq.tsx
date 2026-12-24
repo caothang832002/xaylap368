@@ -5,7 +5,7 @@
 // Giao diện theo docs/60: chỉ dùng bộ thành phần trong components/ui.
 import { useState } from 'react';
 import { api } from '../api';
-import { useLoad } from '../components/common';
+import { canDo, useLoad, type Me } from '../components/common';
 import { SelectInput } from '../components/ui';
 import { flattenWbs, type WbsNode } from '../diary/model';
 import { boqLineLabel, defaultBoqContract, normHint, uniqueBoqLines, type BoqLineOption, type NormComparison, type RequisitionForm } from '../stock/model';
@@ -39,9 +39,14 @@ export function useBoqChoices(projectId: string | null, date: string, initialCon
   const contractId = (list.some((c) => c.id === picked) ? picked : defaultBoqContract(list)?.id) ?? '';
   const query = date ? `?ngay=${date}` : '';
   const boq = useLoad(() => (contractId ? api.get<{ dong: BoqLineOption[] }>(`/hop-dong/${contractId}/boq${query}`) : Promise.resolve({ dong: [] as BoqLineOption[] })), [contractId, date]);
+  // GY-0040 (bài 7i): bảng đối chiếu định mức cần quyền xem kho ở dự án (máy chủ: KHO_XEM). Người lập đơn mua không có quyền đó (đội
+  // trưởng được cấp quyền lập đơn mua) thì không gọi, khỏi lỗi 403 ngầm; chờ biết quyền rồi mới gọi. Không tải được thông tin người dùng
+  // thì gọi như cũ (máy chủ vẫn là nơi quyết định).
+  const me = useLoad(() => api.get<Me>('/toi'), []);
+  const canCompare = me.data ? Boolean(projectId) && canDo(me.data, 'KHO_XEM', projectId) : Boolean(me.error);
   const comparison = useLoad(
-    () => (contractId ? api.get<NormComparison>(`/hop-dong/${contractId}/dinh-muc/doi-chieu${query}`).catch(() => null) : Promise.resolve(null)),
-    [contractId, date],
+    () => (contractId && canCompare ? api.get<NormComparison>(`/hop-dong/${contractId}/dinh-muc/doi-chieu${query}`).catch(() => null) : Promise.resolve(null)),
+    [contractId, date, canCompare],
   );
   return {
     contracts: list,
