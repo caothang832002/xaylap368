@@ -1,5 +1,5 @@
 {
-  "xuatLuc": "2026-12-24T10:26:04.863Z",
+  "xuatLuc": "2026-12-24T10:41:05.835Z",
   "soPhieu": 29,
   "canTraLoi": [],
   "phieu": [
@@ -143,7 +143,7 @@
     },
     {
       "ma": "GY-0040",
-      "trangThai": "DANG_XU_LY",
+      "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "Giờ không lập đc đơn mua"
     },
@@ -155,7 +155,7 @@
     },
     {
       "ma": "GY-0042",
-      "trangThai": "DANG_XU_LY",
+      "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "Không duyệt được đề xuất vật tư"
     },

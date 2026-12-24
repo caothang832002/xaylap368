@@ -4,11 +4,11 @@
   "loai": "LOI",
   "tieuDe": "Không duyệt được đề xuất vật tư",
   "noiDung": "bản kiểm thử giám đốc dự án duyệt được đề xuất vật tư, thực tế không duyệt được. Phân tích lỗi ở đâu? Ai là người được duyệt? Cách làm đúng",
-  "trangThai": "DANG_XU_LY",
+  "trangThai": "CHO_XAC_NHAN",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
-  "phienBanSua": null,
+  "phienBanSua": "96f59d1",
   "soLanMoLai": 0,
   "lyDoMoLai": null,
   "haiLong": null,
@@ -51,6 +51,22 @@
       "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
       "noiBo": false,
       "noiDung": "Anh đã xem ảnh các em gửi. Phân tích:\n\n- Lỗi ở đâu: không phải lỗi cách duyệt của phần mềm. Bản demo đang dùng bảng hạn mức theo bộ cấu hình mẫu 368 (phiên bản 1). Trong bảng này, đề xuất vật tư chỉ có một cấp duyệt là Ban điều hành khu vực của dự án, không còn là giám đốc dự án như lúc viết tài liệu kiểm thử. Vì vậy tài khoản giám đốc dự án bị báo \"Bạn không thuộc bậc duyệt này\", đúng như dòng chữ đỏ trong ảnh. Ngày 23/12 các em duyệt được vì khi đó bản demo chưa dùng bảng này.\n- Chỗ thiếu thật: khung \"Luồng duyệt\" ghi \"Chưa có ai duyệt được cấp này\". Dữ liệu giả lập chưa có ai giữ vai trò Ban điều hành khu vực ở cụm GLC-NA-01 đến GLC-NA-05 (tài khoản bdh.khuvuc.gialap chỉ phụ trách GLC-HT-01, GLC-HT-02, GLC-QB-01, GLC-QT-01). Anh đã ghi nhận để bổ sung vào dữ liệu giả lập (việc GY-0042), xong anh báo lại.\n- Ai được duyệt: người giữ vai trò Ban điều hành khu vực ở dự án GLC-NA-04, hoặc người được người đó ủy quyền duyệt. Người lập đề xuất không tự duyệt được.\n\nCách làm tạm để thử ngay (cần tài khoản quản trị, ví dụ qt.cty.gialap):\n1. Đăng nhập qt.cty.gialap, vào mục \"Quản trị\", thẻ \"Người dùng\".\n2. Tìm dòng bdh.khuvuc.gialap, bấm \"Gán vai trò\".\n3. Ô \"Vai trò\" chọn \"Ban điều hành khu vực\", ô \"Phạm vi\" chọn GLC-NA-04, bấm \"Gán vai trò\". Muốn thử đơn mua, hóa đơn ở GLC-NA-01 thì làm lại bước này với GLC-NA-01.\n4. Đăng nhập bdh.khuvuc.gialap, vào dự án GLC-NA-04, mục \"Vật tư kho\", thẻ \"Đề xuất\", mở đề xuất đang chờ.\n5. Mở \"Duyệt theo số lượng từng dòng\", sửa số lượng duyệt (ví dụ 20 và 10), bấm \"Duyệt theo số đã ghi\".\n\nNếu muốn giám đốc dự án duyệt như tài liệu kiểm thử thì phải đổi bảng hạn mức; việc đó anh Cao Thắng quyết, anh đã báo.",
+      "tep": []
+    },
+    {
+      "luc": "2026-12-24T10:41:04.680Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": true,
+      "noiDung": "Ghi chú nội bộ cho anh Cao Thắng: việc GY-0042 đã XONG (commit 96f59d1): thêm 4 tài khoản giả lập bdh.cum1, bdh.cum3, bdh.cum4, pgd.khuvuc2; không đổi bảng hạn mức, không đổi quyền vai trò. Đã báo người gửi cách thử. Còn chờ anh quyết: giữ bảng hạn mức mẫu 368 (đề xuất vật tư do Ban điều hành khu vực duyệt) hay đổi để giám đốc dự án duyệt như tài liệu kiểm thử cũ. Phiếu chuyển CHO_XAC_NHAN.",
+      "tep": []
+    },
+    {
+      "luc": "2026-12-24T10:41:04.683Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Anh báo lại: phần thiếu người duyệt anh ghi nhận sáng nay đã được bổ sung vào dữ liệu giả lập. Bản demo cập nhật trong khoảng 30 phút, chỉ THÊM tài khoản và vai trò, không xóa hay đổi dữ liệu các em đã làm, không đổi bảng hạn mức.\n\nTài khoản mới (mật khẩu như các tài khoản giả lập khác):\n- bdh.cum1.gialap: Ban điều hành khu vực của 5 dự án Nghệ An (GLC-NA-01 đến GLC-NA-05).\n- bdh.cum3.gialap, bdh.cum4.gialap: Ban điều hành khu vực của cụm 3, cụm 4.\n- pgd.khuvuc2.gialap: Phó giám đốc khu vực của cụm 2 đến cụm 4 (Nghệ An vẫn là pgd.khuvuc.gialap).\nCác em không cần nhờ quản trị gán vai trò như cách làm tạm anh gửi trước nữa.\n\nCách thử lại bài 3 bước 2 (duyệt đề xuất vật tư ở GLC-NA-04):\n1. Bấm Ctrl+F5 để tải lại trang, đăng nhập bdh.cum1.gialap.\n2. Vào dự án GLC-NA-04, mục \"Vật tư kho\", thẻ \"Đề xuất\", mở đề xuất đang chờ duyệt (hoặc vào \"Chờ tôi duyệt\").\n3. Mở \"Duyệt theo số lượng từng dòng\", sửa số lượng (ví dụ 40 thành 20), bấm \"Duyệt theo số đã ghi\".\n\nAi duyệt theo bảng hạn mức mẫu 368 đang dùng trên demo (dự án Nghệ An):\n- Đề xuất vật tư: bdh.cum1.gialap.\n- Đơn mua trên 10 triệu đến dưới 20 triệu: bdh.cum1.gialap.\n- Đơn mua từ 20 triệu và hóa đơn nhà cung cấp (Duyệt trả): lần lượt bdh.cum1.gialap → tonghop.tp.gialap (Phòng Tổng hợp) → cùng lúc pgd.khuvuc.gialap và ktt.cty.gialap → pgd.thuongtruc.gialap.\nKhung \"Luồng duyệt\" trên mỗi chứng từ luôn ghi đang chờ ai, các em xem ở đó trước khi đổi tài khoản.\n\nCác em thử xong bấm xác nhận giúp anh nhé.",
       "tep": []
     }
   ]
