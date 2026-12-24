@@ -206,9 +206,18 @@ export interface PurchaseOrderHeader {
   ghiChuQuyetDinh: string | null;
   lyDoDong: string | null;
   soDong?: number;
+  /** GY-0041b: có dấu hiệu chia nhỏ để né hạn mức duyệt. */
+  coChiaNho?: boolean;
+}
+
+/** GY-0041b: máy chủ tính, chỉ cảnh báo. */
+export interface SplitWarning {
+  noiDung: string;
+  dauHieu: { lyDo: 'CUNG_DE_XUAT' | 'CUNG_NHA_CUNG_CAP'; noiDung: string; donMua: { id: string; so: string; ngay: string; nhaCungCap: string; trangThai: PurchaseOrderHeader['trangThai']; giaTri: string }[] }[];
 }
 
 export interface PurchaseOrder extends PurchaseOrderHeader {
+  canhBaoChiaNho?: SplitWarning | null;
   bacDuyet: { denGiaTri: string | null; vaiTro: string[] };
   dong: { id: string; maVatTu: string; tenVatTu: string; donVi: string; soLuong: string; donGia: string; thanhTien: string; daNhan: string; conNhan: string; soDeXuat: string | null; dongDeXuatId?: string; goiYGia: { noiDung: string } | null; canhBaoGia?: PriceFlag | null }[];
   phieuNhap: { id: string; soPhieu: string; trangThai: string; ngay: string }[];
@@ -875,6 +884,9 @@ export interface PurchasingConfig {
   nguongLechGiaPhanVan: number;
   dungSaiHoaDonSoLuongPhanVan: number;
   dungSaiHoaDonGiaPhanVan: number;
+  canhBaoChiaNho: boolean;
+  chiaNhoSoNgay: number;
+  chiaNhoMucTien: string | null;
 }
 export interface PurchasingConfigForm {
   /** `denGiaTri` để trống = bậc cuối, không giới hạn. */
@@ -883,12 +895,17 @@ export interface PurchasingConfigForm {
   lechGia: string;
   hoaDonSoLuong: string;
   hoaDonGia: string;
+  canhBaoChiaNho: boolean;
+  chiaNhoSoNgay: string;
+  /** Để trống = theo bảng hạn mức duyệt. */
+  chiaNhoMucTien: string;
 }
 
 export function purchasingConfigToForm(c: PurchasingConfig): PurchasingConfigForm {
   return {
     bacDuyet: c.bacDuyet.map((t) => ({ denGiaTri: t.denGiaTri ?? '', vaiTro: [...t.vaiTro] })),
     nhanVuot: bpToInput(c.dungSaiNhanVuotPhanVan), lechGia: bpToInput(c.nguongLechGiaPhanVan), hoaDonSoLuong: bpToInput(c.dungSaiHoaDonSoLuongPhanVan), hoaDonGia: bpToInput(c.dungSaiHoaDonGiaPhanVan),
+    canhBaoChiaNho: c.canhBaoChiaNho, chiaNhoSoNgay: String(c.chiaNhoSoNgay), chiaNhoMucTien: c.chiaNhoMucTien ?? '',
   };
 }
 
@@ -900,12 +917,17 @@ export function toPurchasingConfigPayload(form: PurchasingConfigForm) {
   });
   if (tiers.filter((t) => t.denGiaTri === null).length !== 1) throw new Error('Phải có đúng một bậc cuối không giới hạn (để trống ô hạn mức), để đơn lớn đến đâu cũng có người duyệt.');
   if (new Set(tiers.map((t) => t.denGiaTri)).size !== tiers.length) throw new Error('Các hạn mức không được trùng nhau.');
+  const days = form.chiaNhoSoNgay.trim();
+  if (!/^\d+$/.test(days) || Number(days) < 1 || Number(days) > 366) throw new Error('Số ngày cộng dồn đơn mua phải là số nguyên từ 1 đến 366.');
   return {
     bacDuyet: tiers,
     dungSaiNhanVuotPhanVan: requiredPercentBp(form.nhanVuot, 'Dung sai nhận vượt số đặt', 10_000),
     nguongLechGiaPhanVan: requiredPercentBp(form.lechGia, 'Ngưỡng gợi ý lệch giá'),
     dungSaiHoaDonSoLuongPhanVan: requiredPercentBp(form.hoaDonSoLuong, 'Dung sai số lượng hóa đơn', 10_000),
     dungSaiHoaDonGiaPhanVan: requiredPercentBp(form.hoaDonGia, 'Dung sai đơn giá hóa đơn', 10_000),
+    canhBaoChiaNho: form.canhBaoChiaNho,
+    chiaNhoSoNgay: Number(days),
+    chiaNhoMucTien: form.chiaNhoMucTien.trim() === '' ? null : requiredMoney(form.chiaNhoMucTien, 'Mức tiền cảnh báo chia nhỏ', false),
   };
 }
 

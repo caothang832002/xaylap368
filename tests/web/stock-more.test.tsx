@@ -68,7 +68,7 @@ const NORM_LIST: NormList = {
 };
 const CONTRACT = { id: 'c1', versions: [{ id: 'v1', seq: 1, kind: 'GOC', number: null, status: 'HIEU_LUC' }, { id: 'v2', seq: 2, kind: 'PHU_LUC', number: 'PL01', status: 'HIEU_LUC' }, { id: 'v3', seq: 3, kind: 'PHU_LUC', number: 'PL02', status: 'NHAP' }, { id: 'v4', seq: 4, kind: 'PHU_LUC', number: 'PL03', status: 'HUY' }] };
 const COMPARISON: NormComparison = { ngay: '2026-11-27T00:00:00.000Z', cauHinh: { mucCanhBaoPhanVan: 10000, mucCanDuyetPhanVan: 10500, coSo: 'NHAT_KY_XAC_NHAN', laMacDinh: true }, dong: [], theoVatTu: [] };
-const CONFIG: PurchasingConfig = { bacDuyet: [{ denGiaTri: '500000000', vaiTro: ['GIAM_DOC_DU_AN'] }, { denGiaTri: null, vaiTro: ['BAN_GIAM_DOC'] }], dungSaiNhanVuotPhanVan: 0, nguongLechGiaPhanVan: 1000, dungSaiHoaDonSoLuongPhanVan: 0, dungSaiHoaDonGiaPhanVan: 50 };
+const CONFIG: PurchasingConfig = { bacDuyet: [{ denGiaTri: '500000000', vaiTro: ['GIAM_DOC_DU_AN'] }, { denGiaTri: null, vaiTro: ['BAN_GIAM_DOC'] }], dungSaiNhanVuotPhanVan: 0, nguongLechGiaPhanVan: 1000, dungSaiHoaDonSoLuongPhanVan: 0, dungSaiHoaDonGiaPhanVan: 50, canhBaoChiaNho: true, chiaNhoSoNgay: 30, chiaNhoMucTien: null };
 
 beforeEach(() => {
   setToken('tok');
@@ -168,10 +168,13 @@ describe('M9-7: hàm thuần', () => {
 
   it('cấu hình mua hàng: đúng một bậc cuối không giới hạn, mỗi bậc có người duyệt, hạn mức không trùng; đường dẫn sổ kho theo bộ lọc', () => {
     const form = purchasingConfigToForm(CONFIG);
-    expect(form).toEqual({ bacDuyet: [{ denGiaTri: '500000000', vaiTro: ['GIAM_DOC_DU_AN'] }, { denGiaTri: '', vaiTro: ['BAN_GIAM_DOC'] }], nhanVuot: '0', lechGia: '10', hoaDonSoLuong: '0', hoaDonGia: '0,5' });
+    expect(form).toEqual({ bacDuyet: [{ denGiaTri: '500000000', vaiTro: ['GIAM_DOC_DU_AN'] }, { denGiaTri: '', vaiTro: ['BAN_GIAM_DOC'] }], nhanVuot: '0', lechGia: '10', hoaDonSoLuong: '0', hoaDonGia: '0,5', canhBaoChiaNho: true, chiaNhoSoNgay: '30', chiaNhoMucTien: '' });
     expect(toPurchasingConfigPayload({ ...form, bacDuyet: [{ denGiaTri: '200.000.000', vaiTro: ['GIAM_DOC_DU_AN'] }, form.bacDuyet[1]], nhanVuot: '2' })).toEqual({
-      bacDuyet: [{ denGiaTri: '200000000', vaiTro: ['GIAM_DOC_DU_AN'] }, { denGiaTri: null, vaiTro: ['BAN_GIAM_DOC'] }], dungSaiNhanVuotPhanVan: 200, nguongLechGiaPhanVan: 1000, dungSaiHoaDonSoLuongPhanVan: 0, dungSaiHoaDonGiaPhanVan: 50,
+      bacDuyet: [{ denGiaTri: '200000000', vaiTro: ['GIAM_DOC_DU_AN'] }, { denGiaTri: null, vaiTro: ['BAN_GIAM_DOC'] }], dungSaiNhanVuotPhanVan: 200, nguongLechGiaPhanVan: 1000, dungSaiHoaDonSoLuongPhanVan: 0, dungSaiHoaDonGiaPhanVan: 50, canhBaoChiaNho: true, chiaNhoSoNgay: 30, chiaNhoMucTien: null,
     });
+    // GY-0041b: cảnh báo chia nhỏ đơn mua.
+    expect(toPurchasingConfigPayload({ ...form, canhBaoChiaNho: false, chiaNhoSoNgay: '7', chiaNhoMucTien: '20.000.000' })).toMatchObject({ canhBaoChiaNho: false, chiaNhoSoNgay: 7, chiaNhoMucTien: '20000000' });
+    expect(() => toPurchasingConfigPayload({ ...form, chiaNhoSoNgay: '0' })).toThrow('Số ngày cộng dồn đơn mua phải là số nguyên từ 1 đến 366.');
     expect(() => toPurchasingConfigPayload({ ...form, bacDuyet: [form.bacDuyet[0]] })).toThrow(/đúng một bậc cuối không giới hạn/);
     expect(() => toPurchasingConfigPayload({ ...form, bacDuyet: [...form.bacDuyet, { denGiaTri: '', vaiTro: ['KE_TOAN_TRUONG'] }] })).toThrow(/đúng một bậc cuối không giới hạn/);
     expect(() => toPurchasingConfigPayload({ ...form, bacDuyet: [form.bacDuyet[0], { denGiaTri: '500.000.000', vaiTro: ['KE_TOAN_TRUONG'] }, form.bacDuyet[1]] })).toThrow('Các hạn mức không được trùng nhau.');
@@ -513,8 +516,28 @@ describe('M9-7: màn hình', () => {
     await waitFor(() => expect(sent(server, 'PUT')).toHaveLength(1));
     expect(jsonOf(sent(server, 'PUT')[0].body)).toEqual({
       bacDuyet: [{ denGiaTri: '300000000', vaiTro: ['GIAM_DOC_DU_AN', 'KE_TOAN_TRUONG'] }, { denGiaTri: null, vaiTro: ['BAN_GIAM_DOC'] }],
-      dungSaiNhanVuotPhanVan: 0, nguongLechGiaPhanVan: 1000, dungSaiHoaDonSoLuongPhanVan: 100, dungSaiHoaDonGiaPhanVan: 50,
+      dungSaiNhanVuotPhanVan: 0, nguongLechGiaPhanVan: 1000, dungSaiHoaDonSoLuongPhanVan: 100, dungSaiHoaDonGiaPhanVan: 50, canhBaoChiaNho: true, chiaNhoSoNgay: 30, chiaNhoMucTien: null,
     });
+  });
+
+  it('GY-0041b: đơn có dấu hiệu chia nhỏ hiện cờ đỏ ở danh sách và ngay trên nút duyệt; người duyệt vẫn duyệt được', async () => {
+    const other = { id: 'dm8', so: 'DM-0008', ngay: '2026-10-01T00:00:00.000Z', nhaCungCap: 'Nhà cung cấp giả lập', trangThai: 'DA_DUYET' as const, giaTri: '15000000' };
+    const order: PurchaseOrder = {
+      ...ORDER_DRAFT, trangThai: 'CHO_DUYET',
+      canhBaoChiaNho: { noiDung: 'Cờ đỏ: có dấu hiệu chia nhỏ. Không chặn.', dauHieu: [{ lyDo: 'CUNG_DE_XUAT', noiDung: 'Cộng với 1 đơn khác (giả lập).', donMua: [other] }] },
+    };
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const server = mockServer({ '/api/toi': DIRECTOR, '/api/du-an/p1/don-mua': [{ ...order, coChiaNho: true }, { ...ORDER_DRAFT, id: 'dm7', so: 'DM-0007', coChiaNho: false }], '/api/don-mua/dm9': order, 'POST /api/don-mua/dm9/duyet': order });
+    render(<OrdersTab projectId="p1" orderId="dm9" />);
+    const notice = (await screen.findByText('Dấu hiệu chia nhỏ đơn mua')).closest('[role="note"]') as HTMLElement;
+    expect(notice).toHaveTextContent('Cộng với 1 đơn khác (giả lập).');
+    expect(within(notice).getByRole('link', { name: 'DM-0008', hidden: true })).toHaveAttribute('href', expect.stringContaining('du-an/p1/kho/don-mua/dm8'));
+    expect(within(notice).getByText(/15\.000\.000 đ/)).toHaveTextContent('Đã duyệt');
+    expect((await screen.findByRole('link', { name: 'DM-0009' })).closest('tr')).toHaveTextContent('Cờ đỏ: chia nhỏ đơn');
+    expect(screen.getByRole('link', { name: 'DM-0007' }).closest('tr')).not.toHaveTextContent('Cờ đỏ');
+    fireEvent.click(await screen.findByRole('button', { name: 'Duyệt đơn' }));
+    await waitFor(() => expect(sent(server, 'POST')).toHaveLength(1));
+    expect(confirm).toHaveBeenCalledWith('Duyệt đơn mua DM-0009? Đơn đang có cờ đỏ chia nhỏ.');
   });
 
   it('công nợ nhà cung cấp toàn công ty chỉ tải khi bấm; kế toán đính kèm bản quét hóa đơn, người chỉ xem thì không có ô chọn tệp', async () => {

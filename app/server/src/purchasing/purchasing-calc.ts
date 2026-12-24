@@ -25,6 +25,12 @@ export interface PurchasingConfig {
   dungSaiHoaDonSoLuongPhanVan: number;
   /** M9-4, đối chiếu ba chiều: đơn giá trên hóa đơn được lệch đơn giá đơn mua bao nhiêu phần vạn (0 = phải đúng bằng). */
   dungSaiHoaDonGiaPhanVan: number;
+  /** GY-0041b: bật cờ đỏ khi đơn mua có dấu hiệu bị chia nhỏ để né hạn mức (chỉ cảnh báo). */
+  canhBaoChiaNho: boolean;
+  /** GY-0041b: cộng các đơn cùng nhà cung cấp có ngày cách nhau không quá số ngày này. */
+  chiaNhoSoNgay: number;
+  /** GY-0041b: mức tiền so sánh (đồng, sau thuế); null = theo các mức của bảng hạn mức duyệt đơn mua đang hiệu lực. */
+  chiaNhoMucTien: string | null;
 }
 
 export const DEFAULT_PURCHASING_CONFIG: PurchasingConfig = {
@@ -36,6 +42,9 @@ export const DEFAULT_PURCHASING_CONFIG: PurchasingConfig = {
   nguongLechGiaPhanVan: 1000,
   dungSaiHoaDonSoLuongPhanVan: 0,
   dungSaiHoaDonGiaPhanVan: 0,
+  canhBaoChiaNho: true,
+  chiaNhoSoNgay: 30,
+  chiaNhoMucTien: null,
 };
 
 /** Chuẩn hóa cấu hình đọc từ CSDL; dữ liệu hỏng thì về mặc định (đóng khi không chắc: không tự nới hạn mức). */
@@ -53,6 +62,9 @@ export function purchasingConfigFrom(value: unknown): PurchasingConfig {
     nguongLechGiaPhanVan: bp(v.nguongLechGiaPhanVan, DEFAULT_PURCHASING_CONFIG.nguongLechGiaPhanVan),
     dungSaiHoaDonSoLuongPhanVan: bp(v.dungSaiHoaDonSoLuongPhanVan, DEFAULT_PURCHASING_CONFIG.dungSaiHoaDonSoLuongPhanVan),
     dungSaiHoaDonGiaPhanVan: bp(v.dungSaiHoaDonGiaPhanVan, DEFAULT_PURCHASING_CONFIG.dungSaiHoaDonGiaPhanVan),
+    canhBaoChiaNho: typeof v.canhBaoChiaNho === 'boolean' ? v.canhBaoChiaNho : DEFAULT_PURCHASING_CONFIG.canhBaoChiaNho,
+    chiaNhoSoNgay: typeof v.chiaNhoSoNgay === 'number' && Number.isInteger(v.chiaNhoSoNgay) && v.chiaNhoSoNgay >= 1 && v.chiaNhoSoNgay <= 366 ? v.chiaNhoSoNgay : DEFAULT_PURCHASING_CONFIG.chiaNhoSoNgay,
+    chiaNhoMucTien: typeof v.chiaNhoMucTien === 'string' && /^[1-9]\d*$/.test(v.chiaNhoMucTien) ? v.chiaNhoMucTien : DEFAULT_PURCHASING_CONFIG.chiaNhoMucTien,
   };
 }
 
