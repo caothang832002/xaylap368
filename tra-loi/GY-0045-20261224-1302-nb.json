@@ -1,6 +1,0 @@
-{
-  "ma": "GY-0045",
-  "maTraLoi": "GY-0045-20261224-1302-nb",
-  "noiDung": "Ghi chú nội bộ cho anh Cao Thắng: phiếu GY-0045 hỏi phần đề nghị thanh toán mà chủ đầu tư không chấp nhận theo dõi ở đâu. Phần mềm chưa có chỗ theo dõi riêng; trợ lý đã ghi đề xuất vào docs/69 (thêm cột/ô \"Chưa được chấp nhận\", lý do, lũy kế theo hợp đồng; chỉ hiển thị, không đổi cách tính). Chờ anh duyệt ở cột \"Chủ dự án duyệt\".",
-  "noiBo": true
-}

@@ -1,6 +1,0 @@
-{
-  "ma": "GY-0040",
-  "maTraLoi": "GY-0040-20261224-1302-nb",
-  "noiDung": "Ghi chú nội bộ cho anh Cao Thắng: người thử xin \"đặt lại về ban đầu\" (nạp lại toàn bộ dữ liệu giả lập gốc). Luồng G không tự ra lệnh này; nếu anh chốt ngày thì ghi một mã mới (ví dụ 2026-12-24-a) vào deploy/windows/nap-lai-yeu-cau.txt trên main (quy trình DEMO-2, docs/02). Nguyên nhân chính các lỗi duyệt trên demo: bảng hạn mức mẫu 368 đặt cấp 1 là Ban điều hành khu vực, mà dữ liệu giả lập không có BĐH khu vực ở cụm Nghệ An; đã thêm việc GY-0042 (CHO) để luồng A bổ sung. Nạp lại dữ liệu gốc không chữa được lỗi này nếu vẫn dùng bảng mẫu 368. Đã sửa 403 ngầm dinh-muc/doi-chieu (GY-0040e XONG).",
-  "noiBo": true
-}

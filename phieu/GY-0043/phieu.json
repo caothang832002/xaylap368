@@ -1,14 +1,14 @@
 {
   "ma": "GY-0043",
-  "canTraLoi": true,
+  "canTraLoi": false,
   "loai": "LOI",
   "tieuDe": "Không truy xuất được thông tin vật tư",
   "noiDung": "bấm truy vết của từng phiếu xuất kho không truy ra được phiếu nhập và đề xuất mua",
-  "trangThai": "MOI",
+  "trangThai": "CHO_XAC_NHAN",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
-  "phienBanSua": null,
+  "phienBanSua": "a95aeea",
   "soLanMoLai": 0,
   "lyDoMoLai": null,
   "haiLong": null,
@@ -42,5 +42,14 @@
       "tep": "tep/17313d9b-chup-man-hinh-1798083970397.png"
     }
   ],
-  "tin": []
+  "tin": [
+    {
+      "luc": "2026-12-24T06:11:04.598Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Anh đã xem ảnh. Các em báo đúng, đây là lỗi của phần mềm và anh đã sửa.\n\nNguyên nhân: thép CB400 D18 ở kho công trình GLC-NA-01 được chuyển từ kho công ty về (phiếu điều chuyển). Phiếu điều chuyển thuộc kho công ty, thủ kho công trình không có quyền xem kho đó, nên trước đây phần truy vết bỏ qua và báo \"Không tìm thấy phiếu nhập nguồn\".\n\nĐã sửa: phần truy vết giờ hiện phiếu điều chuyển về kho công trình (số phiếu, ngày, số lượng), kèm câu giải thích nguồn ở kho đi (phiếu nhập, đơn mua, đề xuất của kho công ty) chỉ người xem được kho đó mới truy tiếp. Thủ kho vẫn không thấy giá ở đâu cả. Bản demo cập nhật trong khoảng 30 phút.\n\nCách thử lại:\n1. Bấm Ctrl+F5 để tải lại trang.\n2. Đăng nhập thukho.na01.gialap, vào dự án GLC-NA-01, mục \"Vật tư kho\", thẻ \"Nhập, xuất\", mở một phiếu xuất.\n3. Ở khung \"Truy vết nguồn gốc vật tư\", bấm \"Truy vết về đơn mua, đề xuất\".\n4. Vật tư nhập thẳng theo đơn mua sẽ ra phiếu nhập, đơn mua, đề xuất gốc. Vật tư chuyển từ kho công ty về sẽ ra dòng \"Điều chuyển … từ kho khác\".\nMuốn thấy đủ đến phiếu nhập, đơn mua, đề xuất gốc như bài 3 bước 3, các em chọn phiếu xuất của vật tư nhập theo đơn mua, hoặc truy vết bằng tài khoản xem được kho công ty (ví dụ phòng vật tư công ty). Các em thử xong bấm xác nhận giúp anh nhé.",
+      "tep": []
+    }
+  ]
 }

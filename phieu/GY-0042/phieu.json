@@ -1,10 +1,10 @@
 {
   "ma": "GY-0042",
-  "canTraLoi": true,
+  "canTraLoi": false,
   "loai": "LOI",
   "tieuDe": "Không duyệt được đề xuất vật tư",
   "noiDung": "bản kiểm thử giám đốc dự án duyệt được đề xuất vật tư, thực tế không duyệt được. Phân tích lỗi ở đâu? Ai là người được duyệt? Cách làm đúng",
-  "trangThai": "MOI",
+  "trangThai": "DANG_XU_LY",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
@@ -36,5 +36,22 @@
       "tep": "tep/63371eb2-chup-man-hinh-1798083738371.png"
     }
   ],
-  "tin": []
+  "tin": [
+    {
+      "luc": "2026-12-24T06:11:04.589Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": true,
+      "noiDung": "Ghi chú nội bộ cho anh Cao Thắng: bảng hạn mức mẫu 368 trên demo đặt cấp 1 của đề xuất vật tư, hóa đơn NCC trả tiền, đơn mua trên 10 triệu là Ban điều hành khu vực theo dự án; dữ liệu giả lập không có BĐH khu vực ở cụm Nghệ An nên không ai duyệt được ở GLC-NA-01..05. Đã thêm việc GY-0042 (CHO, Claude kiểm) vào docs/01: thêm tài khoản BĐH khu vực giả lập cho cụm NA, không đổi bảng hạn mức, không đổi quyền vai trò. Tài liệu kiểm thử bài 3 bước 2 (gdda.cum1 duyệt đề xuất) không khớp bảng mẫu 368; anh quyết giữ bảng mẫu 368 hay sửa tài liệu. Đã hướng dẫn người thử cách làm tạm qua qt.cty.gialap (gán vai trò ở demo, dữ liệu giả lập).",
+      "tep": []
+    },
+    {
+      "luc": "2026-12-24T06:11:04.592Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Anh đã xem ảnh các em gửi. Phân tích:\n\n- Lỗi ở đâu: không phải lỗi cách duyệt của phần mềm. Bản demo đang dùng bảng hạn mức theo bộ cấu hình mẫu 368 (phiên bản 1). Trong bảng này, đề xuất vật tư chỉ có một cấp duyệt là Ban điều hành khu vực của dự án, không còn là giám đốc dự án như lúc viết tài liệu kiểm thử. Vì vậy tài khoản giám đốc dự án bị báo \"Bạn không thuộc bậc duyệt này\", đúng như dòng chữ đỏ trong ảnh. Ngày 23/12 các em duyệt được vì khi đó bản demo chưa dùng bảng này.\n- Chỗ thiếu thật: khung \"Luồng duyệt\" ghi \"Chưa có ai duyệt được cấp này\". Dữ liệu giả lập chưa có ai giữ vai trò Ban điều hành khu vực ở cụm GLC-NA-01 đến GLC-NA-05 (tài khoản bdh.khuvuc.gialap chỉ phụ trách GLC-HT-01, GLC-HT-02, GLC-QB-01, GLC-QT-01). Anh đã ghi nhận để bổ sung vào dữ liệu giả lập (việc GY-0042), xong anh báo lại.\n- Ai được duyệt: người giữ vai trò Ban điều hành khu vực ở dự án GLC-NA-04, hoặc người được người đó ủy quyền duyệt. Người lập đề xuất không tự duyệt được.\n\nCách làm tạm để thử ngay (cần tài khoản quản trị, ví dụ qt.cty.gialap):\n1. Đăng nhập qt.cty.gialap, vào mục \"Quản trị\", thẻ \"Người dùng\".\n2. Tìm dòng bdh.khuvuc.gialap, bấm \"Gán vai trò\".\n3. Ô \"Vai trò\" chọn \"Ban điều hành khu vực\", ô \"Phạm vi\" chọn GLC-NA-04, bấm \"Gán vai trò\". Muốn thử đơn mua, hóa đơn ở GLC-NA-01 thì làm lại bước này với GLC-NA-01.\n4. Đăng nhập bdh.khuvuc.gialap, vào dự án GLC-NA-04, mục \"Vật tư kho\", thẻ \"Đề xuất\", mở đề xuất đang chờ.\n5. Mở \"Duyệt theo số lượng từng dòng\", sửa số lượng duyệt (ví dụ 20 và 10), bấm \"Duyệt theo số đã ghi\".\n\nNếu muốn giám đốc dự án duyệt như tài liệu kiểm thử thì phải đổi bảng hạn mức; việc đó anh Cao Thắng quyết, anh đã báo.",
+      "tep": []
+    }
+  ]
 }

@@ -1,13 +1,7 @@
 {
-  "xuatLuc": "2026-12-24T05:56:04.042Z",
+  "xuatLuc": "2026-12-24T06:11:05.786Z",
   "soPhieu": 29,
-  "canTraLoi": [
-    "GY-0040",
-    "GY-0042",
-    "GY-0043",
-    "GY-0044",
-    "GY-0045"
-  ],
+  "canTraLoi": [],
   "phieu": [
     {
       "ma": "GY-0001",
@@ -149,7 +143,7 @@
     },
     {
       "ma": "GY-0040",
-      "trangThai": "MO_LAI",
+      "trangThai": "DANG_XU_LY",
       "loai": "LOI",
       "tieuDe": "Giờ không lập đc đơn mua"
     },
@@ -161,25 +155,25 @@
     },
     {
       "ma": "GY-0042",
-      "trangThai": "MOI",
+      "trangThai": "DANG_XU_LY",
       "loai": "LOI",
       "tieuDe": "Không duyệt được đề xuất vật tư"
     },
     {
       "ma": "GY-0043",
-      "trangThai": "MOI",
+      "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "Không truy xuất được thông tin vật tư"
     },
     {
       "ma": "GY-0044",
-      "trangThai": "MOI",
+      "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "Không thấy nhật kí cần duyệt"
     },
     {
       "ma": "GY-0045",
-      "trangThai": "MOI",
+      "trangThai": "DANG_XU_LY",
       "loai": "LOI",
       "tieuDe": "Nếu CĐT chấp nhận thanh toán ít hơn"
     }

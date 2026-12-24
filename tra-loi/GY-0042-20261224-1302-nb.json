@@ -1,6 +1,0 @@
-{
-  "ma": "GY-0042",
-  "maTraLoi": "GY-0042-20261224-1302-nb",
-  "noiDung": "Ghi chú nội bộ cho anh Cao Thắng: bảng hạn mức mẫu 368 trên demo đặt cấp 1 của đề xuất vật tư, hóa đơn NCC trả tiền, đơn mua trên 10 triệu là Ban điều hành khu vực theo dự án; dữ liệu giả lập không có BĐH khu vực ở cụm Nghệ An nên không ai duyệt được ở GLC-NA-01..05. Đã thêm việc GY-0042 (CHO, Claude kiểm) vào docs/01: thêm tài khoản BĐH khu vực giả lập cho cụm NA, không đổi bảng hạn mức, không đổi quyền vai trò. Tài liệu kiểm thử bài 3 bước 2 (gdda.cum1 duyệt đề xuất) không khớp bảng mẫu 368; anh quyết giữ bảng mẫu 368 hay sửa tài liệu. Đã hướng dẫn người thử cách làm tạm qua qt.cty.gialap (gán vai trò ở demo, dữ liệu giả lập).",
-  "noiBo": true
-}

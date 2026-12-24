@@ -1,7 +1,0 @@
-{
-  "ma": "GY-0045",
-  "maTraLoi": "GY-0045-20261224-1302",
-  "noiDung": "Anh trả lời hai câu các em hỏi:\n\n1. Phần chủ đầu tư không chấp nhận: hiện phần mềm ghi \"Giá trị được chấp nhận\" của từng kỳ, và thấy chênh lệch ở hai chỗ:\n   - Mục \"Thanh toán\" của dự án: danh sách kỳ có cột \"Đề nghị (đồng)\" và \"Được chấp nhận (đồng)\" (như ảnh các em gửi, kỳ 3 và kỳ 4 có chênh lệch).\n   - Mở một kỳ, thẻ \"Tổng hợp\": có dòng \"Giá trị đề nghị thanh toán kỳ này\" và \"Giá trị được chấp nhận\".\n   Phần mềm chưa có một dòng riêng để theo dõi phần bị cắt (lý do, đã đề nghị lại ở kỳ nào). Anh đã ghi đây là đề xuất, chờ anh Cao Thắng duyệt vì dính cách xử lý tiền với chủ đầu tư.\n2. Công nợ cần thu của dự án:\n   - Vào dự án, mục \"Dòng tiền\", chọn hợp đồng, thẻ \"Công nợ\": có các khoản công nợ theo từng kỳ và \"Bảng tuổi nợ\". Công nợ của kỳ tính theo giá trị được chấp nhận (kỳ chưa có số chấp nhận thì tính theo số đề nghị).\n   - Xem chung toàn công ty: mục \"Tổng quan\", phần \"Công nợ phải thu theo chủ đầu tư\" và ô \"Phải thu đã quá hạn\".",
-  "noiBo": false,
-  "trangThai": "DANG_XU_LY"
-}

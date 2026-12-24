@@ -1,7 +1,0 @@
-{
-  "ma": "GY-0044",
-  "maTraLoi": "GY-0044-20261224-1302",
-  "noiDung": "Anh trả lời: đây không phải lỗi, cũng không phải cải tiến mới.\n\n- Mục \"Chờ tôi duyệt\" chỉ gom các chứng từ đi theo luồng duyệt có cấp (đơn mua, kỳ thanh toán, thay đổi hợp đồng, dự toán…). Xác nhận nhật ký thi công là bước riêng nên không nằm ở đây. Tài liệu kiểm thử bài 2 bước 4 ghi \"Chờ tôi duyệt\" là chưa đúng; anh đã báo anh Cao Thắng để sửa tài liệu.\n- Thẻ \"Của tôi\" trong mục Nhật ký chỉ hiện nhật ký do chính tài khoản đó lập, nên chỉ huy trưởng không thấy nhật ký kỹ thuật lập.\n\nCách tìm nhật ký đang chờ chỉ huy trưởng xác nhận:\n1. Cách nhanh: đăng nhập cht.na01.gialap, mở \"Hôm nay\", nhóm \"Tôi duyệt\" có dòng \"Nhật ký <ngày> chờ xác nhận\", bấm vào để mở.\n2. Hoặc vào dự án GLC-NA-01, mục \"Nhật ký\", thẻ \"Lịch\": ngày có nhãn \"Chờ xác nhận\" (trong ảnh là ngày 24, Mai Hữu Đạt ca 2), bấm tên người lập để mở.\n3. Trong trang nhật ký, ở khung \"Xác nhận\", bấm \"Xác nhận\".",
-  "noiBo": false,
-  "trangThai": "CHO_XAC_NHAN"
-}

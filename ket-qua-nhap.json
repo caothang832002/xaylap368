@@ -1,9 +1,49 @@
 {
-  "luc": "2026-12-24T02:11:03.791Z",
+  "luc": "2026-12-24T06:11:04.383Z",
   "ketQua": [
     {
-      "tep": "GY-0041-20261224-0908.json",
-      "ma": "GY-0041",
+      "tep": "GY-0040-20261224-1302-nb.json",
+      "ma": "GY-0040",
+      "ketQua": "DA_GHI"
+    },
+    {
+      "tep": "GY-0040-20261224-1302.json",
+      "ma": "GY-0040",
+      "ketQua": "DA_GHI"
+    },
+    {
+      "tep": "GY-0042-20261224-1302-nb.json",
+      "ma": "GY-0042",
+      "ketQua": "DA_GHI"
+    },
+    {
+      "tep": "GY-0042-20261224-1302.json",
+      "ma": "GY-0042",
+      "ketQua": "DA_GHI"
+    },
+    {
+      "tep": "GY-0043-20261224-1302.json",
+      "ma": "GY-0043",
+      "ketQua": "DA_GHI"
+    },
+    {
+      "tep": "GY-0044-20261224-1302-nb.json",
+      "ma": "GY-0044",
+      "ketQua": "DA_GHI"
+    },
+    {
+      "tep": "GY-0044-20261224-1302.json",
+      "ma": "GY-0044",
+      "ketQua": "DA_GHI"
+    },
+    {
+      "tep": "GY-0045-20261224-1302-nb.json",
+      "ma": "GY-0045",
+      "ketQua": "DA_GHI"
+    },
+    {
+      "tep": "GY-0045-20261224-1302.json",
+      "ma": "GY-0045",
       "ketQua": "DA_GHI"
     }
   ]

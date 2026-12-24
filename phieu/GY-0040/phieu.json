@@ -1,14 +1,14 @@
 {
   "ma": "GY-0040",
-  "canTraLoi": true,
+  "canTraLoi": false,
   "loai": "LOI",
   "tieuDe": "Giờ không lập đc đơn mua",
   "noiDung": "Giờ không lập đc đơn mua",
-  "trangThai": "MO_LAI",
+  "trangThai": "DANG_XU_LY",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
-  "phienBanSua": "1faff4d",
+  "phienBanSua": "917af62",
   "soLanMoLai": 2,
   "lyDoMoLai": "đặt lại về ban đầu đi anh ơi\nBan đầu không lỗi\nNhưng sau khi a nạp lại dữ liệu thì lại gây ra lỗi ở các mục sau",
   "haiLong": null,
@@ -139,6 +139,22 @@
       "nguoiViet": "Pháp chế giả lập",
       "noiBo": false,
       "noiDung": "1. E2E-06 | GLC-NA-01 | Bài 3 B4 (PDF tr.9) | [2]\r\n- Nghi vấn: Hóa đơn khớp Chờ duyệt bấm Duyệt trả bị từ chối (/duyet-tra thất bại, nghi 403), không đổi trạng thái.\r\n- Kiểm tay: ktt.cty.gialap > Đối chiếu ba chiều > Duyệt trả + xem F12. Lỗi thật nếu đúng KTT & khớp 3 chiều vẫn bị 403.\r\n- Mức: Chặn trình diễn (demo phút 16-19).\r\n\r\n2. E2E-09 | GLC-NA-04 | Bài 3 B2 (PDF tr.9) | [3]\r\n- Nghi vấn: Giảm SL 40->20, bấm Duyệt theo số đã ghi bị chặn (/duyet nghi 403), dù 23/12 vẫn duyệt được.\r\n- Kiểm tay: gdda.cum1.gialap > Đề xuất > xem Người lập > sửa 20 > Duyệt + xem F12. Lỗi thật nếu Người lập khác GĐDA vẫn bị 403.\r\n- Mức: Chặn trình diễn.\r\n\r\n3. E2E-04 | GLC-NA-01 | Bài 7i (PDF tr.12) | [2]\r\n- Nghi vấn: 10tr (DM-0018) & 10tr+1 (DM-0019) đúng mốc, nhưng Nhắc hạn (Phòng TH/PGĐ KV) chưa thấy TB DM-0018; có 403 nền GET .../dinh-muc/doi-chieu.\r\n- Kiểm tay: tonghop.tp & pgd.khuvuc > kiểm Chuông trên cùng và Nhắc hạn tìm DM-0018. Lỗi thật nếu cả 2 trống.\r\n- Mức: Thiếu TB (403 nền: Góp ý).\r\n\r\n4. E2E-13 | GLC-TH-01 | Bài 8g (PDF tr.13) | [3]\r\n- Nghi vấn: CHT duyệt chấm công xong (Chưa có đơn giá=0) nhưng Sổ chi phí vẫn giữ 145 dòng / 41.622.351.675đ.\r\n- Kiểm tay: Xem công & giá thẻ vừa duyệt; sang tgd.cty > Sổ chi phí gỡ hết lọc ngày/tháng. Lỗi thật nếu công & giá >0 vẫn không thêm dòng.\r\n- Mức: Sai số liệu.\r\n\r\n5. E2E-14 | GL-CAU-01 | Bài 8 mới B3 (PDF tr.16) | [4]\r\n- Nghi vấn: Ghim 360 giao antoan.tb, sửa & đóng OK nhưng Việc của tôi (#/cong-viec) không thấy.\r\n- Kiểm tay: antoan.tb > Việc của tôi > đổi lọc sang Tất cả & Đã đóng (hạn 27/12). Lỗi thật nếu vẫn trống.\r\n- Mức: Chặn trình diễn.",
+      "tep": []
+    },
+    {
+      "luc": "2026-12-24T06:11:04.570Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": true,
+      "noiDung": "Ghi chú nội bộ cho anh Cao Thắng: người thử xin \"đặt lại về ban đầu\" (nạp lại toàn bộ dữ liệu giả lập gốc). Luồng G không tự ra lệnh này; nếu anh chốt ngày thì ghi một mã mới (ví dụ 2026-12-24-a) vào deploy/windows/nap-lai-yeu-cau.txt trên main (quy trình DEMO-2, docs/02). Nguyên nhân chính các lỗi duyệt trên demo: bảng hạn mức mẫu 368 đặt cấp 1 là Ban điều hành khu vực, mà dữ liệu giả lập không có BĐH khu vực ở cụm Nghệ An; đã thêm việc GY-0042 (CHO) để luồng A bổ sung. Nạp lại dữ liệu gốc không chữa được lỗi này nếu vẫn dùng bảng mẫu 368. Đã sửa 403 ngầm dinh-muc/doi-chieu (GY-0040e XONG).",
+      "tep": []
+    },
+    {
+      "luc": "2026-12-24T06:11:04.581Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Anh đã đọc lý do các em mở lại và 5 ý kiểm tay. Trả lời từng ý:\n\nVề \"đặt lại về ban đầu\": anh là trợ lý AI nên không tự nạp lại dữ liệu trên máy chủ. Phần mềm đã có sẵn cách nạp lại toàn bộ dữ liệu giả lập gốc (vẫn giữ phiếu góp ý, tài khoản, cấu hình), nhưng chọn ngày nạp là việc anh Cao Thắng quyết, vì sau khi nạp mọi người phải đăng nhập lại và dữ liệu thử của tất cả sẽ mất. Anh đã chuyển đề nghị cho anh Cao Thắng. Lưu ý: lần nạp bù hôm qua chỉ THÊM dữ liệu, không đổi cách duyệt; ý 1 và 2 không do lần nạp bù.\n\n1. E2E-06 (kế toán trưởng bấm Duyệt trả bị từ chối): bản demo đang dùng bảng hạn mức theo bộ cấu hình mẫu 368. Theo bảng này, hóa đơn nhà cung cấp đi qua Ban điều hành khu vực (cấp 1), Phòng Tổng hợp (cấp 2), rồi mới tới nhánh Phòng Tài chính (kế toán trưởng). Chưa tới lượt kế toán trưởng nên máy chủ từ chối, đúng quy tắc. Các em mở hóa đơn, xem khung \"Luồng duyệt\" để biết đang chờ cấp nào.\n2. E2E-09 (giám đốc dự án duyệt đề xuất GLC-NA-04 bị chặn): cùng nguyên nhân, anh trả lời chi tiết ở phiếu GY-0042. Theo bảng mẫu 368, đề xuất vật tư do Ban điều hành khu vực duyệt. Ở cụm GLC-NA-01 đến GLC-NA-05, dữ liệu giả lập chưa có ai giữ vai trò này nên khung \"Luồng duyệt\" báo \"Chưa có ai duyệt được cấp này\". Đây là thiếu sót của dữ liệu giả lập, anh đã ghi nhận để bổ sung (việc GY-0042). Cách làm tạm có ở phiếu GY-0042.\n3. E2E-04: DM-0018 đúng 10.000.000 đồng thuộc bậc \"đội tự quyết\" của bảng mẫu 368: đơn được ghi nhận ngay, không có bước duyệt nên Phòng Tổng hợp, Phó giám đốc khu vực không có nhắc hạn hay thông báo, đúng thiết kế. DM-0019 (trên 10 triệu) mới lên Ban điều hành khu vực, và ở GLC-NA-01 cũng chưa có người giữ vai trò này (như ý 2). Lỗi 403 ngầm GET .../dinh-muc/doi-chieu: anh đã sửa. Phần chọn dòng BOQ giờ chỉ gọi bảng đối chiếu định mức khi người dùng có quyền xem kho ở dự án, nên đội trưởng không còn lỗi này. Bản demo cập nhật trong khoảng 30 phút.\n4. E2E-13 (Sổ chi phí không đổi): như anh trả lời ở tin trước, sổ chỉ thêm dòng khi thẻ có giờ công (hoặc giờ máy) lớn hơn 0 và có đơn giá, của tổ 368 tự làm (không phải tổ thầu phụ, tổ khoán, máy thuê). Các em gửi giúp anh số thẻ chấm công vừa duyệt, giờ công và tổ đội của thẻ đó để anh kiểm tiếp.\n5. E2E-14 (Việc của tôi): ghim đã đóng thì việc tự hết, nên đổi lọc sang \"Đã đóng\" cũng không thấy, đó là đúng thiết kế. Các em thử lại với một ghim còn mở (chưa đóng) theo 3 bước anh gửi ngày 23/12.",
       "tep": []
     }
   ]
