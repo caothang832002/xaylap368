@@ -4,7 +4,7 @@
 # Cách làm: tạo cơ sở dữ liệu xaylap368_moi bên cạnh, nạp sạch từng lượt (web vẫn chạy dữ liệu cũ), đủ rồi mới dừng web khoảng một phút để chép
 # phiếu góp ý, tài khoản, cấu hình sang và đổi tên. Cơ sở dữ liệu cũ KHÔNG bị xóa: cất tên xaylap368_truoc_<giờ>. Web không lên thì tự quay về.
 # Bỏ một yêu cầu đang làm dở: xóa mã trong nap-lai-yeu-cau.txt.
-$nlLog = "$Cfg\log\nap-lai.txt"; $nlXong = "$Cfg\nap-lai.da-xong"; $nlDang = "$Cfg\nap-lai.dang-lam"; $nlCon = "$Cfg\nap-lai-con-lai.txt"; $nlLoi = "$Cfg\nap-lai.so-loi"; $nlSan = "$Cfg\nap-lai.da-nap-du"; $nlCat = "$Cfg\nap-lai.ban-cat"
+$nlLog = "$Cfg\log\nap-lai.txt"; $nlXong = "$Cfg\nap-lai.da-xong"; $nlDang = "$Cfg\nap-lai.dang-lam"; $nlCon = "$Cfg\nap-lai-con-lai.txt"; $nlLoi = "$Cfg\nap-lai.so-loi"; $nlSan = "$Cfg\nap-lai.da-nap-du"
 function GhiNL($m) { "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') $m" | Add-Content $nlLog -Encoding UTF8 }
 function MaYeuCau {
   $tep = "$PSScriptRoot\nap-lai-yeu-cau.txt"
@@ -67,7 +67,8 @@ function NapLaiDuLieu($S) {
     # Đổi: dừng máy chủ để không ai ghi thêm vào bản cũ, chép phần phải giữ, đổi tên, chạy lại.
     $env:DATABASE_URL = $cu
     $t = Get-Date
-    Remove-Item $nlCat -ErrorAction SilentlyContinue
+    # Tệp ghi tên bản cất của RIÊNG lần đổi này (tên tệp mới mỗi lần): không bao giờ đọc nhầm tên bản cất của lần trước.
+    $nlCat = "$Cfg\nap-lai.ban-cat-$([guid]::NewGuid().ToString('N')).txt"
     DungTienTrinh -GiuDuongHam; BatTrangCho
     $daDoi = ChayNode @('dist/seed/reset-cli.js', 'doi', $nlCat)
     # Lệnh báo hỏng sau khi đã đổi tên (hiếm): đưa đúng bản cũ về chỗ. Chưa đổi thì lệnh này không làm gì.
@@ -90,6 +91,7 @@ function NapLaiDuLieu($S) {
     GhiNL "Xong yeu cau $($script:nlMa). Web dung $([int]((Get-Date) - $t).TotalSeconds) giay. Du lieu cu con cat trong PostgreSQL (xaylap368_truoc_...)."
     Ghi "Da nap lai du lieu goc theo yeu cau $($script:nlMa)."
   } catch { HongNL "Loi: $_"; if (-not (DangChay)) { ChayLai } } finally {
+    if ($nlCat) { Remove-Item $nlCat -ErrorAction SilentlyContinue }
     $env:SEED_CONG_TY_GIAY = $null; $env:SEED_TRANG_THAI_FILE = $null; $env:NHAP_CONG_TRINH_FILE = $null; $env:DATABASE_URL = $null
     if ((Get-Content $khoa -ErrorAction SilentlyContinue) -like 'Nap lai du lieu goc*') { Remove-Item $khoa -ErrorAction SilentlyContinue }
   }
