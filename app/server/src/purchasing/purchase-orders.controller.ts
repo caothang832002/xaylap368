@@ -23,6 +23,7 @@ import { materialsById, stockWarehouse, voucherOr404 } from '../stock/stock-quer
 import { approvalTier, orderTotals, priceDeviationBp, PURCHASING_SETTING_KEY, purchasingConfigFrom } from './purchasing-calc.js';
 import { purchaseOrderPriceFlags } from '../ai/price-anomaly.js';
 import { orderOr404, progressByRequisitionLine, purchasingConfig, receivedByOrderLine, scaled, type OrderRow } from './purchasing-queries.js';
+import { flaggedOrderIds, splitContext, splitWarningView } from './split-orders.js';
 
 const zPositiveQuantity = z
   .union([z.string(), z.number()])
@@ -52,6 +53,10 @@ const ConfigInput = z.object({
   nguongLechGiaPhanVan: z.number().int().min(0).max(100_000).optional(),
   dungSaiHoaDonSoLuongPhanVan: z.number().int().min(0).max(10_000).optional(),
   dungSaiHoaDonGiaPhanVan: z.number().int().min(0).max(10_000).optional(),
+  // GY-0041b: cảnh báo chia nhỏ đơn mua.
+  canhBaoChiaNho: z.boolean().optional(),
+  chiaNhoSoNgay: z.number().int().min(1).max(366).optional(),
+  chiaNhoMucTien: z.string().regex(/^[1-9]\d*$/, 'Mức tiền phải là số nguyên đồng lớn hơn 0.').nullable().optional(),
 });
 
 type Tx = Parameters<Parameters<ScopedPrisma['$transaction']>[0]>[0];
@@ -112,7 +117,9 @@ export class PurchaseOrdersController {
       take: 1000,
     });
     const suppliers = await this.supplierNames(rows.map((r) => r.supplierId));
-    return rows.map((r) => ({ ...headerView(r, suppliers), soDong: r._count.lines }));
+    // GY-0041b: cờ đỏ ở danh sách để Phòng Tổng hợp, kế toán trưởng thấy cả đơn đội tự quyết (không qua người duyệt nào).
+    const split = flaggedOrderIds(await splitContext(scoped, this.prisma, projectId), new Map(rows.map((r) => [r.id, r.createdById])));
+    return rows.map((r) => ({ ...headerView(r, suppliers), soDong: r._count.lines, coChiaNho: split.has(r.id) }));
   }
 
   @Get('don-mua/:id')
@@ -423,8 +430,12 @@ export class PurchaseOrdersController {
     const tier = approvalTier(order.total, config);
     // AI-4 (docs/75): cờ đơn giá bất thường (so trung vị các lần mua trong cửa sổ cấu hình) — chỉ cảnh báo, không chặn.
     const priceFlags = await purchaseOrderPriceFlags(scoped, this.prisma, me, order);
+    // GY-0041b: dấu hiệu chia nhỏ đơn để né hạn mức — chỉ cảnh báo, không chặn.
+    const split = await splitContext(scoped, this.prisma, order.projectId);
+    const splitSuppliers = split ? await this.supplierNames(split.orders.map((o) => o.supplierId)) : suppliers;
     return {
       ...headerView(order, suppliers),
+      canhBaoChiaNho: splitWarningView(split, order.id, order.createdById, splitSuppliers),
       bacDuyet: { denGiaTri: tier.denGiaTri, vaiTro: tier.vaiTro },
       dong: order.lines.map((l) => {
         const m = materials.get(l.materialId);

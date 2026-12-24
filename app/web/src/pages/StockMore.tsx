@@ -744,6 +744,11 @@ export function PurchasingConfigCard() {
               Nhận hàng được vượt số đặt: {formatRateBp(c.dungSaiNhanVuotPhanVan)} · gợi ý xem lại khi đơn giá lệch lần mua trước quá: {formatRateBp(c.nguongLechGiaPhanVan)} · dung sai đối chiếu hóa đơn: số lượng {formatRateBp(c.dungSaiHoaDonSoLuongPhanVan)}, đơn giá{' '}
               {formatRateBp(c.dungSaiHoaDonGiaPhanVan)}.
             </p>
+            <p>
+              {c.canhBaoChiaNho
+                ? `Cảnh báo chia nhỏ đơn mua: đang bật. Cộng các đơn cùng đề xuất vật tư, hoặc cùng nhà cung cấp trong ${c.chiaNhoSoNgay} ngày; so với ${c.chiaNhoMucTien === null ? 'các mức của bảng hạn mức duyệt' : `mức ${formatMoney(c.chiaNhoMucTien)} đ`}.`
+                : 'Cảnh báo chia nhỏ đơn mua: đang tắt.'}
+            </p>
             <p className="ui-chu-phu ui-chu-nho">Áp dụng cho toàn công ty. Các số mặc định do phần mềm tạm đặt, chờ quy chế của 368; chỉ quản trị sửa được, có lưu vết.</p>
             {canEdit && <PurchasingConfigForm key={JSON.stringify(c)} config={c} onDone={config.reload} />}
           </>
@@ -788,6 +793,14 @@ function PurchasingConfigForm({ config, onDone }: { config: PurchasingConfig; on
         <TextInput label="Gợi ý khi đơn giá lệch lần mua trước quá (%)" inputMode="decimal" value={form.lechGia} onChange={(e) => set({ lechGia: e.target.value })} />
         <TextInput label="Dung sai số lượng hóa đơn (%)" inputMode="decimal" value={form.hoaDonSoLuong} onChange={(e) => set({ hoaDonSoLuong: e.target.value })} />
         <TextInput label="Dung sai đơn giá hóa đơn (%)" inputMode="decimal" value={form.hoaDonGia} onChange={(e) => set({ hoaDonGia: e.target.value })} />
+      </div>
+      {/* GY-0041b: cờ đỏ khi đơn mua có dấu hiệu bị chia nhỏ để né hạn mức. */}
+      <CheckInput checked={form.canhBaoChiaNho} onChange={(e) => set({ canhBaoChiaNho: e.target.checked })}>
+        Bật cờ đỏ khi đơn mua có dấu hiệu bị chia nhỏ (không chặn)
+      </CheckInput>
+      <div className="ui-luoi-o">
+        <TextInput label="Cộng đơn cùng nhà cung cấp trong (ngày)" inputMode="numeric" value={form.chiaNhoSoNgay} onChange={(e) => set({ chiaNhoSoNgay: e.target.value })} />
+        <TextInput label="Mức tiền cảnh báo chia nhỏ (đồng)" inputMode="numeric" value={form.chiaNhoMucTien} onChange={(e) => set({ chiaNhoMucTien: e.target.value })} hint="Để trống: theo các mức của bảng hạn mức duyệt." />
       </div>
       <div className="ui-thanh">
         <ActionButton action={async () => api.put('/cau-hinh/mua-hang', toPurchasingConfigPayload(form))} onDone={onDone} confirm="Lưu cấu hình mua hàng cho toàn công ty?">
