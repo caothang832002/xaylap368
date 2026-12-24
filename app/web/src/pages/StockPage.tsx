@@ -95,14 +95,18 @@ export function StockProjectPage({ projectId, tab: routeTab, itemId }: { project
   const ready = me.data !== null || me.error !== null;
   // Trang Nhãn lô cần KHO_XEM ở dự án (máy chủ kiểm); người không có thì không hiện nút.
   const canOpenLots = me.data !== null && canDo(me.data, 'KHO_XEM', projectId);
-  const tab = ready ? chooseTab(routeTab, tabs.map(([code]) => code)) : null;
+  const visibleTab = ready ? chooseTab(routeTab, tabs.map(([code]) => code)) : null;
+  // GY-0042b: người đang đến lượt duyệt trả (ví dụ Ban điều hành khu vực) mở đúng hóa đơn từ "Chờ tôi duyệt" dù không có thẻ Đối chiếu ba chiều.
+  const singleInvoice = me.data !== null && routeTab === 'hoa-don' && itemId !== null && visibleTab !== 'hoa-don' ? itemId : null;
+  const tab = singleInvoice ? null : visibleTab;
   const path = (code: string) => `du-an/${projectId}/kho/${code}`;
   return (
     <section>
       <Breadcrumb items={[{ label: 'Dự án', href: href('du-an') }, { label: project.data?.code ?? '…', href: href(`du-an/${projectId}`) }, { label: 'Vật tư, kho' }]} />
       <PageHeader title={`Vật tư, kho${project.data ? ` — ${project.data.name}` : ''}`} actions={canOpenLots ? <ButtonLink variant="phu" href={href(`du-an/${projectId}/lo-vat-tu`)}>Nhãn lô</ButtonLink> : undefined} />
-      {ready && tab === null && <Notice tone="cho">Bạn không có quyền xem vật tư, kho ở dự án này. Chọn dự án khác.</Notice>}
-      {tab !== null && <Tabs label="Các phần của vật tư, kho" active={tab} items={tabs.map(([code, text]) => ({ id: code, label: text, href: href(path(code)) }))} />}
+      {ready && visibleTab === null && !singleInvoice && <Notice tone="cho">Bạn không có quyền xem vật tư, kho ở dự án này. Chọn dự án khác.</Notice>}
+      {visibleTab !== null && <Tabs label="Các phần của vật tư, kho" active={tab ?? ''} items={tabs.map(([code, text]) => ({ id: code, label: text, href: href(path(code)) }))} />}
+      {singleInvoice && <SupplierInvoiceDetail key={singleInvoice} id={singleInvoice} projectId={projectId} onChange={() => goTo('cho-toi-duyet')} single />}
       {tab === 'ton-kho' && <StockTabView projectId={projectId} />}
       {tab === 'phieu' && <VouchersTab projectId={projectId} warehouseId={itemId} />}
       {tab === 'de-xuat' && <RequisitionsTab projectId={projectId} requisitionId={itemId} />}
@@ -1172,12 +1176,13 @@ export function SupplierInvoicesTab({ projectId, invoiceId }: { projectId: strin
   );
 }
 
-function SupplierInvoiceDetail({ id, projectId, onChange }: { id: string; projectId: string; onChange: () => void }) {
+/** `single`: người chỉ được xem đúng hóa đơn đang chờ mình duyệt; duyệt xong thì rời trang (hết lượt là hết quyền xem). */
+function SupplierInvoiceDetail({ id, projectId, onChange, single = false }: { id: string; projectId: string; onChange: () => void; single?: boolean }) {
   const detail = useLoad(() => api.get<SupplierInvoice>(`/hoa-don-nha-cung-cap/${id}`), [id]);
   const canEdit = usePermission('CONG_NO_NCC_SUA', projectId);
   const canApprove = usePermission('HOA_DON_NCC_DUYET_TRA', projectId);
   const done = () => {
-    detail.reload();
+    if (!single) detail.reload();
     onChange();
   };
   return (
@@ -1191,7 +1196,7 @@ function SupplierInvoiceDetail({ id, projectId, onChange }: { id: string; projec
             tone={i.trangThai === 'GIU_LAI' ? 'loi' : undefined}
             actions={
               <>
-                {flow(i.trangThai)} <AccountingStatusBadge source="HOA_DON_NCC" id={i.id} /> <a href={href(`du-an/${projectId}/kho/hoa-don`)}>Đóng</a>
+                {flow(i.trangThai)} <AccountingStatusBadge source="HOA_DON_NCC" id={i.id} /> <a href={href(single ? 'cho-toi-duyet' : `du-an/${projectId}/kho/hoa-don`)}>Đóng</a>
               </>
             }
           >
@@ -1250,7 +1255,7 @@ function SupplierInvoiceDetail({ id, projectId, onChange }: { id: string; projec
                   Đối chiếu lại
                 </ActionButton>
               )}
-              {i.trangThai === 'CHO_DUYET' && canApprove && (
+              {i.trangThai === 'CHO_DUYET' && (i.choToiDuyet ?? canApprove) && (
                 <BranchDecisionGate loai="HOA_DON_NCC_TRA" chungTuId={i.id} canReturn={false} send={(_d, extra) => api.post(`/hoa-don-nha-cung-cap/${i.id}/duyet-tra`, extra)} onDone={done}>
                   <ActionButton action={() => api.post(`/hoa-don-nha-cung-cap/${i.id}/duyet-tra`)} onDone={done} confirm={`Duyệt trả hóa đơn số ${i.so}?`}>
                     Duyệt trả
@@ -1264,7 +1269,7 @@ function SupplierInvoiceDetail({ id, projectId, onChange }: { id: string; projec
               )}
             </div>
             <ApprovalFlow key={i.trangThai} loai="HOA_DON_NCC_TRA" chungTuId={i.id} title="Luồng duyệt trả" />
-            <InvoiceAttachments invoiceId={i.id} canEdit={canEdit && i.trangThai !== 'HUY'} />
+            {!single && <InvoiceAttachments invoiceId={i.id} canEdit={canEdit && i.trangThai !== 'HUY'} />}
           </Card>
         );
       }}

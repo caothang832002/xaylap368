@@ -499,6 +499,18 @@ export async function waitingUsers(prisma: PrismaService, r: RequestRow, roles: 
   return { level: cur.level, direct: cur.users, delegates, byBranch };
 }
 
+/**
+ * GY-0042b (anh Cao Thắng duyệt 24/12): phiên đang duyệt của MỘT chứng từ có đang chờ đúng `me` không (trực tiếp hoặc thay người ủy quyền).
+ * null = chứng từ chưa có phiên đang duyệt. Bảng hạn mức quyết định ai duyệt (docs/67 mục 4.2 điểm 7), nên người đang đến lượt được mở và
+ * quyết định đúng chứng từ đó dù vai trò không có quyền duyệt chung của phân hệ; quyền gốc của vai trò không đổi, hết lượt thì hết xem.
+ */
+export async function awaitsDecisionOf(prisma: PrismaService, me: UserContext, docType: DocType, docId: string): Promise<boolean | null> {
+  const r = (await prisma.approvalRequest.findFirst({ where: { docType, docId, status: 'DANG_DUYET' }, include: { steps: true } })) as RequestRow | null;
+  if (!r) return null;
+  const waiting = await waitingUsers(prisma, r, await activeRoleAssignments(prisma));
+  return waiting.direct.includes(me.userId) || waiting.delegates.some((d) => d.userId === me.userId);
+}
+
 const ddmmyyyy = (d: Date) => d.toISOString().slice(0, 10).split('-').reverse().join('/');
 
 /**

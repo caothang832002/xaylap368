@@ -12,13 +12,14 @@
 //   tư, giám đốc dự án, ban giám đốc xem (CONG_NO_NCC_XEM). Thủ kho, chỉ huy trưởng không xem được (có giá mua).
 import { BadRequestException, Body, ConflictException, Controller, Get, NotFoundException, Param, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
-import { canAnywhere, projectsWith, type UserContext } from '../access/user-context.js';
+import { can, canAnywhere, projectsWith, type UserContext } from '../access/user-context.js';
 import { registerAttachable } from '../attachments/attachments.controller.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { cashflowConfig } from '../cashflow/debt-queries.js';
 import { writeAudit } from '../common/audit.js';
 import { requireDifferentApprover, requirePermission } from '../common/guards.js';
-import { BRANCH_DECISION_FIELDS, cancelDocumentApproval, decideDocumentApproval, parseBranchDecision } from '../approvals/module-link.js';
+import { awaitsDecisionOf } from '../approvals/approval-service.js';
+import { activeRequestFor, BRANCH_DECISION_FIELDS, cancelDocumentApproval, decideDocumentApproval, parseBranchDecision, startDocumentApproval } from '../approvals/module-link.js';
 import { parseInput, zDate, zMoney, zRateBp, zUuid } from '../common/validation.js';
 import { today } from '../contracts/versioning.js';
 import { applyRate, formatQuantity, lineAmount, parseQuantity, sumMoney } from '../money/money.js';
@@ -81,6 +82,10 @@ const issuesOf = (match: MatchResult) => match.dong.flatMap((d) => d.lech.map((x
 // Bản quét hóa đơn đính kèm vào hóa đơn nhà cung cấp.
 registerAttachable('SupplierInvoice', 'CONG_NO_NCC_SUA', async (s, id) => (await s.supplierInvoice.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null);
 
+const invoiceDocInfo = (i: { projectId: string; totalAmount: bigint; createdById: string | null; number: string }) => ({
+  projectId: i.projectId, contractId: null, amount: i.totalAmount, days: null, creatorId: i.createdById, title: `Hóa đơn nhà cung cấp số ${i.number}`,
+});
+
 @Controller()
 export class SupplierInvoicesController {
   constructor(private readonly prisma: PrismaService) {}
@@ -112,7 +117,8 @@ export class SupplierInvoicesController {
   async detail(@CurrentUser() me: UserContext, @Param('id') id: string) {
     const scoped = this.prisma.forUser(me);
     const invoice = await supplierInvoiceOr404(scoped, id);
-    requirePermission(me, 'CONG_NO_NCC_XEM', invoice.projectId);
+    // GY-0042b: người đang đến lượt duyệt theo bảng hạn mức xem được đúng hóa đơn này (không xem danh sách, công nợ, hóa đơn khác).
+    if (!can(me, 'CONG_NO_NCC_XEM', invoice.projectId) && !(await this.awaitsMe(me, invoice))) requirePermission(me, 'CONG_NO_NCC_XEM', invoice.projectId);
     return this.view(scoped, invoice, me);
   }
 
@@ -163,6 +169,7 @@ export class SupplierInvoicesController {
       const match = await matchInvoice(db, config, { id: invoice.id, purchaseOrderId: order.id, lines: matchLines(invoice) });
       const status = match.khop ? 'CHO_DUYET' : 'GIU_LAI';
       await tx.supplierInvoice.update({ where: { id: invoice.id }, data: { status, matchResult: match as object, matchedAt: new Date() } });
+      if (status === 'CHO_DUYET') await startDocumentApproval(tx, this.prisma, me, 'HOA_DON_NCC_TRA', invoice.id, invoiceDocInfo(invoice), me.userId);
       await writeAudit(tx, { entityType: 'SupplierInvoice', entityId: invoice.id, action: 'NHAP', projectId, userId: me.userId, after: { so: invoice.number, kyHieu: invoice.series, donMua: order.number, tong: invoice.totalAmount, trangThai: status, lech: issuesOf(match) } });
       return invoice;
     });
@@ -190,14 +197,15 @@ export class SupplierInvoicesController {
   async approve(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body?: unknown) {
     const scoped = this.prisma.forUser(me);
     const invoice = await supplierInvoiceOr404(scoped, id);
-    requirePermission(me, 'HOA_DON_NCC_DUYET_TRA', invoice.projectId);
+    // GY-0042b: bảng hạn mức giao cấp đang chờ cho vai trò khác (mẫu 368: Ban điều hành khu vực, Phòng Tổng hợp…) thì người đó duyệt được.
+    if (!can(me, 'HOA_DON_NCC_DUYET_TRA', invoice.projectId) && !(await this.awaitsMe(me, invoice))) requirePermission(me, 'HOA_DON_NCC_DUYET_TRA', invoice.projectId);
     requireDifferentApprover(invoice.createdById, me.userId);
     const input = parseInput(ApproveInput, body ?? {});
     // M16-3 (EQP-04): hóa đơn thuê xe theo chuyến khác bảng kê (hoặc bảng kê chưa tính được tiền) → người duyệt phải ghi giải trình.
     // Kiểm soát nội bộ của đặc tả, không phải quy tắc pháp lý. Hợp đồng thuê theo giờ / ca / ngày / tháng giữ cách M13-6 (chỉ cảnh báo).
     const explanation = await this.haulExplanation(scoped, invoice, input.giaiTrinh ?? null);
     const config = await purchasingConfig(this.prisma);
-    const info = { projectId: invoice.projectId, contractId: null, amount: invoice.totalAmount, days: null, creatorId: invoice.createdById, title: `Hóa đơn nhà cung cấp số ${invoice.number}` };
+    const info = invoiceDocInfo(invoice);
     const match = await scoped.$transaction(async (tx) => {
       await assertPeriodsOpen(tx, [invoice.date], 'duyệt trả'); // M15-3
       const result = await this.rematchIn(tx, me, invoice.id, config, me.userId, async () => (await decideDocumentApproval(tx, this.prisma, me, 'HOA_DON_NCC_TRA', invoice.id, { decision: 'DUYET', ...parseBranchDecision(body), legacy: { info, submittedById: invoice.createdById, submittedAt: invoice.createdAt } })).status === 'DA_DUYET');
@@ -374,6 +382,9 @@ export class SupplierInvoicesController {
     let status: 'GIU_LAI' | 'DA_DUYET' | 'CHO_DUYET' = !match.khop ? 'GIU_LAI' : approverId ? 'DA_DUYET' : 'CHO_DUYET';
     if (status === 'DA_DUYET' && decide && !(await decide())) status = 'CHO_DUYET';
     await tx.supplierInvoice.update({ where: { id: fresh.id }, data: { status, matchResult: match as object, matchedAt: new Date(), ...(status === 'DA_DUYET' ? { approvedById: approverId, approvedAt: new Date() } : {}) } });
+    // GY-0042b: khớp thì vào luồng duyệt ngay để người ở cấp đầu thấy trong "Chờ tôi duyệt"; bị giữ lại thì hủy phiên dở, khớp lại thì trình lại từ đầu.
+    if (status === 'CHO_DUYET' && !(await activeRequestFor(tx, 'HOA_DON_NCC_TRA', fresh.id))) await startDocumentApproval(tx, this.prisma, me, 'HOA_DON_NCC_TRA', fresh.id, invoiceDocInfo(fresh), fresh.createdById);
+    if (status === 'GIU_LAI') await cancelDocumentApproval(tx, me, 'HOA_DON_NCC_TRA', fresh.id, 'Đối chiếu ba chiều thấy lệch, hóa đơn bị giữ lại');
     // M12-6 (docs/48 mục 4.5): duyệt trả → dòng hàng giao thẳng ghi vào sổ chi phí dự án trong cùng giao dịch.
     if (status === 'DA_DUYET') await syncCostDocument(db, 'HOA_DON_NCC', fresh.id, me.userId);
     // M15-1 (docs/51 mục M15.4): hóa đơn nhà cung cấp đã duyệt trả vào hộp thư đi kế toán trong cùng giao dịch.
@@ -411,6 +422,11 @@ export class SupplierInvoicesController {
     const allocated = rows.reduce((a, r) => a + r.amount, 0n);
     if (allocated < payment.amount && !payment.purchaseOrderId) problems.push('Phần tiền chưa phân bổ vào hóa đơn là tiền trả trước cho nhà cung cấp: phải ghi theo một đơn mua đã duyệt (donMuaId).');
     if (problems.length) throw new BadRequestException({ message: 'Lần chi chưa hợp lệ.', chiTiet: problems });
+  }
+
+  /** GY-0042b: hóa đơn khớp, đang chờ duyệt trả và đúng lượt của `me` theo luồng duyệt. */
+  private async awaitsMe(me: UserContext, invoice: { id: string; status: string }): Promise<boolean> {
+    return invoice.status === 'CHO_DUYET' && (await awaitsDecisionOf(this.prisma, me, 'HOA_DON_NCC_TRA', invoice.id)) === true;
   }
 
   private async view(scoped: ScopedPrisma, invoice: SupplierInvoiceRow, me: UserContext) {
@@ -453,6 +469,8 @@ export class SupplierInvoicesController {
       doiChieuThueMay: rentalCheck,
       ...headerView(invoice, names, new Map(order ? [[order.id, order.number]] : []), paid),
       canhBao: warnings,
+      // GY-0042b: giao diện chỉ hiện nút duyệt khi đúng lượt; hóa đơn cũ chưa có phiên duyệt thì theo quyền duyệt trả như trước.
+      choToiDuyet: invoice.status === 'CHO_DUYET' && ((await awaitsDecisionOf(this.prisma, me, 'HOA_DON_NCC_TRA', invoice.id)) ?? (invoice.createdById !== me.userId && can(me, 'HOA_DON_NCC_DUYET_TRA', invoice.projectId))),
       doiChieu: match,
       dong: invoice.lines.map((l) => {
         const m = materials.get(l.materialId);

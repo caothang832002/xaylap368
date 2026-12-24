@@ -15,6 +15,7 @@ import { can, type UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
 import { requirePermission } from '../common/guards.js';
+import { awaitsDecisionOf } from '../approvals/approval-service.js';
 import { cancelDocumentApproval, decideDocumentApproval, parseBranchDecision, startDocumentApproval } from '../approvals/module-link.js';
 import type { DocInfo } from '../approvals/approval-doc-types.js';
 import { parseInput, zDate, zMoney, zUuid } from '../common/validation.js';
@@ -224,7 +225,7 @@ export class PaymentWorkflowController {
   async decide(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
     const scoped = this.prisma.forUser(me);
     const before = await this.periodOr404(scoped, id);
-    requirePermission(me, 'THANH_TOAN_DUYET', before.projectId);
+    await this.requireDecider(me, before);
     const input = parseInput(DecisionInput, body);
     const contract = await getContractOr404(scoped, before.contractId);
     if (!input.dongY) return this.sendBack(scoped, me, contract, before, input.lyDo ?? null, parseBranchDecision(body));
@@ -245,7 +246,7 @@ export class PaymentWorkflowController {
   async returnToDraft(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
     const scoped = this.prisma.forUser(me);
     const before = await this.periodOr404(scoped, id);
-    requirePermission(me, 'THANH_TOAN_DUYET', before.projectId);
+    await this.requireDecider(me, before);
     const { lyDo } = parseInput(ReasonInput, body);
     return this.sendBack(scoped, me, await getContractOr404(scoped, before.contractId), before, lyDo, parseBranchDecision(body));
   }
@@ -372,6 +373,13 @@ export class PaymentWorkflowController {
     const period = zUuid.safeParse(id).success ? await scoped.paymentPeriod.findUnique({ where: { id } }) : null;
     if (!period) throw new NotFoundException('Không tìm thấy kỳ thanh toán.');
     return period;
+  }
+
+  /** GY-0042b: có quyền duyệt kỳ, hoặc kỳ đang chờ duyệt và đúng lượt theo bảng hạn mức (mẫu 368: Ban điều hành khu vực, Phòng Tổng hợp, Phòng Tài chính). */
+  private async requireDecider(me: UserContext, period: Period): Promise<void> {
+    if (can(me, 'THANH_TOAN_DUYET', period.projectId)) return;
+    if (period.status === 'CHO_DUYET' && (await awaitsDecisionOf(this.prisma, me, 'KY_THANH_TOAN', period.id))) return;
+    requirePermission(me, 'THANH_TOAN_DUYET', period.projectId);
   }
 
   private step(period: Period, action: PeriodAction): void {

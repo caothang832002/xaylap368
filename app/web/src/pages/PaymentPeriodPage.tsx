@@ -99,7 +99,7 @@ function Detail({ p, tab, reload }: { p: PeriodDetail; tab: string; reload: () =
           </Notice>
         ))}
         <Warnings checks={s?.canhBao} />
-        <StepBar p={p} steps={availableSteps(p.status, can)} reload={reload} />
+        <StepBar p={p} steps={availableSteps(p.status, can, p.choToiDuyet ?? null)} reload={reload} />
         <Tabs label="Các phần của kỳ thanh toán" active={tab} items={TABS.map(([code, text]) => ({ id: code, label: text, href: href(`thanh-toan/${p.id}/${code}`) }))} />
       </div>
       {tab === 'khoi-luong' && <LinesTab p={p} editable={p.status === 'NHAP' && can.lap} reload={reload} />}
