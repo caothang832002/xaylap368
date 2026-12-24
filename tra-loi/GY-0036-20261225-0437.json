@@ -1,0 +1,8 @@
+{
+  "ma": "GY-0036",
+  "maTraLoi": "GY-0036-20261225-0437",
+  "noiBo": false,
+  "trangThai": "CHO_XAC_NHAN",
+  "phienBanSua": "95cd5ab",
+  "noiDung": "Anh báo thêm: anh đã chỉnh màn hình Báo cáo tuần nhanh để lần sau gặp tuần đã khóa thì dễ nhận ra hơn. Bản demo cập nhật trong khoảng 30 phút.\n\n- Ô khối lượng của tuần đã khóa giờ có viền đứt, nền mờ, nhìn khác hẳn ô gõ được.\n- Thanh nút cuối màn hình ghi \"Tuần này đang khóa, chỉ xem.\"\n- Hộp vàng ghi đúng ai mở lại được: báo cáo đã xác nhận thì chỉ chỉ huy trưởng hoặc giám đốc dự án trả về nháp được.\n- Có thêm nút \"Mở báo cáo tuần sau\" ngay trong hộp vàng.\n\nCách thử lại bài 10:\n1. Bấm Ctrl+F5 để tải lại trang, mở Báo cáo tuần nhanh của dự án.\n2. Nếu thấy hộp vàng báo tuần đã khóa, bấm \"Mở báo cáo tuần sau\" (hoặc mũi tên › cạnh tên tuần).\n3. Ở tuần chưa ai lập, nhập ô \"Khối lượng tuần này\" rồi làm tiếp các bước như kịch bản anh gửi hôm qua.\n\nCác em thử xong bấm xác nhận giúp anh nhé."
+}

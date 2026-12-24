@@ -1,0 +1,8 @@
+{
+  "ma": "GY-0040",
+  "maTraLoi": "GY-0040-20261225-0437",
+  "noiBo": false,
+  "trangThai": "CHO_XAC_NHAN",
+  "phienBanSua": "d58f945",
+  "noiDung": "Anh báo thêm về ý 1 (hóa đơn nhà cung cấp, kỳ thanh toán): ngoài việc bổ sung người duyệt, anh đã sửa thêm một chỗ kẹt. Trước đây người đến lượt theo bảng hạn mức (ví dụ Ban điều hành khu vực ở cấp 1) vẫn bị máy chủ từ chối vì chưa có quyền duyệt chung của phân hệ; hóa đơn đã khớp cũng chưa vào luồng duyệt nên người ở cấp 1 không thấy. Giờ người đang đến lượt mở và duyệt được đúng chứng từ đó, hết lượt thì thôi; hóa đơn khớp vào luồng duyệt ngay lúc nhập. Không đổi bảng hạn mức, không đổi quyền gốc của vai trò nào. Bản demo cập nhật trong khoảng 30 phút.\n\nCách thử:\n1. Bấm Ctrl+F5, đăng nhập bdh.cum1.gialap.\n2. Vào dự án GLC-NA-01, mở hóa đơn chờ duyệt trả, xem khung \"Luồng duyệt\" đang chờ ai, bấm duyệt.\n3. Đổi lần lượt sang tài khoản cấp kế tiếp theo khung \"Luồng duyệt\" (tonghop.tp.gialap, rồi pgd.khuvuc.gialap và ktt.cty.gialap, rồi pgd.thuongtruc.gialap).\n\nCác em thử xong bấm xác nhận giúp anh nhé."
+}

@@ -1,0 +1,8 @@
+{
+  "ma": "GY-0042",
+  "maTraLoi": "GY-0042-20261225-0437",
+  "noiBo": false,
+  "trangThai": "CHO_XAC_NHAN",
+  "phienBanSua": "d58f945",
+  "noiDung": "Anh báo thêm: anh đã sửa một chỗ kẹt nữa ở máy chủ. Trước đây người đến lượt duyệt theo bảng hạn mức vẫn có thể bị từ chối vì thiếu quyền duyệt chung của phân hệ. Giờ ai đang đến lượt trong khung \"Luồng duyệt\" thì mở và duyệt được đúng chứng từ đó. Không đổi bảng hạn mức, không đổi quyền gốc của vai trò nào. Bản demo cập nhật trong khoảng 30 phút. Cách thử vẫn như tin trước: đăng nhập bdh.cum1.gialap, vào dự án GLC-NA-04, mục \"Vật tư kho\", thẻ \"Đề xuất\". Các em thử xong bấm xác nhận giúp anh nhé."
+}
