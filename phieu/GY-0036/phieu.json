@@ -1,16 +1,16 @@
 {
   "ma": "GY-0036",
-  "canTraLoi": false,
+  "canTraLoi": true,
   "loai": "LOI",
   "tieuDe": "Bài 10. Báo cáo tuần nhanh trên điện thoại",
   "noiDung": "Chỗ  nhập khối lượng\r\ntuần này  thì ko cho nhập",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "MO_LAI",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": "918cc84",
-  "soLanMoLai": 2,
-  "lyDoMoLai": "Dùng trên điện thoại rất khó khăn\ndo trang rất dài\nkhông biết ấn vào đâu để test và làm việc tiếp",
+  "soLanMoLai": 3,
+  "lyDoMoLai": "Lỗi tiếp a ạ",
   "haiLong": null,
   "nguoiGui": {
     "hoTen": "Pháp chế giả lập",
@@ -130,6 +130,43 @@
       "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
       "noiBo": false,
       "noiDung": "Anh đã sửa xong phần các em góp ý lần trước về Báo cáo tuần nhanh trên điện thoại. Khi mở trên điện thoại:\n1. Ô chọn tuần nay gọn một dòng, nằm ngay dưới tiêu đề, không phải kéo xuống tìm.\n2. Hộp \"Lưu ý về dự báo\" được thu gọn, bấm vào mới mở ra.\n3. Các nút \"Lưu nháp\", \"Gửi báo cáo tuần\" (hoặc \"Trả về nháp để sửa\" khi tuần đã gửi) luôn nằm ở thanh dính đáy màn hình, không che thanh dưới và nút Thêm.\nTrên máy tính giữ nguyên như cũ. Bản demo cập nhật trong khoảng 30 phút. Các em mở lại trên điện thoại thử giúp anh; còn chỗ nào khó bấm thì gửi ảnh chụp màn hình qua phiếu này nhé.",
+      "tep": []
+    },
+    {
+      "luc": "2026-12-24T08:41:50.682Z",
+      "tu": "NGUOI_GUI",
+      "nguoiViet": "Pháp chế giả lập",
+      "noiBo": false,
+      "noiDung": "Chưa ổn: Lỗi tiếp a ạ",
+      "tep": []
+    },
+    {
+      "luc": "2026-12-24T08:43:20.340Z",
+      "tu": "NGUOI_GUI",
+      "nguoiViet": "Pháp chế giả lập",
+      "noiBo": false,
+      "noiDung": "Giờ không nhập được khối lượng anh ạ\r\n\r\nAnh kiểm tra kỹ lại nhé\r\nĐưa ra các hướng test đúng và chuẩn nhất",
+      "tep": [
+        {
+          "ten": "1798101649348_2291868637295223352_g531958728530072983.mp4",
+          "loai": "video/mp4",
+          "kichThuoc": 15571157,
+          "tep": "tep/1098e314-1798101649348_2291868637295223352_g531958728530072983.mp4"
+        },
+        {
+          "ten": "1.PNG",
+          "loai": "image/png",
+          "kichThuoc": 89719,
+          "tep": "tep/0ab38b9b-1.PNG"
+        }
+      ]
+    },
+    {
+      "luc": "2026-12-24T08:45:43.297Z",
+      "tu": "NGUOI_GUI",
+      "nguoiViet": "Pháp chế giả lập",
+      "noiBo": false,
+      "noiDung": "Anh gửi lại em cách test chuẩn cho bài 10 từng bước 1 nhé",
       "tep": []
     }
   ]
