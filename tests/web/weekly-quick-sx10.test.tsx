@@ -369,6 +369,35 @@ describe('GY-0036b: Báo cáo tuần nhanh trên điện thoại 375px', () => {
     expect(within(bar2).queryAllByRole('button')).toHaveLength(0);
   });
 
+  it('GY-0036c: tuần đã xác nhận, người xem không trả lại được: nói đúng ai mở được, có nút sang tuần sau nhập được, ô khóa nhìn khác ô gõ được', async () => {
+    stub375();
+    const confirmed: WeeklyQuickWeekView = { ...WEEK_VIEW, trangThai: 'DA_XAC_NHAN', nguoiXacNhan: 'Chỉ huy trưởng giả lập', thaoTac: { luu: false, gui: false, xacNhan: false, traLai: false } };
+    const server = mockServer({ '/api/du-an/p1/bao-cao-tuan-nhanh/tuan': confirmed, '/api/du-an/p1/bao-cao-tuan-nhanh': [] });
+    render(<WeeklyQuickReportPage projectId="p1" initialWeek="2026-W50" />);
+    expect(await screen.findByText(/chỉ chỉ huy trưởng hoặc giám đốc dự án trả về nháp được/)).toBeInTheDocument();
+    // Người gửi không còn trả lại được bản đã xác nhận: không được chỉ sai sang người gửi.
+    expect(screen.queryByText(/nhờ người gửi/)).toBeNull();
+    const bar = screen.getByRole('region', { name: 'Thao tác báo cáo tuần' });
+    expect(within(bar).getByText('Tuần này đang khóa, chỉ xem.')).toBeInTheDocument();
+    expect(within(bar).queryAllByRole('button')).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Mở báo cáo tuần sau' }));
+    const nextMonday = shiftMondayIso(confirmed.tuan.tuNgay, 1);
+    await waitFor(() => expect(server.calls.some((c) => decodeURIComponent(c.url).includes(nextMonday))).toBe(true));
+    const css = readFileSync(join(__dirname, '..', '..', 'app', 'web', 'src', 'schedule', 'weekly-quick.css'), 'utf8');
+    expect(css).toMatch(/\.ui-bctn-ds-the input:read-only,[\s\S]*?border-style: dashed/);
+  });
+
+  it('GY-0036c: tuần còn nhập được thì không có nút mở tuần sau, không có dòng báo khóa; gõ được khối lượng', async () => {
+    stub375();
+    mockServer({ '/api/du-an/p1/bao-cao-tuan-nhanh/tuan': WEEK_VIEW, '/api/du-an/p1/bao-cao-tuan-nhanh': [] });
+    render(<WeeklyQuickReportPage projectId="p1" initialWeek="2026-W50" />);
+    const input = (await screen.findAllByLabelText(/Khối lượng tuần này/))[0] as HTMLInputElement;
+    fireEvent.change(input, { target: { value: '12,5' } });
+    expect(input.value).toBe('12,5');
+    expect(screen.queryByRole('button', { name: 'Mở báo cáo tuần sau' })).toBeNull();
+    expect(screen.queryByText('Tuần này đang khóa, chỉ xem.')).toBeNull();
+  });
+
   it('kiểu dáng: thanh nút dính ngay trên thanh dưới (không che), chừa chỗ bên phải cho nút Thêm nhanh', () => {
     const css = readFileSync(join(__dirname, '..', '..', 'app', 'web', 'src', 'schedule', 'weekly-quick.css'), 'utf8');
     const block = css.slice(css.indexOf('.ui-bctn-thanh-nut {'), css.indexOf('}', css.indexOf('.ui-bctn-thanh-nut {')));

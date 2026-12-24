@@ -141,3 +141,18 @@
   flex: 1 1 auto;
   min-height: var(--vung-bam);
 }
+
+/* GY-0036c: tuần đã khóa thì ô nhập nhìn khác hẳn ô gõ được (trước đây giống nhau nên người dùng bấm mãi không gõ được). */
+.ui-bctn-ds-the input:read-only,
+.ui-bctn-o-nhap-bang input:read-only {
+  border-style: dashed;
+  background: var(--nen-phu);
+  color: var(--chu-phu);
+  cursor: not-allowed;
+}
+
+.ui-bctn-khoa {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--chu-phu);
+}
