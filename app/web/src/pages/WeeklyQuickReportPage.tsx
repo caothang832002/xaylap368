@@ -83,6 +83,13 @@ function lockedReason(view: WeeklyQuickWeekView): string {
   return 'Bạn chỉ xem được báo cáo tuần này';
 }
 
+/** GY-0036c: người đang xem không trả lại được thì ai trả được. Máy chủ: bản đã gửi — người gửi hoặc người duyệt; bản đã xác nhận — chỉ người duyệt. */
+function lockedHint(view: WeeklyQuickWeekView): string {
+  if (view.trangThai === 'DA_XAC_NHAN') return 'Báo cáo đã xác nhận thì chỉ chỉ huy trưởng hoặc giám đốc dự án trả về nháp được. Cần sửa tuần này thì nhờ một trong hai người đó; cần nhập tiếp thì mở tuần sau.';
+  if (view.trangThai === 'DA_GUI') return 'Muốn sửa thì nhờ người gửi hoặc chỉ huy trưởng trả báo cáo về nháp.';
+  return 'Tài khoản này không có quyền nhập báo cáo tuần của dự án.';
+}
+
 export function WeeklyQuickReportPage({ projectId, initialWeek }: { projectId: string; initialWeek: string | null }) {
   const narrow = useNarrow();
   const [tab, setTab] = useState<PageTab>('tuan');
@@ -473,7 +480,13 @@ export function WeeklyQuickReportPage({ projectId, initialWeek }: { projectId: s
               {/* GY-0036: báo cáo đã gửi thì khóa ô nhập. Nói rõ lý do ngay trên đầu, có nút mở lại cho người được phép. */}
               {!editable && (
                 <Notice passive tone="cho" title={lockedReason(view)}>
-                  <p>{view.thaoTac.traLai ? narrow ? 'Muốn sửa số liệu thì bấm Trả về nháp để sửa ở thanh nút cuối màn hình, sửa xong gửi lại. Muốn nhập tuần khác thì bấm mũi tên cạnh tên tuần.' : 'Muốn sửa số liệu thì trả báo cáo về nháp, sửa xong gửi lại. Muốn nhập tuần khác thì bấm Tuần trước hoặc Tuần sau.' : 'Muốn sửa thì nhờ người gửi hoặc chỉ huy trưởng trả báo cáo về nháp.'}</p>
+                  <p>{view.thaoTac.traLai ? narrow ? 'Muốn sửa số liệu thì bấm Trả về nháp để sửa ở thanh nút cuối màn hình, sửa xong gửi lại. Muốn nhập tuần khác thì bấm mũi tên cạnh tên tuần.' : 'Muốn sửa số liệu thì trả báo cáo về nháp, sửa xong gửi lại. Muốn nhập tuần khác thì bấm Tuần trước hoặc Tuần sau.' : lockedHint(view)}</p>
+                  {/* GY-0036c: người không trả lại được vẫn có lối đi tiếp ngay tại chỗ, không phải tự tìm mũi tên chọn tuần. */}
+                  {!view.thaoTac.traLai && view.trangThai !== 'NHAP' && view.trangThai !== 'CHUA_LAP' && (
+                    <Button variant="phu" small onClick={() => openWeek(shiftMondayIso(view.tuan.tuNgay, 1))}>
+                      Mở báo cáo tuần sau <ChevronRight size={16} aria-hidden="true" />
+                    </Button>
+                  )}
                   {view.thaoTac.traLai && !narrow && (
                     <Button variant="phu" small disabled={busy} onClick={openReturn}>
                       <RotateCcw size={16} aria-hidden="true" /> Trả về nháp để sửa
@@ -876,6 +889,7 @@ export function WeeklyQuickReportPage({ projectId, initialWeek }: { projectId: s
                 <div className="ui-bctn-thanh-nut" role="region" aria-label="Thao tác báo cáo tuần">
                   {actionError && <Notice tone="loi">{actionError}</Notice>}
                   {actionNotice && <Notice tone="dat">{actionNotice}</Notice>}
+                  {!editable && <p className="ui-bctn-khoa">Tuần này đang khóa, chỉ xem.</p>}
                   <div className="ui-bctn-thanh-nut-hang">
                     {view.thaoTac.luu && (
                       <Button variant="phu" disabled={busy} onClick={() => void saveDraft()}>
