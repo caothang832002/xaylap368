@@ -73,6 +73,7 @@ import { SuppliersTab } from './StockSuppliers';
 import { ReimbursementsTab } from './StockReimbursements';
 import { BranchDecisionGate } from '../approvals/BranchDecision';
 import { PriceAnomalyConfigCard, PriceFlagNote, ReferencePriceNote } from '../stock/PriceFlag';
+import { SplitOrderBadge, SplitOrderNotice } from '../stock/SplitOrder';
 
 const dong = (value: string | null | undefined) => (value === null || value === undefined ? '—' : `${formatMoney(value)} đ`);
 const HIDDEN_PRICE = 'không có quyền xem giá';
@@ -991,7 +992,7 @@ export function OrdersTab({ projectId, orderId }: { projectId: string; orderId: 
     { key: 'so', header: 'Số đơn', render: (o) => <a href={href(`du-an/${projectId}/kho/don-mua/${o.id}`)}>{o.so}</a> },
     { key: 'ngay', header: 'Ngày', render: (o) => formatDate(o.ngay) },
     { key: 'ncc', header: 'Nhà cung cấp', wide: true, render: (o) => o.nhaCungCap },
-    { key: 'trang-thai', header: 'Trạng thái', render: (o) => flow(o.trangThai) },
+    { key: 'trang-thai', header: 'Trạng thái', render: (o) => <>{flow(o.trangThai)}{o.coChiaNho && <SplitOrderBadge />}</> },
     { key: 'tong', header: 'Tổng sau thuế (đồng)', numeric: true, render: (o) => formatMoney(o.tong) },
     { key: 'giao', header: 'Giao dự kiến', render: (o) => formatDate(o.ngayGiaoDuKien) },
   ];
@@ -1087,6 +1088,8 @@ function OrderDetail({ id, projectId, onChange }: { id: string; projectId: strin
               ))}
             </p>
           )}
+          {/* GY-0041b: đặt ngay trên nút duyệt để người duyệt thấy trước khi bấm. */}
+          <SplitOrderNotice projectId={projectId} warning={o.canhBaoChiaNho ?? null} />
           <div className="ui-thanh">
             {o.trangThai === 'NHAP' && canEdit && (
               <ActionButton action={() => api.post(`/don-mua/${o.id}/trinh`)} onDone={done}>
@@ -1096,7 +1099,7 @@ function OrderDetail({ id, projectId, onChange }: { id: string; projectId: strin
             {o.trangThai === 'CHO_DUYET' && (
               <>
                 <BranchDecisionGate loai="DON_MUA" chungTuId={o.id} send={(d, extra, yKien) => (d === 'DUYET' ? api.post(`/don-mua/${o.id}/duyet`, { ghiChu: yKien || null, ...extra }) : api.post(`/don-mua/${o.id}/tra-lai`, { lyDo: yKien, ...extra }))} onDone={done}>
-                  <ActionButton action={() => api.post(`/don-mua/${o.id}/duyet`, {})} onDone={done} confirm={`Duyệt đơn mua ${o.so}?`}>
+                  <ActionButton action={() => api.post(`/don-mua/${o.id}/duyet`, {})} onDone={done} confirm={`Duyệt đơn mua ${o.so}?${o.canhBaoChiaNho ? ' Đơn đang có cờ đỏ chia nhỏ.' : ''}`}>
                     Duyệt đơn
                   </ActionButton>
                 </BranchDecisionGate>
