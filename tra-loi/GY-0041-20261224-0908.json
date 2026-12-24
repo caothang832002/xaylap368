@@ -1,0 +1,8 @@
+{
+  "ma": "GY-0041",
+  "maTraLoi": "GY-0041-20261224-0908",
+  "noiBo": false,
+  "trangThai": "CHO_XAC_NHAN",
+  "phienBanSua": "0642798",
+  "noiDung": "Ý chống chia nhỏ đơn mua của các em đã được duyệt. Anh làm xong phần cảnh báo và đưa lên bản demo lúc 9 giờ sáng 24/12.\n\nPhần mềm cộng đơn đang xem với các đơn khác của dự án lấy từ cùng đề xuất vật tư, hoặc cùng nhà cung cấp trong vòng 30 ngày. Nếu tổng vượt một mức duyệt mà riêng đơn đó chưa vượt, đơn hiện cờ đỏ \"chia nhỏ đơn\" ở danh sách và ngay trên nút duyệt, kèm các đơn đem cộng để người duyệt mở ra xem.\n\nCách thử:\n1. Bấm Ctrl+F5 để tải lại trang.\n2. Vào dự án GLC-NA-01, \"Vật tư, kho\", thẻ \"Đơn mua\". Lập một đơn dưới mức duyệt rồi trình.\n3. Lập đơn thứ hai từ cùng đề xuất, cũng dưới mức đó nhưng cộng lại thì vượt. Đơn thứ hai hiện cờ đỏ.\n4. Đăng nhập người duyệt, mở đơn: có khung \"Dấu hiệu chia nhỏ đơn mua\".\n\nCờ chỉ để cảnh báo: đơn vẫn trình và duyệt được, không tự chuyển lên cấp cao hơn. Đơn nháp và đơn đã hủy không bị cộng. Quản trị đổi được số ngày, mức tiền hoặc tắt ở \"Cấu hình mua hàng\".\n\nChưa làm: tự nâng cấp duyệt, trần tổng theo tuần hoặc tháng cho quyền tự quyết, báo thủ kho và nhà cung cấp. Các em thử xong bấm xác nhận giúp anh nhé."
+}
