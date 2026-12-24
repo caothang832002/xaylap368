@@ -55,6 +55,10 @@ function MoiTruong($S) {
   $env:INITIAL_ADMIN_USERNAME = 'quantri'; $env:INITIAL_ADMIN_PASSWORD = $S.admin; $env:UPLOAD_DIR = "$Cfg\uploads"
 }
 
+# DEMO-2: nạp lại dữ liệu giả lập gốc theo yêu cầu (nap-lai-yeu-cau.txt). Tệp hỏng cũng không chặn việc cập nhật.
+function NapLaiDuLieu($S) {}
+try { . "$PSScriptRoot\nap-lai-du-lieu.ps1" } catch { Ghi "Khong nap duoc nap-lai-du-lieu.ps1: $_" }
+
 $lock = "$Cfg\cap-nhat.lock"
 if ((Test-Path $lock) -and (((Get-Date) - (Get-Item $lock).LastWriteTime).TotalMinutes -lt 40)) { exit }
 Set-Content $lock (Get-Date)
@@ -90,6 +94,7 @@ try {
   if (-not $remote -or $remote -eq $cur) {
     Remove-Item $hoan, $nhuong -ErrorAction SilentlyContinue
     if ((Test-Path $conNap) -and (DangChay)) { NapThem $S }
+    elseif (DangChay) { NapLaiDuLieu $S }   # DEMO-2: chỉ làm khi có yêu cầu nạp lại dữ liệu gốc
     return
   }
   # 22/12/2026: bản mới chỉ đổi tài liệu, bài kiểm thử, tệp triển khai (chạy thẳng từ kho) thì không dựng lại, web không phải dừng.

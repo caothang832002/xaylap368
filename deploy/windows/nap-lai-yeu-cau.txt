@@ -1,0 +1,2 @@
+# Ghi một mã (ví dụ 2026-12-30-a) ở một dòng riêng rồi đưa lên main: máy chạy thử sẽ nạp lại dữ liệu giả lập gốc (nap-lai-du-lieu.ps1).
+# Chỉ làm khi anh Cao Thắng đã chốt ngày. Đang không có yêu cầu nào.
