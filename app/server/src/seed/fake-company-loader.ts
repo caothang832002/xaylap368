@@ -2473,8 +2473,9 @@ class CompanyContext {
   }
 
   private async openInvoiceApprovals(): Promise<'XONG'> {
-    const codes = new Set(this.data.duAn.map((p: Json) => `${p.ma}${this.sfx}`));
-    const projects = ((await this.call(this.admin, 'GET', '/du-an')) as { id: string; code: string }[]).filter((p) => codes.has(p.code));
+    // Máy chạy thử (không có đuôi mã): xét mọi dự án, kể cả dự án người thử tự lập. Kiểm thử chạy chung cơ sở dữ liệu thì chỉ xét dự án của mình.
+    const all = (await this.call(this.admin, 'GET', '/du-an')) as { id: string; code: string }[];
+    const projects = this.sfx ? all.filter((p) => p.code.endsWith(this.sfx)) : all;
     const opened = await openInvoiceApprovals(this.api, this.admin, projects.map((p) => p.id));
     if (opened) this.opts.log?.(`GY-0042b: đã đưa ${opened} hóa đơn nhà cung cấp đang chờ vào luồng duyệt.`);
     return 'XONG';
