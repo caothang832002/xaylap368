@@ -8,7 +8,7 @@
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
-  "phienBanSua": "96f59d1",
+  "phienBanSua": "d58f945",
   "soLanMoLai": 2,
   "lyDoMoLai": "đặt lại về ban đầu đi anh ơi\nBan đầu không lỗi\nNhưng sau khi a nạp lại dữ liệu thì lại gây ra lỗi ở các mục sau",
   "haiLong": null,
@@ -171,6 +171,14 @@
       "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
       "noiBo": false,
       "noiDung": "Anh báo thêm về ý 1 và 2 các em gửi sáng nay (E2E-06 kế toán trưởng bấm Duyệt trả bị từ chối, E2E-09 giám đốc dự án duyệt đề xuất GLC-NA-04 bị chặn): dữ liệu giả lập đã có đủ người duyệt cho các dự án Nghệ An. Bản demo cập nhật trong khoảng 30 phút.\n\n- Ban điều hành khu vực ở GLC-NA-01 đến GLC-NA-05 là tài khoản mới bdh.cum1.gialap.\n- Hóa đơn chờ duyệt trả ở GLC-NA-01 (thẻ \"Đối chiếu ba chiều\") đi lần lượt: bdh.cum1.gialap → tonghop.tp.gialap → cùng lúc pgd.khuvuc.gialap và ktt.cty.gialap → pgd.thuongtruc.gialap. Kế toán trưởng chỉ bấm \"Duyệt trả\" được khi hai cấp trước đã duyệt.\n- Đề xuất ở GLC-NA-04: đăng nhập bdh.cum1.gialap để duyệt (chi tiết ở phiếu GY-0042).\n- Đơn mua DM-0019 (trên 10 triệu) ở GLC-NA-01: bdh.cum1.gialap duyệt.\n\nCác ý còn lại anh đã trả lời ở tin trước. Việc nạp lại toàn bộ dữ liệu gốc vẫn do anh Cao Thắng chọn ngày. Ý 4 (Sổ chi phí) các em gửi giúp anh số thẻ chấm công, giờ công và tổ đội nếu vẫn thấy sai. Các em thử xong bấm xác nhận giúp anh nhé.",
+      "tep": []
+    },
+    {
+      "luc": "2026-12-24T21:41:03.410Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Anh báo thêm về ý 1 (hóa đơn nhà cung cấp, kỳ thanh toán): ngoài việc bổ sung người duyệt, anh đã sửa thêm một chỗ kẹt. Trước đây người đến lượt theo bảng hạn mức (ví dụ Ban điều hành khu vực ở cấp 1) vẫn bị máy chủ từ chối vì chưa có quyền duyệt chung của phân hệ; hóa đơn đã khớp cũng chưa vào luồng duyệt nên người ở cấp 1 không thấy. Giờ người đang đến lượt mở và duyệt được đúng chứng từ đó, hết lượt thì thôi; hóa đơn khớp vào luồng duyệt ngay lúc nhập. Không đổi bảng hạn mức, không đổi quyền gốc của vai trò nào. Bản demo cập nhật trong khoảng 30 phút.\n\nCách thử:\n1. Bấm Ctrl+F5, đăng nhập bdh.cum1.gialap.\n2. Vào dự án GLC-NA-01, mở hóa đơn chờ duyệt trả, xem khung \"Luồng duyệt\" đang chờ ai, bấm duyệt.\n3. Đổi lần lượt sang tài khoản cấp kế tiếp theo khung \"Luồng duyệt\" (tonghop.tp.gialap, rồi pgd.khuvuc.gialap và ktt.cty.gialap, rồi pgd.thuongtruc.gialap).\n\nCác em thử xong bấm xác nhận giúp anh nhé.",
       "tep": []
     }
   ]
