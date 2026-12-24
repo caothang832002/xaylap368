@@ -1,9 +1,7 @@
 {
-  "xuatLuc": "2026-12-24T09:26:04.670Z",
+  "xuatLuc": "2026-12-24T09:41:05.176Z",
   "soPhieu": 29,
-  "canTraLoi": [
-    "GY-0036"
-  ],
+  "canTraLoi": [],
   "phieu": [
     {
       "ma": "GY-0001",
@@ -121,7 +119,7 @@
     },
     {
       "ma": "GY-0036",
-      "trangThai": "MO_LAI",
+      "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "Bài 10. Báo cáo tuần nhanh trên điện thoại"
     },
