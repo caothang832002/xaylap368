@@ -110,3 +110,13 @@ Giống cách Grok xử lý phiếu Góp ý bên phần mềm MIG: người dùn
 - **Luồng A** chỉ kiểm nhánh `grok/*` hoặc `agy/*` khi việc đó có `(Claude kiểm)`, hoặc nhánh đã nằm chờ quá 3 giờ (kiểm chéo bị kẹt). Từ 11/12/2026 (chủ dự án duyệt) xung đột khi đưa lên main không còn đẩy về luồng A: `kiem-cheo.ps1` gộp `main` mới nhất vào nhánh, AI của làn đang kiểm gỡ xung đột (giữ thay đổi của cả hai phía, chỉ ngoài vùng cấm), rồi typecheck và toàn bộ kiểm thử quyết định; không gỡ được thì ghi không đạt để làn kia làm lại trên `main` mới nhất. Luồng A không tự làm việc có `(Làn C)`, `(Làn D)`, `(Làn S)`.
 - **Làn S:** phiên Claude chạy mô hình Sonnet mỗi giờ phút 27, chỉ nhận việc có chữ **`(Làn S)`** (việc dễ, không dính tiền, pháp lý, phân quyền), làm đúng quy trình như luồng A (nhận việc, nhánh `viec-<mã>`, kiểm thử bắt buộc, `bash scripts/kiem-thu-dam-may.sh` đạt mới gộp), tối đa 2 việc mỗi lượt. Làn S không kiểm nhánh của làn khác.
 
+## Nạp lại dữ liệu gốc cho máy chạy thử (DEMO-2)
+
+Dùng trước buổi trình chiếu để bỏ dữ liệu mọi người đã nhập thử. **Chỉ làm khi anh Cao Thắng đã chốt ngày**; các luồng tự động không tự ra lệnh này.
+
+- **Ra lệnh:** ghi một mã mới (ví dụ `2026-12-30-a`) ở một dòng riêng của `deploy/windows/nap-lai-yeu-cau.txt`, đưa lên main. Máy chạy thử làm ở các lượt 15 phút không có bản mới; mỗi mã làm một lần. Nên làm tối hôm trước vì ngày tháng của dữ liệu giả lập tính theo ngày nạp.
+- **Cách làm:** nạp sạch ở cơ sở dữ liệu `xaylap368_moi` trong lúc web vẫn chạy, rồi dừng web khoảng một phút để chép phần phải giữ và đổi tên. Bản cũ cất tên `xaylap368_truoc_<ngày>_<giờ UTC>`, không xóa. Web không lên thì tự quay về bản cũ. Hỏng 3 lần thì dừng, giữ dữ liệu cũ.
+- **Giữ lại:** phiếu góp ý và tệp đính kèm (đúng số phiếu), tài khoản, mật khẩu, xác thực hai lớp, vai trò, quyền cấp thêm, đơn vị, cấu hình, bảng hạn mức đang hiệu lực. Công trình thật của 368 được nhập lại từ tệp trên máy.
+- **Không giữ:** chứng từ nhập thử, dự án tự lập thêm, số liệu nhập thêm vào công trình thật.
+- **Xem kết quả:** `D:\xaylap368-demo-cau-hinh\log\nap-lai.txt`. Mọi người phải đăng nhập lại.
+- **Quay về bản cũ bằng tay:** dừng máy chủ, chạy `node dist/seed/reset-cli.js tra-lai` ở `app\server` với `DATABASE_URL` và `CHO_PHEP_NAP_GIA_LAP=co`.
