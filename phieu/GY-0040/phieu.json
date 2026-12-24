@@ -1,16 +1,16 @@
 {
   "ma": "GY-0040",
-  "canTraLoi": false,
+  "canTraLoi": true,
   "loai": "LOI",
   "tieuDe": "Giờ không lập đc đơn mua",
   "noiDung": "Giờ không lập đc đơn mua",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "MO_LAI",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": "1faff4d",
-  "soLanMoLai": 1,
-  "lyDoMoLai": "1.\tNhờ anh nạp lại dữ liệu giả lập gốc trên [https://368.bonben.us](https://368.bonben.us) để em kiểm tra lại một lượt cuối cho sạch trước buổi demo. Qua mấy lượt thử vừa rồi, dữ liệu chờ duyệt mẫu đã dùng hết ở 5 chỗ:\n•\tGLC-NA-01 (Đơn mua): Các đơn DM-0001 → DM-0011 đã mua hết các dòng đề xuất vật tư đã duyệt, nên vào Lập đơn mua ở Bài 7 đang báo không còn dòng nào chưa mua để thử các mốc 10tr / 15tr / 20tr / 50tr.\n•\tGLC-NA-01 (Đối chiếu 3 chiều): Hết hóa đơn khớp ở trạng thái Chờ duyệt (hiện chỉ còn 1C26TAM số 0000500 và 1C26TCNA01 số 0000001).\n•\tGLC-NA-01 (Nhật ký): 3 ngày gần nhất (21/12–23/12) đều đã có nhật ký nên tạo mới bị chặn trùng (lỗi 409).\n•\tGLC-NA-04 (Đề xuất vật tư): DX-0001 → DX-0004 đã duyệt hết (lượt trước em thử duyệt một phần 460,607 → 230 thành công), không còn đề xuất Chờ duyệt.\n•\tGLC-NA-01 (Thanh toán): Kỳ 1 → Kỳ 4 đã chốt hết; đồng thời nạp lại cũng giúp dọn luôn dữ liệu thử phát sinh (các sổ nội bộ SO-BT, biên bản BGDD-0003, bản vẽ E1/E2-1139, các lần ghi thu 50tr trên GLC-NA-02).\n2.\tSẵn nhờ anh xem giúp em 2 điểm nghiệp vụ và 1 lỗi 403 nhỏ em gặp trong lúc kiểm tra:\n•\tBài 8g (GLC-TH-01): CHT duyệt thẻ chấm công thành công (mục Chưa có đơn giá = 0) nhưng Sổ chi phí vẫn giữ nguyên 145 dòng và tổng 41.622.351.675 đ — nhờ anh xem giúp do thẻ vừa duyệt có giờ/đơn giá bằng 0 hay chưa tự đẩy sang Sổ chi phí.\n•\tBài 8 mới (GL-CAU-01): Ghim lỗi Ảnh 360 giao cho antoan.tb.gialap xử lý và đóng bình thường, nhưng đăng nhập tài khoản đó vào mục Việc của tôi (#/cong-viec) thì không thấy hiện việc.\n•\tBài 7i (GLC-NA-01): Anh đã mở tab Đơn mua cho doitruong.1.gialap rồi, nhưng lúc vào màn hình này hệ thống vẫn gọi ngầm GET .../doc-phieu/kha-dung?loai=DE_NGHI_VAT_TU và báo lỗi 403 (2 lần) — nhờ anh ẩn bớt lời gọi này với vai trò Đội trưởng giúp em cho gọn.",
+  "soLanMoLai": 2,
+  "lyDoMoLai": "đặt lại về ban đầu đi anh ơi\nBan đầu không lỗi\nNhưng sau khi a nạp lại dữ liệu thì lại gây ra lỗi ở các mục sau",
   "haiLong": null,
   "nguoiGui": {
     "hoTen": "Pháp chế giả lập",
@@ -123,6 +123,22 @@
       "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
       "noiBo": false,
       "noiDung": "Anh đính chính tin trước: dữ liệu thử vào đủ lúc 3 giờ 15 sáng 24/12, không phải lúc anh nhắn. Em nào thử trước giờ đó mà chưa thấy thì thử lại giúp anh.\n\nChỗ tìm từng phần:\n- GLC-NA-01, \"Vật tư, kho\", thẻ \"Đơn mua\": có lại bốn dòng thép đã duyệt (12, 10, 8 và 6 tấn) để lập đơn mua ở các mức tiền.\n- GLC-NA-01, \"Vật tư, kho\", thẻ \"Đối chiếu ba chiều\": có hóa đơn số 0000900 ký hiệu 1C26TAC, đã khớp và đang chờ duyệt trả.\n- GLC-NA-04, \"Vật tư, kho\", thẻ \"Đề xuất\": có đề xuất hai dòng xi măng (40 và 25 tấn) đang chờ duyệt.\n\nTrên bản demo, đề xuất vật tư do ban điều hành khu vực duyệt. Đăng nhập giám đốc dự án mà bị báo không thuộc bậc duyệt thì đó là đúng, các em mở đề xuất, xem khung \"Luồng duyệt\" để biết đang chờ ai rồi đăng nhập tài khoản của người đó.",
+      "tep": []
+    },
+    {
+      "luc": "2026-12-24T04:04:28.487Z",
+      "tu": "NGUOI_GUI",
+      "nguoiViet": "Pháp chế giả lập",
+      "noiBo": false,
+      "noiDung": "Chưa ổn: đặt lại về ban đầu đi anh ơi\nBan đầu không lỗi\nNhưng sau khi a nạp lại dữ liệu thì lại gây ra lỗi ở các mục sau",
+      "tep": []
+    },
+    {
+      "luc": "2026-12-24T04:05:16.571Z",
+      "tu": "NGUOI_GUI",
+      "nguoiViet": "Pháp chế giả lập",
+      "noiBo": false,
+      "noiDung": "1. E2E-06 | GLC-NA-01 | Bài 3 B4 (PDF tr.9) | [2]\r\n- Nghi vấn: Hóa đơn khớp Chờ duyệt bấm Duyệt trả bị từ chối (/duyet-tra thất bại, nghi 403), không đổi trạng thái.\r\n- Kiểm tay: ktt.cty.gialap > Đối chiếu ba chiều > Duyệt trả + xem F12. Lỗi thật nếu đúng KTT & khớp 3 chiều vẫn bị 403.\r\n- Mức: Chặn trình diễn (demo phút 16-19).\r\n\r\n2. E2E-09 | GLC-NA-04 | Bài 3 B2 (PDF tr.9) | [3]\r\n- Nghi vấn: Giảm SL 40->20, bấm Duyệt theo số đã ghi bị chặn (/duyet nghi 403), dù 23/12 vẫn duyệt được.\r\n- Kiểm tay: gdda.cum1.gialap > Đề xuất > xem Người lập > sửa 20 > Duyệt + xem F12. Lỗi thật nếu Người lập khác GĐDA vẫn bị 403.\r\n- Mức: Chặn trình diễn.\r\n\r\n3. E2E-04 | GLC-NA-01 | Bài 7i (PDF tr.12) | [2]\r\n- Nghi vấn: 10tr (DM-0018) & 10tr+1 (DM-0019) đúng mốc, nhưng Nhắc hạn (Phòng TH/PGĐ KV) chưa thấy TB DM-0018; có 403 nền GET .../dinh-muc/doi-chieu.\r\n- Kiểm tay: tonghop.tp & pgd.khuvuc > kiểm Chuông trên cùng và Nhắc hạn tìm DM-0018. Lỗi thật nếu cả 2 trống.\r\n- Mức: Thiếu TB (403 nền: Góp ý).\r\n\r\n4. E2E-13 | GLC-TH-01 | Bài 8g (PDF tr.13) | [3]\r\n- Nghi vấn: CHT duyệt chấm công xong (Chưa có đơn giá=0) nhưng Sổ chi phí vẫn giữ 145 dòng / 41.622.351.675đ.\r\n- Kiểm tay: Xem công & giá thẻ vừa duyệt; sang tgd.cty > Sổ chi phí gỡ hết lọc ngày/tháng. Lỗi thật nếu công & giá >0 vẫn không thêm dòng.\r\n- Mức: Sai số liệu.\r\n\r\n5. E2E-14 | GL-CAU-01 | Bài 8 mới B3 (PDF tr.16) | [4]\r\n- Nghi vấn: Ghim 360 giao antoan.tb, sửa & đóng OK nhưng Việc của tôi (#/cong-viec) không thấy.\r\n- Kiểm tay: antoan.tb > Việc của tôi > đổi lọc sang Tất cả & Đã đóng (hạn 27/12). Lỗi thật nếu vẫn trống.\r\n- Mức: Chặn trình diễn.",
       "tep": []
     }
   ]

@@ -1,0 +1,58 @@
+{
+  "ma": "GY-0044",
+  "canTraLoi": true,
+  "loai": "LOI",
+  "tieuDe": "Không thấy nhật kí cần duyệt",
+  "noiDung": "cht.na01.gialap tại chờ tôi duyệt và nhật kí không có nhật kí thi công mà kĩ thuật lập, báo không có chứng từ chờ duyệt. Phải vào Lịch mới có nhật kí thi công theo từng ca. Đây là đã cải tiến hay lỗi?",
+  "trangThai": "MOI",
+  "mucUuTien": "P3",
+  "anhHuong": null,
+  "coCachKhac": null,
+  "phienBanSua": null,
+  "soLanMoLai": 0,
+  "lyDoMoLai": null,
+  "haiLong": null,
+  "nguoiGui": {
+    "hoTen": "Pháp chế giả lập",
+    "vaiTro": [
+      "PHAP_CHE"
+    ]
+  },
+  "nguCanh": {
+    "trang": "phieu-kho/9b2730e4-6ba1-4e7f-b2d2-04ae17265ac9",
+    "duongDan": "https://368.bonben.us/#/phieu-kho/9b2730e4-6ba1-4e7f-b2d2-04ae17265ac9",
+    "trinhDuyet": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+    "manHinh": "1920x919",
+    "phienBan": null
+  },
+  "taoLuc": "2026-12-24T04:07:52.830Z",
+  "hanTraLoi": "2026-12-25T04:07:00.000Z",
+  "hanSua": "2027-01-05T04:07:00.000Z",
+  "tep": [
+    {
+      "ten": "chup-man-hinh-1798085165363.png",
+      "loai": "image/png",
+      "kichThuoc": 336693,
+      "tep": "tep/9ee439a5-chup-man-hinh-1798085165363.png"
+    },
+    {
+      "ten": "chup-man-hinh-1798085182297.png",
+      "loai": "image/png",
+      "kichThuoc": 391935,
+      "tep": "tep/90b2da6a-chup-man-hinh-1798085182297.png"
+    },
+    {
+      "ten": "chup-man-hinh-1798085201347.png",
+      "loai": "image/png",
+      "kichThuoc": 348953,
+      "tep": "tep/2a63816c-chup-man-hinh-1798085201347.png"
+    },
+    {
+      "ten": "chup-man-hinh-1798085214316.png",
+      "loai": "image/png",
+      "kichThuoc": 378204,
+      "tep": "tep/f9974d54-chup-man-hinh-1798085214316.png"
+    }
+  ],
+  "tin": []
+}
