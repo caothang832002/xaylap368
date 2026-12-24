@@ -1,6 +1,6 @@
 # Bộ kiểm thử tự động theo vai trò (Playwright)
 
-Đặc tả: docs/60 mục 15.15. Bộ này đăng nhập lần lượt bằng 60 tài khoản giả lập của bộ công ty giả lập
+Đặc tả: docs/60 mục 15.15. Bộ này đăng nhập lần lượt bằng 64 tài khoản giả lập của bộ công ty giả lập
 (`data/gia-lap/cong-ty-gia-lap.json`, đủ 27 vai trò), rồi kiểm tra trên trình duyệt thật ở hai khung: máy tính
 (1440×900) và điện thoại (390×844).
 
