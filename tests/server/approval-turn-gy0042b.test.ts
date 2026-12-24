@@ -5,8 +5,12 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { Role } from '../../app/server/src/access/permissions.js';
+import type { Role } from '../../app/server/src/generated/prisma/enums.js';
 import { ROLE_PERMISSIONS } from '../../app/server/src/access/permissions.js';
+import { GY0040C_UNIT } from '../../app/server/src/seed/fake-company-gy0040c.js';
+import { GY0042B_UNIT, openInvoiceApprovals } from '../../app/server/src/seed/fake-company-gy0042b.js';
+import { companyUnits, lateUnits } from '../../app/server/src/seed/fake-company-loader.js';
+import type { ApiClient } from '../../app/server/src/seed/fake-data-loader.js';
 import { api, createProject, createTestApp, createUser, hasDatabase, uniq, type TestApp, type TestUser } from './helpers/app.js';
 import { activateViaApi, createContractViaApi, createPartner } from './helpers/fixtures.js';
 
@@ -18,6 +22,29 @@ describe('GY-0042b: quyền gốc của vai trò không đổi', () => {
   it('Ban điều hành khu vực vẫn không có quyền xem công nợ, duyệt trả, duyệt kỳ thanh toán nói chung', () => {
     for (const p of ['CONG_NO_NCC_XEM', 'HOA_DON_NCC_DUYET_TRA', 'THANH_TOAN_DUYET', 'DONG_TIEN_XEM', 'LUONG_XEM'] as const) expect(ROLE_PERMISSIONS.BAN_DIEU_HANH_KV).not.toContain(p);
     expect(ROLE_PERMISSIONS.PHONG_TONG_HOP).not.toContain('HOA_DON_NCC_DUYET_TRA');
+  });
+});
+
+describe('GY-0042b: phần nạp bù cho hóa đơn cũ', () => {
+  it('là phần GL-8 trở đi, đứng ngay sau GY-0040c', () => {
+    const units = companyUnits(JSON.parse(readFileSync(join(__dirname, '../../data/gia-lap/cong-ty-gia-lap.json'), 'utf8')));
+    expect(lateUnits(units)).toContain(GY0042B_UNIT);
+    expect(units.indexOf(GY0042B_UNIT)).toBe(units.indexOf(GY0040C_UNIT) + 1);
+  });
+
+  it('chỉ đối chiếu lại hóa đơn chờ duyệt chưa có phiên đang duyệt', async () => {
+    const posts: string[] = [];
+    const client = {
+      call: async (method: string, path: string) => {
+        if (method === 'POST') return void posts.push(path);
+        if (path === '/du-an/p1/hoa-don-nha-cung-cap?trangThai=CHO_DUYET') return [{ id: 'cu' }, { id: 'da-trong-luong' }, { id: 'phien-huy' }];
+        if (path.endsWith('=da-trong-luong')) return { lanTrinh: [{ trangThai: 'HUY' }, { trangThai: 'DANG_DUYET' }] };
+        if (path.endsWith('=phien-huy')) return { lanTrinh: [{ trangThai: 'HUY' }] };
+        return path.startsWith('/luong-duyet') ? { lanTrinh: [] } : [];
+      },
+    } as unknown as ApiClient;
+    expect(await openInvoiceApprovals(client, 'qt', ['p1', 'p2'])).toBe(2);
+    expect(posts).toEqual(['/hoa-don-nha-cung-cap/cu/doi-chieu-lai', '/hoa-don-nha-cung-cap/phien-huy/doi-chieu-lai']);
   });
 });
 
