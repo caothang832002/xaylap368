@@ -194,7 +194,9 @@ describe.skipIf(!hasDatabase)('GY-0040c: nạp bù trên cơ sở dữ liệu (P
       expect(r).toMatchObject({ daNapLanNay: [GY0040C_UNIT], dangDo: [] });
     };
 
-    // Chưa ai ở dự án giữ vai trò đó: để đề xuất chờ, không duyệt sai người, không làm hỏng phần nạp.
+    // Chưa ai ở dự án giữ vai trò đó: để đề xuất chờ, không duyệt sai người, không làm hỏng phần nạp. GY-0042: tệp nay có bdh.cum1 cho
+    // cụm Nghệ An; tắt tài khoản đó để dựng lại đúng máy chạy thử lúc chưa có (tắt chứ không gỡ vai trò, vì mỗi lượt nạp bù lại vai trò còn thiếu).
+    await db.user.update({ where: { username: `bdh.cum1.gialap${suffix}` }, data: { active: false } });
     await retry();
     expect((await status()).status).toBe('CHO_DUYET');
 

@@ -1,4 +1,4 @@
-// Bộ kiểm thử tự động theo vai trò (docs/60 mục 15.15): 27 vai trò, 60 tài khoản giả lập của bộ công ty giả lập.
+// Bộ kiểm thử tự động theo vai trò (docs/60 mục 15.15): 27 vai trò, 64 tài khoản giả lập của bộ công ty giả lập.
 // Mỗi vai trò chạy ở hai khung: máy tính (1440×900) và điện thoại (390×844). Các nhóm phép kiểm:
 //   1. Đăng nhập bằng giao diện (tài khoản đại diện) và qua API (mọi tài khoản của vai trò), đúng vai trò, đúng phạm vi dự án.
 //   2. Menu: đúng bảng kỳ vọng đã duyệt (ky-vong/menu.json) và không lộ mục nhạy cảm cho tài khoản ngoài.
