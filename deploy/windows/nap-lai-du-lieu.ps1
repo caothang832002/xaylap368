@@ -4,7 +4,7 @@
 # Cách làm: tạo cơ sở dữ liệu xaylap368_moi bên cạnh, nạp sạch từng lượt (web vẫn chạy dữ liệu cũ), đủ rồi mới dừng web khoảng một phút để chép
 # phiếu góp ý, tài khoản, cấu hình sang và đổi tên. Cơ sở dữ liệu cũ KHÔNG bị xóa: cất tên xaylap368_truoc_<giờ>. Web không lên thì tự quay về.
 # Bỏ một yêu cầu đang làm dở: xóa mã trong nap-lai-yeu-cau.txt.
-$nlLog = "$Cfg\log\nap-lai.txt"; $nlXong = "$Cfg\nap-lai.da-xong"; $nlDang = "$Cfg\nap-lai.dang-lam"; $nlCon = "$Cfg\nap-lai-con-lai.txt"; $nlLoi = "$Cfg\nap-lai.so-loi"; $nlSan = "$Cfg\nap-lai.da-nap-du"
+$nlLog = "$Cfg\log\nap-lai.txt"; $nlXong = "$Cfg\nap-lai.da-xong"; $nlDang = "$Cfg\nap-lai.dang-lam"; $nlCon = "$Cfg\nap-lai-con-lai.txt"; $nlLoi = "$Cfg\nap-lai.so-loi"; $nlSan = "$Cfg\nap-lai.da-nap-du"; $nlCat = "$Cfg\nap-lai.ban-cat"
 function GhiNL($m) { "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') $m" | Add-Content $nlLog -Encoding UTF8 }
 function MaYeuCau {
   $tep = "$PSScriptRoot\nap-lai-yeu-cau.txt"
@@ -67,8 +67,11 @@ function NapLaiDuLieu($S) {
     # Đổi: dừng máy chủ để không ai ghi thêm vào bản cũ, chép phần phải giữ, đổi tên, chạy lại.
     $env:DATABASE_URL = $cu
     $t = Get-Date
+    Remove-Item $nlCat -ErrorAction SilentlyContinue
     DungTienTrinh -GiuDuongHam; BatTrangCho
-    $daDoi = ChayNode @('dist/seed/reset-cli.js', 'doi')
+    $daDoi = ChayNode @('dist/seed/reset-cli.js', 'doi', $nlCat)
+    # Lệnh báo hỏng sau khi đã đổi tên (hiếm): đưa đúng bản cũ về chỗ. Chưa đổi thì lệnh này không làm gì.
+    if (-not $daDoi -and (Test-Path $nlCat)) { ChayNode @('dist/seed/reset-cli.js', 'tra-lai', $nlCat) | Out-Null }
     ChayLai
     for ($i = 0; $i -lt 50 -and -not (DangChay); $i++) { Start-Sleep 3 }
     if (-not $daDoi) { HongNL 'Doi du lieu loi, web chay lai voi du lieu cu'; return }
@@ -76,7 +79,7 @@ function NapLaiDuLieu($S) {
       GhiNL 'Web khong len voi du lieu moi, quay ve du lieu cu.'
       DungTienTrinh -GiuDuongHam; BatTrangCho
       $daVe = $false
-      for ($i = 0; $i -lt 3 -and -not $daVe; $i++) { if ($i) { Start-Sleep 5 }; $daVe = ChayNode @('dist/seed/reset-cli.js', 'tra-lai') }
+      for ($i = 0; $i -lt 3 -and -not $daVe; $i++) { if ($i) { Start-Sleep 5 }; $daVe = ChayNode @('dist/seed/reset-cli.js', 'tra-lai', $nlCat) }
       ChayLai
       # Dù quay về được hay không cũng không tự làm lại yêu cầu này: phải có người xem vì sao dữ liệu mới không chạy.
       if ($daVe) { GhiNL 'Da quay ve du lieu cu.' } else { GhiNL 'CAN XEM TAY: khong quay ve duoc du lieu cu (ban cat xaylap368_truoc_... van con trong PostgreSQL).'; Ghi 'CAN XEM TAY: nap lai du lieu goc loi va khong tu quay ve duoc, xem log nap-lai.txt.' }

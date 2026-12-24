@@ -1,10 +1,12 @@
 // DEMO-2 (anh Cao Thắng duyệt 24/12/2026): đổi máy chạy thử sang cơ sở dữ liệu giả lập vừa nạp sạch. KHÔNG xóa cơ sở dữ liệu cũ: chỉ đổi tên
 // để cất, quay lại được. Máy chạy thử gọi qua deploy/windows/nap-lai-du-lieu.ps1:
 //   node dist/seed/reset-cli.js tao       tạo cơ sở dữ liệu trống "<tên>_moi" (bỏ bản "_moi" dở của lần trước nếu có)
-//   node dist/seed/reset-cli.js doi       chép phần phải giữ (reset-carry-over.ts), kiểm, rồi đổi tên: <tên> → <tên>_truoc_<giờ>, <tên>_moi → <tên>
-//   node dist/seed/reset-cli.js tra-lai   quay về bản cất gần nhất (bản vừa đổi sang thành <tên>_bo_<giờ>)
+//   node dist/seed/reset-cli.js doi [tệp]       chép phần phải giữ (reset-carry-over.ts), kiểm, rồi đổi tên: <tên> → <tên>_truoc_<giờ>, <tên>_moi → <tên>
+//   node dist/seed/reset-cli.js tra-lai [tệp]   quay về bản cất gần nhất (bản vừa đổi sang thành <tên>_bo_<giờ>)
+// Có [tệp]: "doi" ghi tên bản cất vào tệp trước khi đổi tên, "tra-lai" chỉ quay về đúng bản đó; bản đó đã về chỗ (hoặc chưa hề đổi) thì không làm gì.
 // DATABASE_URL trỏ tới cơ sở dữ liệu ĐANG DÙNG. Trước "doi" và "tra-lai" phải dừng máy chủ. Chỉ chạy khi CHO_PHEP_NAP_GIA_LAP=co.
 import 'reflect-metadata';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -80,7 +82,7 @@ export async function problems(from: PrismaClient, to: Prisma.TransactionClient)
   return out;
 }
 
-export async function swap(url: string, now = new Date()): Promise<CarryOverSummary & { banCat: string }> {
+export async function swap(url: string, now = new Date(), announce: (backup: string) => void = () => {}): Promise<CarryOverSummary & { banCat: string }> {
   const name = databaseName(url);
   const from = connect(url);
   const to = connect(withDatabase(url, `${name}_moi`));
@@ -95,15 +97,19 @@ export async function swap(url: string, now = new Date()): Promise<CarryOverSumm
     await to.$disconnect();
   }
   const backup = `${name}_truoc_${stamp(now)}`;
+  announce(backup);
   await withServer(url, (server) => rename(server, [[name, backup], [`${name}_moi`, name]]));
   return { ...summary, banCat: backup };
 }
 
-export async function restore(url: string, now = new Date()): Promise<string> {
+/** `wanted`: chỉ quay về đúng bản này; trả null khi không cần làm gì. */
+export async function restore(url: string, now = new Date(), wanted?: string): Promise<string | null> {
   const name = databaseName(url);
   return withServer(url, async (server) => {
     const names = await listDatabases(server);
-    const backup = latestBackup(names, name);
+    if (wanted !== undefined && latestBackup([wanted], name) !== wanted) throw new Error('Tên bản cất không hợp lệ.');
+    if (wanted !== undefined && !names.includes(wanted) && names.includes(name)) return null;
+    const backup = wanted === undefined ? latestBackup(names, name) : names.includes(wanted) ? wanted : null;
     if (!backup) throw new Error('Không có bản cất nào để quay lại.');
     await rename(server, [...(names.includes(name) ? [[name, `${name}_bo_${stamp(now)}`] as [string, string]] : []), [backup, name]]);
     return backup;
@@ -114,19 +120,22 @@ async function main(): Promise<void> {
   if (process.env.CHO_PHEP_NAP_GIA_LAP !== 'co') throw new Error('Chỉ dùng trên máy chạy thử (CHO_PHEP_NAP_GIA_LAP=co).');
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error('Thiếu DATABASE_URL.');
+  const file = process.argv[3];
   switch (process.argv[2]) {
     case 'tao':
       console.log(`Đã tạo cơ sở dữ liệu trống ${await createEmpty(url)}.`);
       return;
     case 'doi': {
-      const { boQua, ...counts } = await swap(url);
+      const { boQua, ...counts } = await swap(url, new Date(), (backup) => file && writeFileSync(file, backup));
       console.log(`Đã đổi sang dữ liệu gốc: ${JSON.stringify(counts)}`);
       for (const note of boQua) console.log(`  Không chép: ${note}`);
       return;
     }
-    case 'tra-lai':
-      console.log(`Đã quay về bản cất ${await restore(url)}.`);
+    case 'tra-lai': {
+      const backup = await restore(url, new Date(), file ? readFileSync(file, 'utf8').trim() : undefined);
+      console.log(backup ? `Đã quay về bản cất ${backup}.` : 'Dữ liệu cũ đang ở đúng chỗ, không phải làm gì.');
       return;
+    }
     default:
       throw new Error('Cách dùng: reset-cli.js tao | doi | tra-lai');
   }

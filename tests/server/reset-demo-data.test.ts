@@ -91,6 +91,8 @@ describe.skipIf(!url)('DEMO-2: đổi cơ sở dữ liệu (PostgreSQL)', () => 
       await db.project.update({ where: { id: base.project.id }, data: { regionUnitId: region.id } });
       const own = await db.project.create({ data: { code: 'THU-01', name: 'Dự án tự lập để thử' } as never });
       await db.user.update({ where: { id: base.chief.id }, data: { passwordHash: 'da-doi' } });
+      // Bản cũ đã gỡ quyền quản trị của một người; lệnh nạp ở bản mới cấp lại.
+      await db.user.create({ data: { username: 'nghi-viec.gialap', fullName: 'Người đã gỡ quyền', passwordHash: 'x' } });
       const extra = await db.user.create({
         data: { username: 'bdh.mb', fullName: 'Ban điều hành', passwordHash: 'x', roles: { create: [{ role: 'BAN_DIEU_HANH_KV', orgUnitId: region.id }, { role: 'GIAM_DOC_DU_AN', projectId: own.id }] } },
       });
@@ -110,17 +112,25 @@ describe.skipIf(!url)('DEMO-2: đổi cơ sở dữ liệu (PostgreSQL)', () => 
     });
 
     // Chưa nạp bộ công ty ở bản mới thì không đổi; cơ sở dữ liệu đang dùng còn nguyên tên.
-    const now = await using(fresh, seedBase);
+    const now = await using(fresh, async (db) => {
+      const base = await seedBase(db);
+      await db.user.create({ data: { username: 'nghi-viec.gialap', fullName: 'Người đã gỡ quyền', passwordHash: 'goc', roles: { create: { role: 'QUAN_TRI' } }, grants: { create: { projectId: base.project.id, permission: 'KHO_XEM_GIA' } } } });
+      return base;
+    });
     await expect(swap(main)).rejects.toThrow(/chưa nạp bộ công ty/);
     expect(await databases()).toEqual([name, `${name}_moi`]);
     // Chưa đổi thì bản mới phải y nguyên: lượt sau lệnh nạp còn đăng nhập được bằng mật khẩu gốc.
     await using(fresh, async (db) => {
-      expect((await db.user.findMany({ select: { passwordHash: true } })).map((u) => u.passwordHash)).toEqual(['goc', 'goc']);
+      expect((await db.user.findMany({ select: { passwordHash: true } })).map((u) => u.passwordHash)).toEqual(['goc', 'goc', 'goc']);
       expect(await db.feedback.count()).toBe(0);
     });
 
     await using(fresh, (db) => db.appSetting.create({ data: { key: COMPANY_PROGRESS_KEY, value: { daNap: ['moi'] } } }));
-    const result = await swap(main, new Date('2026-12-24T01:02:03Z'));
+    const backup = `${name}_truoc_20261224_010203`;
+    let announced = '';
+    const result = await swap(main, new Date('2026-12-24T01:02:03Z'), (b) => { announced = b; });
+    expect(announced).toBe(backup);
+    expect(result).toMatchObject({ vaiTroGo: 1, quyenGo: 1 });
     expect(result.boQua.join('\n')).toMatch(/THU-01[\s\S]*tvgs\.ngoai[\s\S]*cauHinhLa/);
     expect(await databases()).toEqual([name, `${name}_truoc_20261224_010203`]);
 
@@ -128,7 +138,8 @@ describe.skipIf(!url)('DEMO-2: đổi cơ sở dữ liệu (PostgreSQL)', () => 
       expect(await db.project.findMany({ select: { id: true, regionUnit: { select: { code: true } } } })).toEqual([{ id: now.project.id, regionUnit: { code: 'BDH-MB' } }]);
       expect(await db.material.count()).toBe(0);
       const users = await db.user.findMany({ orderBy: { username: 'asc' }, include: { roles: { orderBy: { role: 'asc' } }, grants: true } });
-      expect(users.map((u) => u.username)).toEqual(['bdh.mb', 'cht.gialap', 'quantri.gialap']);
+      expect(users.map((u) => u.username)).toEqual(['bdh.mb', 'cht.gialap', 'nghi-viec.gialap', 'quantri.gialap']);
+      expect(users[2]).toMatchObject({ roles: [], grants: [] });
       const region = await db.orgUnit.findUniqueOrThrow({ where: { code: 'BDH-MB' } });
       // Vai trò ở dự án không chép sang bị bỏ, không biến thành vai trò toàn công ty.
       expect(users[0]!.roles).toMatchObject([{ role: 'BAN_DIEU_HANH_KV', projectId: null, orgUnitId: region.id }]);
@@ -143,7 +154,10 @@ describe.skipIf(!url)('DEMO-2: đổi cơ sở dữ liệu (PostgreSQL)', () => 
       expect((await db.feedback.create({ data: { kind: 'LOI', title: 'x', body: 'x', priority: 'P3', reporterId: now.admin.id } })).seq).toBe(42);
     });
 
-    expect(await restore(main, new Date('2026-12-24T02:00:00Z'))).toBe(`${name}_truoc_20261224_010203`);
+    expect(await restore(main, new Date('2026-12-24T02:00:00Z'), backup)).toBe(backup);
+    // Gọi lại vì tưởng hỏng: bản đó đã về chỗ nên không làm gì, không lấy nhầm bản khác.
+    expect(await restore(main, new Date('2026-12-24T03:00:00Z'), backup)).toBeNull();
+    await expect(restore(main, new Date(), 'postgres')).rejects.toThrow(/không hợp lệ/);
     expect(await databases()).toEqual([name, `${name}_bo_20261224_020000`]);
     await using(main, async (db) => expect(await db.material.count()).toBe(1));
     await expect(restore(main)).rejects.toThrow(/Không có bản cất/);

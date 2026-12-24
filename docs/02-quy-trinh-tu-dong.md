@@ -116,7 +116,7 @@ Dùng trước buổi trình chiếu để bỏ dữ liệu mọi người đã 
 
 - **Ra lệnh:** ghi một mã mới (ví dụ `2026-12-30-a`) ở một dòng riêng của `deploy/windows/nap-lai-yeu-cau.txt`, đưa lên main. Máy chạy thử làm ở các lượt 15 phút không có bản mới; mỗi mã làm một lần. Nên làm tối hôm trước vì ngày tháng của dữ liệu giả lập tính theo ngày nạp.
 - **Cách làm:** nạp sạch ở cơ sở dữ liệu `xaylap368_moi` trong lúc web vẫn chạy, rồi dừng web khoảng một phút để chép phần phải giữ và đổi tên. Bản cũ cất tên `xaylap368_truoc_<ngày>_<giờ UTC>`, không xóa. Web không lên thì tự quay về bản cũ. Hỏng 3 lần thì dừng, giữ dữ liệu cũ.
-- **Giữ lại:** phiếu góp ý và tệp đính kèm (đúng số phiếu), tài khoản, mật khẩu, xác thực hai lớp, vai trò, quyền cấp thêm, đơn vị, cấu hình, bảng hạn mức đang hiệu lực. Công trình thật của 368 được nhập lại từ tệp trên máy.
+- **Giữ lại:** phiếu góp ý và tệp đính kèm (đúng số phiếu), tài khoản, mật khẩu, xác thực hai lớp, vai trò, quyền cấp thêm (kể cả phần đã gỡ), đơn vị, cấu hình, bảng hạn mức đang hiệu lực. Công trình thật của 368 được nhập lại từ tệp trên máy.
 - **Không giữ:** chứng từ nhập thử, dự án tự lập thêm, số liệu nhập thêm vào công trình thật.
 - **Xem kết quả:** `D:\xaylap368-demo-cau-hinh\log\nap-lai.txt`. Mọi người phải đăng nhập lại.
 - **Quay về bản cũ bằng tay:** dừng máy chủ, chạy `node dist/seed/reset-cli.js tra-lai` ở `app\server` với `DATABASE_URL` và `CHO_PHEP_NAP_GIA_LAP=co`.

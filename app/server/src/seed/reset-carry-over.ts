@@ -1,7 +1,7 @@
 // DEMO-2 (anh Cao Thắng duyệt 24/12/2026): nạp lại dữ liệu giả lập gốc cho máy chạy thử mà không mất những thứ KHÔNG PHẢI dữ liệu thử.
 // Cơ sở dữ liệu mới được nạp sạch ở bên cạnh; tệp này chép từ cơ sở dữ liệu cũ sang:
 // - phiếu góp ý (cả tin trả lời, tệp đính kèm), giữ nguyên số phiếu GY-xxxx;
-// - tài khoản: mật khẩu, trạng thái đang dùng, tài khoản tự lập thêm, vai trò và quyền cấp thêm (chỉ thêm, không cấp cho ai quyền họ chưa có ở bản cũ);
+// - tài khoản: mật khẩu, trạng thái đang dùng, tài khoản tự lập thêm, vai trò và quyền cấp thêm (đúng như bản cũ, kể cả phần đã gỡ);
 // - cấu hình: đơn vị, bảng hạn mức duyệt đang hiệu lực, các cấu hình toàn công ty, lịch sử nạp bộ cấu hình mẫu.
 // Chứng từ người dùng nhập thử (đơn mua, nhật ký, nghiệm thu…) và dự án tự lập thêm thì KHÔNG chép: đó là phần cần làm sạch.
 // Mã (id) của người dùng, đơn vị, dự án ở hai bên khác nhau nên đối chiếu theo tên đăng nhập, mã đơn vị, mã dự án rồi đổi trong cả phần JSON.
@@ -17,7 +17,10 @@ export interface CarryOverSummary {
   taiKhoanDaCo: number;
   taiKhoanThem: number;
   vaiTroThem: number;
+  /** Vai trò, quyền lệnh nạp vừa cấp mà bản cũ đã gỡ: gỡ lại. */
+  vaiTroGo: number;
   quyenThem: number;
+  quyenGo: number;
   cauHinh: number;
   bangHanMuc: number;
   /** Mục không chép được và lý do, để người chạy đọc lại. */
@@ -71,7 +74,7 @@ export async function carryOver(from: PrismaClient, target: PrismaClient, check:
 }
 
 async function copyAll(from: PrismaClient, to: Prisma.TransactionClient): Promise<CarryOverSummary> {
-  const s: CarryOverSummary = { phieuGopY: 0, tinNhan: 0, tepGopY: 0, donViThem: 0, taiKhoanDaCo: 0, taiKhoanThem: 0, vaiTroThem: 0, quyenThem: 0, cauHinh: 0, bangHanMuc: 0, boQua: [] };
+  const s: CarryOverSummary = { phieuGopY: 0, tinNhan: 0, tepGopY: 0, donViThem: 0, taiKhoanDaCo: 0, taiKhoanThem: 0, vaiTroThem: 0, vaiTroGo: 0, quyenThem: 0, quyenGo: 0, cauHinh: 0, bangHanMuc: 0, boQua: [] };
   const ids = new Map<string, string>();
   const mapped = (id: string | null) => (id ? (ids.get(id) ?? null) : null);
 
@@ -129,27 +132,41 @@ async function copyAll(from: PrismaClient, to: Prisma.TransactionClient): Promis
     if (userId) await to.userTwoFactor.upsert({ where: { userId }, create: { ...f, userId }, update: { ...f, userId } });
   }
 
-  // 4. Vai trò, quyền cấp thêm: chỉ thêm phần bản mới chưa có; gắn với dự án không chép sang thì bỏ.
+  // 4. Vai trò, quyền cấp thêm: người có ở cả hai bên thì đúng như bản cũ — thêm phần còn thiếu, gỡ phần bản cũ đã gỡ (lệnh nạp vừa cấp lại).
+  // Gắn với dự án không chép sang thì bỏ.
+  const carried = new Set(ids.values());
+  const wantedRoles = new Set<string>();
   const roleKey = (r: { userId: string; role: string; projectId: string | null; orgUnitId: string | null }) => [r.userId, r.role, r.projectId, r.orgUnitId].join('|');
-  const haveRoles = new Set((await to.roleAssignment.findMany()).map(roleKey));
+  const seededRoles = await to.roleAssignment.findMany();
+  const haveRoles = new Set(seededRoles.map(roleKey));
   for (const r of await from.roleAssignment.findMany()) {
     const row = { userId: mapped(r.userId), role: r.role, projectId: mapped(r.projectId), orgUnitId: mapped(r.orgUnitId) };
     // Mất dự án hoặc đơn vị mà vẫn ghi thì vai trò một dự án sẽ thành vai trò toàn công ty.
     if (!row.userId || (r.projectId && !row.projectId) || (r.orgUnitId && !row.orgUnitId)) continue;
     const data = { ...row, userId: row.userId };
+    wantedRoles.add(roleKey(data));
     if (haveRoles.has(roleKey(data))) continue;
     haveRoles.add(roleKey(data));
     await to.roleAssignment.create({ data });
     s.vaiTroThem += 1;
   }
-  const haveGrants = new Set((await to.permissionGrant.findMany()).map((g) => `${g.userId}|${g.projectId}|${g.permission}`));
+  const revokedRoles = seededRoles.filter((r) => carried.has(r.userId) && (!r.projectId || carried.has(r.projectId)) && (!r.orgUnitId || carried.has(r.orgUnitId)) && !wantedRoles.has(roleKey(r)));
+  s.vaiTroGo = (await to.roleAssignment.deleteMany({ where: { id: { in: revokedRoles.map((r) => r.id) } } })).count;
+  const grantKey = (g: { userId: string; projectId: string; permission: string }) => `${g.userId}|${g.projectId}|${g.permission}`;
+  const seededGrants = await to.permissionGrant.findMany();
+  const haveGrants = new Set(seededGrants.map(grantKey));
+  const wantedGrants = new Set<string>();
   for (const g of await from.permissionGrant.findMany()) {
     const userId = mapped(g.userId);
     const projectId = mapped(g.projectId);
-    if (!userId || !projectId || haveGrants.has(`${userId}|${projectId}|${g.permission}`)) continue;
+    if (!userId || !projectId) continue;
+    wantedGrants.add(grantKey({ userId, projectId, permission: g.permission }));
+    if (haveGrants.has(grantKey({ userId, projectId, permission: g.permission }))) continue;
     await to.permissionGrant.create({ data: { userId, projectId, permission: g.permission, grantedById: mapped(g.grantedById) } });
     s.quyenThem += 1;
   }
+  const revokedGrants = seededGrants.filter((g) => carried.has(g.userId) && carried.has(g.projectId) && !wantedGrants.has(grantKey(g)));
+  s.quyenGo = (await to.permissionGrant.deleteMany({ where: { id: { in: revokedGrants.map((g) => g.id) } } })).count;
 
   // 5. Cấu hình toàn công ty. Khóa `seed.*` là sổ ghi chép của lệnh nạp, dấu lập chỉ mục tìm theo nghĩa cũng phải theo bản mới.
   for (const a of await from.appSetting.findMany({ where: { NOT: [{ key: { startsWith: 'seed.' } }, { key: BACKFILL_KEY }] } })) {
