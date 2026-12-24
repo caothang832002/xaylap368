@@ -4,7 +4,7 @@
 # Cách làm: tạo cơ sở dữ liệu xaylap368_moi bên cạnh, nạp sạch từng lượt (web vẫn chạy dữ liệu cũ), đủ rồi mới dừng web khoảng một phút để chép
 # phiếu góp ý, tài khoản, cấu hình sang và đổi tên. Cơ sở dữ liệu cũ KHÔNG bị xóa: cất tên xaylap368_truoc_<giờ>. Web không lên thì tự quay về.
 # Bỏ một yêu cầu đang làm dở: xóa mã trong nap-lai-yeu-cau.txt.
-$nlLog = "$Cfg\log\nap-lai.txt"; $nlXong = "$Cfg\nap-lai.da-xong"; $nlDang = "$Cfg\nap-lai.dang-lam"; $nlCon = "$Cfg\nap-lai-con-lai.txt"; $nlLoi = "$Cfg\nap-lai.so-loi"
+$nlLog = "$Cfg\log\nap-lai.txt"; $nlXong = "$Cfg\nap-lai.da-xong"; $nlDang = "$Cfg\nap-lai.dang-lam"; $nlCon = "$Cfg\nap-lai-con-lai.txt"; $nlLoi = "$Cfg\nap-lai.so-loi"; $nlSan = "$Cfg\nap-lai.da-nap-du"
 function GhiNL($m) { "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') $m" | Add-Content $nlLog -Encoding UTF8 }
 function MaYeuCau {
   $tep = "$PSScriptRoot\nap-lai-yeu-cau.txt"
@@ -24,7 +24,7 @@ function HongNL($m) {
   $n = [int]"0$(Get-Content $nlLoi -ErrorAction SilentlyContinue)" + 1
   Set-Content $nlLoi $n
   GhiNL "$m (lan hong thu $n)."
-  if ($n -ge 3) { Set-Content $nlXong $script:nlMa; Remove-Item $nlDang, $nlCon, $nlLoi -ErrorAction SilentlyContinue; GhiNL 'Hong 3 lan: dung lai, ban chay thu giu nguyen du lieu cu. Muon lam lai thi doi ma yeu cau.' }
+  if ($n -ge 3) { Set-Content $nlXong $script:nlMa; Remove-Item $nlDang, $nlCon, $nlLoi, $nlSan -ErrorAction SilentlyContinue; GhiNL 'Hong 3 lan: dung lai, ban chay thu giu nguyen du lieu cu. Muon lam lai thi doi ma yeu cau.' }
 }
 
 function NapLaiDuLieu($S) {
@@ -41,25 +41,28 @@ function NapLaiDuLieu($S) {
     if ("$(Get-Content $nlDang -ErrorAction SilentlyContinue)".Trim() -ne $script:nlMa) {
       GhiNL "Yeu cau $($script:nlMa): tao co so du lieu moi ben canh."
       if (-not (ChayNode @('dist/seed/reset-cli.js', 'tao'))) { HongNL 'Khong tao duoc co so du lieu moi'; return }
-      Remove-Item $nlLoi -ErrorAction SilentlyContinue
-      Set-Content $nlCon 'chua nap'; Set-Content $nlDang $script:nlMa
+      Remove-Item $nlLoi, $nlSan, $nlCon -ErrorAction SilentlyContinue
+      Set-Content $nlDang $script:nlMa
     }
 
     # Bản chạy thử có thể vừa lên bản mới giữa hai lượt nên lượt nào cũng cập nhật bảng dữ liệu.
     $env:DATABASE_URL = $moi
     Push-Location "$Dir\app\server"; & $npm run db:deploy 2>&1 | ForEach-Object { "$_" } | Add-Content $nlLog -Encoding UTF8; $ok = $LASTEXITCODE -eq 0; Pop-Location
     if (-not $ok) { HongNL 'Cap nhat bang du lieu cho ban moi loi'; return }
-    if (Test-Path $nlCon) {
+    # Dấu $nlSan chỉ ghi khi MỌI phần đã nạp xong. Không suy từ $nlCon: lệnh nạp xóa tệp đó khi xong bộ công ty, trong khi phía sau còn nhân sự,
+    # an toàn, camera… Đã có dấu thì không nạp lại, vì lần đổi dở có thể đã chép mật khẩu của bản cũ sang nên lệnh nạp không đăng nhập được nữa.
+    if ("$(Get-Content $nlSan -ErrorAction SilentlyContinue)".Trim() -ne $script:nlMa) {
       GhiNL 'Nap du lieu goc (toi da khoang 10 phut moi luot).'
       $env:SEED_CONG_TY_GIAY = '600'; $env:SEED_TRANG_THAI_FILE = $nlCon
       if (-not (ChayNode @('dist/seed/cli.js'))) { HongNL 'Nap du lieu goc loi'; return }
       if (Test-Path $nlCon) { GhiNL "Con lai: $(Get-Content $nlCon -ErrorAction SilentlyContinue)"; return }
+      # Công trình thật của 368 và mẫu BIM, ảnh 360: nạp lại như lúc đầu. Tệp số liệu thật chỉ nằm ở máy này.
+      $tepCt = "$Cfg\log\nhap-cong-trinh.json"
+      if (Test-Path $tepCt) { $env:NHAP_CONG_TRINH_FILE = $tepCt; if (-not (ChayNode @('dist/seed/import-projects-cli.js'))) { HongNL 'Nhap cong trinh loi'; return } }
+      if (-not (ChayNode @('dist/seed/sample-bim360-cli.js'))) { HongNL 'Nap mau BIM, anh 360 loi'; return }
+      Set-Content $nlSan $script:nlMa
       GhiNL 'Da nap du bo du lieu goc.'
     }
-    # Công trình thật của 368 và mẫu BIM, ảnh 360: nạp lại như lúc đầu. Tệp số liệu thật chỉ nằm ở máy này.
-    $tepCt = "$Cfg\log\nhap-cong-trinh.json"
-    if (Test-Path $tepCt) { $env:NHAP_CONG_TRINH_FILE = $tepCt; if (-not (ChayNode @('dist/seed/import-projects-cli.js'))) { HongNL 'Nhap cong trinh loi'; return } }
-    if (-not (ChayNode @('dist/seed/sample-bim360-cli.js'))) { GhiNL 'Nap mau BIM, anh 360 loi: van doi du lieu, nap mau sau.' }
 
     # Đổi: dừng máy chủ để không ai ghi thêm vào bản cũ, chép phần phải giữ, đổi tên, chạy lại.
     $env:DATABASE_URL = $cu
@@ -72,12 +75,15 @@ function NapLaiDuLieu($S) {
     if (-not (DangChay)) {
       GhiNL 'Web khong len voi du lieu moi, quay ve du lieu cu.'
       DungTienTrinh -GiuDuongHam; BatTrangCho
-      ChayNode @('dist/seed/reset-cli.js', 'tra-lai') | Out-Null
+      $daVe = $false
+      for ($i = 0; $i -lt 3 -and -not $daVe; $i++) { if ($i) { Start-Sleep 5 }; $daVe = ChayNode @('dist/seed/reset-cli.js', 'tra-lai') }
       ChayLai
-      Set-Content $nlXong $script:nlMa; Remove-Item $nlDang -ErrorAction SilentlyContinue
+      # Dù quay về được hay không cũng không tự làm lại yêu cầu này: phải có người xem vì sao dữ liệu mới không chạy.
+      if ($daVe) { GhiNL 'Da quay ve du lieu cu.' } else { GhiNL 'CAN XEM TAY: khong quay ve duoc du lieu cu (ban cat xaylap368_truoc_... van con trong PostgreSQL).'; Ghi 'CAN XEM TAY: nap lai du lieu goc loi va khong tu quay ve duoc, xem log nap-lai.txt.' }
+      Set-Content $nlXong $script:nlMa; Remove-Item $nlDang, $nlSan, $nlLoi -ErrorAction SilentlyContinue
       return
     }
-    Set-Content $nlXong $script:nlMa; Remove-Item $nlDang, $nlLoi -ErrorAction SilentlyContinue
+    Set-Content $nlXong $script:nlMa; Remove-Item $nlDang, $nlLoi, $nlSan -ErrorAction SilentlyContinue
     GhiNL "Xong yeu cau $($script:nlMa). Web dung $([int]((Get-Date) - $t).TotalSeconds) giay. Du lieu cu con cat trong PostgreSQL (xaylap368_truoc_...)."
     Ghi "Da nap lai du lieu goc theo yeu cau $($script:nlMa)."
   } catch { HongNL "Loi: $_"; if (-not (DangChay)) { ChayLai } } finally {

@@ -8,7 +8,7 @@ import 'reflect-metadata';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { PrismaClient } from '../generated/prisma/client.js';
+import { PrismaClient, type Prisma } from '../generated/prisma/client.js';
 import { COMPANY_PROGRESS_KEY, type CompanyProgress } from './fake-company-loader.js';
 import { carryOver, type CarryOverSummary } from './reset-carry-over.js';
 
@@ -69,7 +69,7 @@ export async function createEmpty(url: string): Promise<string> {
 }
 
 /** Lý do chưa được đổi; rỗng = được. Đếm sau khi chép, trước khi đụng tới tên. */
-export async function problems(from: PrismaClient, to: PrismaClient): Promise<string[]> {
+export async function problems(from: PrismaClient, to: Prisma.TransactionClient): Promise<string[]> {
   const out: string[] = [];
   const progress = (await to.appSetting.findUnique({ where: { key: COMPANY_PROGRESS_KEY } }))?.value as CompanyProgress | undefined;
   if (!progress?.daNap?.length) out.push('Bản mới chưa nạp bộ công ty giả lập.');
@@ -86,9 +86,10 @@ export async function swap(url: string, now = new Date()): Promise<CarryOverSumm
   const to = connect(withDatabase(url, `${name}_moi`));
   let summary: CarryOverSummary;
   try {
-    summary = await carryOver(from, to);
-    const found = await problems(from, to);
-    if (found.length) throw new Error(`Chưa đổi cơ sở dữ liệu: ${found.join(' ')}`);
+    summary = await carryOver(from, to, async (tx) => {
+      const found = await problems(from, tx);
+      if (found.length) throw new Error(`Chưa đổi cơ sở dữ liệu: ${found.join(' ')}`);
+    });
   } finally {
     await from.$disconnect();
     await to.$disconnect();

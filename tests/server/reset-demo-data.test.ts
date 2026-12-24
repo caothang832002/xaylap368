@@ -113,6 +113,11 @@ describe.skipIf(!url)('DEMO-2: đổi cơ sở dữ liệu (PostgreSQL)', () => 
     const now = await using(fresh, seedBase);
     await expect(swap(main)).rejects.toThrow(/chưa nạp bộ công ty/);
     expect(await databases()).toEqual([name, `${name}_moi`]);
+    // Chưa đổi thì bản mới phải y nguyên: lượt sau lệnh nạp còn đăng nhập được bằng mật khẩu gốc.
+    await using(fresh, async (db) => {
+      expect((await db.user.findMany({ select: { passwordHash: true } })).map((u) => u.passwordHash)).toEqual(['goc', 'goc']);
+      expect(await db.feedback.count()).toBe(0);
+    });
 
     await using(fresh, (db) => db.appSetting.create({ data: { key: COMPANY_PROGRESS_KEY, value: { daNap: ['moi'] } } }));
     const result = await swap(main, new Date('2026-12-24T01:02:03Z'));

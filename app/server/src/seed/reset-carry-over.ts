@@ -55,9 +55,19 @@ export function parentsFirst<T extends { id: string; parentId: string | null }>(
 
 const json = (v: unknown) => (v === null || v === undefined ? Prisma.DbNull : (v as Prisma.InputJsonValue));
 
-/** Chép trong MỘT giao dịch ở cơ sở dữ liệu mới; bản cũ chỉ đọc. Chạy lại không tạo trùng. */
-export async function carryOver(from: PrismaClient, target: PrismaClient): Promise<CarryOverSummary> {
-  return target.$transaction((tx) => copyAll(from, tx), { timeout: 300_000, maxWait: 30_000 });
+/**
+ * Chép trong MỘT giao dịch ở cơ sở dữ liệu mới; bản cũ chỉ đọc. Chạy lại không tạo trùng. `check` chạy trong cùng giao dịch: ném lỗi thì bản mới
+ * trở lại y như trước khi chép (không để lại mật khẩu, trạng thái tài khoản của bản cũ).
+ */
+export async function carryOver(from: PrismaClient, target: PrismaClient, check: (tx: Prisma.TransactionClient) => Promise<void> = async () => {}): Promise<CarryOverSummary> {
+  return target.$transaction(
+    async (tx) => {
+      const summary = await copyAll(from, tx);
+      await check(tx);
+      return summary;
+    },
+    { timeout: 300_000, maxWait: 30_000 },
+  );
 }
 
 async function copyAll(from: PrismaClient, to: Prisma.TransactionClient): Promise<CarryOverSummary> {
