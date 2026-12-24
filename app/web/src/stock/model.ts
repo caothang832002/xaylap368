@@ -862,7 +862,7 @@ export function ledgerPath(warehouseId: string, filter: { vatTuId: string; tu: s
 
 export type TraceSource =
   | { loai: 'PHIEU_NHAP'; phieuNhap: { id: string; soPhieu: string; ngay: string; soLuong: string; soLo: string | null; soChungTu: string | null; nhaCungCap: string | null }; donMua: { id: string; so: string; ngay: string; nhaCungCap: string | null } | null; deXuat: { id: string; so: string; ngay: string } | null }
-  | { loai: 'DIEU_CHUYEN'; phieuDieuChuyen: { id: string; soPhieu: string; ngay: string; soLuong: string; tuKhoId: string }; nguon: TraceSource[] };
+  | { loai: 'DIEU_CHUYEN'; phieuDieuChuyen: { id: string; soPhieu: string; ngay: string; soLuong: string; tuKhoId: string | null }; nguon: TraceSource[]; /** GY-0043: chuyển từ kho người xem không được xem. */ ngoaiPhamVi?: boolean };
 export interface TraceReport {
   phieuId: string;
   soPhieu: string;

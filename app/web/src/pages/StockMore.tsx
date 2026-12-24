@@ -600,6 +600,10 @@ function TraceList({ sources, projectId, canSeeOrder }: { sources: TraceSource[]
               </>
             )}
           </li>
+        ) : s.ngoaiPhamVi ? (
+          <li key={s.phieuDieuChuyen.id}>
+            Điều chuyển {s.phieuDieuChuyen.soPhieu} ngày {formatDate(s.phieuDieuChuyen.ngay)}, {formatQuantity(s.phieuDieuChuyen.soLuong)} từ kho khác (kho công ty hoặc kho của dự án khác). Phiếu nhập, đơn mua, đề xuất ở kho đi chỉ người xem được kho đó mới truy tiếp.
+          </li>
         ) : (
           <li key={s.phieuDieuChuyen.id}>
             Điều chuyển <a href={href(`phieu-kho/${s.phieuDieuChuyen.id}`)}>{s.phieuDieuChuyen.soPhieu}</a> ngày {formatDate(s.phieuDieuChuyen.ngay)}, {formatQuantity(s.phieuDieuChuyen.soLuong)} từ kho khác:

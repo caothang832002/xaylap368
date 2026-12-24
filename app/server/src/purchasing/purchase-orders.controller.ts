@@ -322,7 +322,35 @@ export class PurchaseOrdersController {
         nguon: await this.sources(scoped, t.voucher.warehouseId, materialId, lot, t.voucher.postedAt ?? before, depth - 1),
       });
     }
+    result.push(...(await this.foreignTransfers(scoped, warehouseId, materialId, before, new Set(transfers.map((t) => t.voucher.id)))));
     return result;
+  }
+
+  /**
+   * GY-0043: phiếu điều chuyển từ kho người xem không được xem (kho công ty có projectId null, kho của dự án khác) bị lớp lọc phạm vi
+   * loại đi, nên trước đây truy vết vật tư chuyển từ kho tổng về công trình báo "không tìm thấy phiếu nhập nguồn". Nay lấy bút toán
+   * nhập của chính kho này (người xem đã thấy trên Sổ kho) và chỉ đọc số phiếu, ngày, số lượng của phiếu điều chuyển — giống Sổ kho
+   * (src/stock/warehouses.controller.ts). Không lần tiếp vào kho đi, không trả kho đi, giá, đơn mua: không mở rộng phạm vi xem.
+   */
+  private async foreignTransfers(scoped: ScopedPrisma, warehouseId: string, materialId: string, before: Date, seen: Set<string>): Promise<unknown[]> {
+    const entries = await scoped.stockEntry.findMany({
+      where: { warehouseId, materialId, quantity: { gt: 0 }, createdAt: { lte: before } },
+      select: { voucherId: true, quantity: true },
+      orderBy: { seq: 'desc' },
+      take: TRACE_LIMIT * 5,
+    });
+    const ids = [...new Set(entries.map((e) => e.voucherId))].filter((id) => !seen.has(id));
+    if (!ids.length) return [];
+    const vouchers = await this.prisma.stockVoucher.findMany({
+      where: { id: { in: ids }, kind: 'DIEU_CHUYEN', toWarehouseId: warehouseId, status: 'DA_GHI_SO' },
+      select: { id: true, number: true, date: true, postedAt: true },
+      orderBy: { postedAt: 'desc' },
+      take: TRACE_LIMIT,
+    });
+    return vouchers.map((v) => {
+      const quantity = entries.filter((e) => e.voucherId === v.id).reduce((sum, e) => sum + scaled(e.quantity), 0n);
+      return { loai: 'DIEU_CHUYEN', ngoaiPhamVi: true, phieuDieuChuyen: { id: v.id, soPhieu: v.number, ngay: v.date, soLuong: formatQuantity(quantity), tuKhoId: null }, nguon: [] };
+    });
   }
 
   /** Phiếu nhập → dòng đơn mua → đơn mua → dòng đề xuất → đề xuất. */

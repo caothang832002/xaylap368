@@ -453,6 +453,26 @@ describe('M9-7: màn hình', () => {
     expect(within(again).queryByRole('link', { name: 'DM-0001' })).toBeNull();
   });
 
+  it('GY-0043 — truy vết: vật tư chuyển từ kho công ty (ngoài phạm vi xem) hiện số phiếu điều chuyển, không có đường dẫn, nói rõ vì sao không truy tiếp', async () => {
+    const trace: TraceReport = {
+      phieuId: 'px2', soPhieu: 'PX-KCT-01-0002', loai: 'PHIEU_XUAT', phieuXuatGoc: null,
+      dong: [
+        {
+          dongId: 'd1', vatTuId: 'thep', maVatTu: 'THEP-D16', tenVatTu: 'Thép D16 giả lập', soLuong: '19.6440', soLo: null,
+          nguon: [{ loai: 'DIEU_CHUYEN', ngoaiPhamVi: true, phieuDieuChuyen: { id: 'dc9', soPhieu: 'DC-KTY-01-0003', ngay: '2026-12-05T00:00:00.000Z', soLuong: '30.0000', tuKhoId: null }, nguon: [] }],
+        },
+      ],
+    };
+    mockServer({ '/api/toi': KEEPER, '/api/phieu-kho/px2/truy-vet': trace });
+    render(<VoucherTrace v={ISSUE_POSTED} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Truy vết về đơn mua, đề xuất' }));
+    const steel = await screen.findByRole('group', { name: 'Nguồn của Thép D16 giả lập' });
+    expect(steel).toHaveTextContent('Điều chuyển DC-KTY-01-0003');
+    expect(steel).toHaveTextContent('từ kho khác (kho công ty hoặc kho của dự án khác)');
+    expect(steel).not.toHaveTextContent('Không tìm thấy phiếu nhập nguồn');
+    expect(within(steel).queryByRole('link')).toBeNull();
+  });
+
   it('bài kiểm thử 6 — bảng vật tư cấp hộ của hợp đồng giao thầu: đã khấu trừ ở kỳ nào, còn chưa khấu trừ; thủ kho không thấy mục này', async () => {
     const supplied: SuppliedReport = {
       phieu: [
