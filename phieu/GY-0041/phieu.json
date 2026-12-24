@@ -4,14 +4,14 @@
   "loai": "LOI",
   "tieuDe": "Không có thông báo về",
   "noiDung": "Lúc duyệt xong hết rồi\r\nNhưng ko có thông báo về đt hay máy tính\r\nko có tin nhắn thông báo về thì ng lập đơn ko biết đc",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "DA_DONG",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": "0642798",
   "soLanMoLai": 1,
   "lyDoMoLai": "Chưa thấy thông báo \nHay em chưa biết chỗ kiểm tra nhỉ\nanh kiểm tra lại giúp em nhé",
-  "haiLong": null,
+  "haiLong": 5,
   "nguoiGui": {
     "hoTen": "Pháp chế giả lập",
     "vaiTro": [
