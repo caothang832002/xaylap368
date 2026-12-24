@@ -100,7 +100,7 @@ export function ApprovalInboxPage() {
                 rows={b.muc}
                 rowKey={(m) => m.id}
                 rowTone={(m) => (m.soGioCho >= LONG_WAIT_HOURS ? 'cho' : undefined)}
-                empty={{ title: 'Không có chứng từ nào chờ bạn duyệt.', hint: 'Đơn mua, kỳ thanh toán, thay đổi hợp đồng, dự toán… trình tới cấp của bạn (hoặc người bạn được ủy quyền duyệt thay) sẽ hiện ở đây.' }}
+                empty={{ title: 'Không có chứng từ nào chờ bạn duyệt.', hint: 'Đơn mua, kỳ thanh toán, thay đổi hợp đồng, dự toán… trình tới cấp của bạn (hoặc người bạn được ủy quyền duyệt thay) sẽ hiện ở đây. Nhật ký thi công chờ xác nhận nằm ở “Việc của tôi” và mục Nhật ký của dự án.' }}
               />
               <p className="ui-chu-phu">Bấm "Mở" để sang trang chứng từ và duyệt, trả lại ở đó. Ủy quyền duyệt là ủy quyền nội bộ trong phần mềm, không thay giấy ủy quyền pháp lý.</p>
             </>

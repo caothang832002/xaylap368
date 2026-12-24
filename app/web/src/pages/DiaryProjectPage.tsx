@@ -80,6 +80,36 @@ export function DiaryProjectPage({ projectId, tab: requestedTab, queue = diaryQu
   );
 }
 
+// ---------------------------------------------------------------- GY-0044: nhật ký chờ tôi xác nhận
+
+/**
+ * GY-0044 (phiếu góp ý 24/12): chỉ huy trưởng mở "Chờ tôi duyệt" và thẻ "Của tôi" của Nhật ký đều không thấy nhật ký kỹ thuật vừa gửi,
+ * phải vào Lịch mới thấy. "Chờ tôi duyệt" chỉ gom chứng từ theo bảng hạn mức; xác nhận nhật ký là việc riêng (cũng có ở "Việc của tôi").
+ * Danh sách là nhật ký Chờ xác nhận của dự án do người khác lập; ai được xác nhận với tư cách gì vẫn do máy chủ kiểm khi bấm Xác nhận.
+ */
+function WaitingForConfirm({ projectId, myId }: { projectId: string; myId: string }) {
+  const waiting = useLoad(() => api.get<DiaryRow[]>(`/du-an/${projectId}/nhat-ky?trangThai=CHO_XAC_NHAN`), [projectId]);
+  const rows = (waiting.data ?? []).filter((r) => r.authorId !== myId);
+  if (!waiting.data || rows.length === 0) return null;
+  return (
+    <>
+      <h2>Nhật ký chờ xác nhận</h2>
+      <ul className="ui-ds-the" aria-label="Nhật ký chờ xác nhận">
+        {rows.map((r) => (
+          <li key={r.id} className="ui-the">
+            <a href={href(`nhat-ky/${r.id}`)}>
+              {formatDate(r.date)} · {label(r.shiftCode ?? r.shift)}
+            </a>{' '}
+            <Badge code={r.status} />
+            {r.nguoiLap && <span className="ui-chu-phu ui-chu-nho"> · {r.nguoiLap} lập</span>}
+          </li>
+        ))}
+      </ul>
+      <p className="ui-chu-phu ui-chu-nho">Bấm vào nhật ký để xem và Xác nhận hoặc Từ chối. Nhật ký chờ xác nhận cũng có ở "Việc của tôi"; mục "Chờ tôi duyệt" chỉ gom chứng từ duyệt theo hạn mức (đơn mua, kỳ thanh toán…).</p>
+    </>
+  );
+}
+
 // ---------------------------------------------------------------- Của tôi: nháp trong máy, trạng thái đồng bộ
 
 const DRAFT_STATUS: Record<DiaryDraft['trangThai'], [string, Tone]> = {
@@ -110,6 +140,8 @@ export function MyDiaries({ projectId, queue, canWrite = true }: { projectId: st
   // GD-25b (góp ý GY-0003): người không có quyền lập nhật ký (kế toán, giám đốc…) không thấy nút "Lập nhật ký hôm nay", nên lời nhắc
   // không bảo bấm nút đó mà chỉ sang thẻ Lịch, nơi xem nhật ký mọi người đã gửi.
   const mayWrite = usePermission('NHAT_KY_LAP', projectId);
+  // GY-0044: người xác nhận nhật ký (chỉ huy trưởng) không lập nhật ký; thẻ này hiện nhật ký người khác gửi đang chờ xác nhận.
+  const mayConfirm = usePermission('NHAT_KY_XAC_NHAN', projectId);
   const [lastSync, setLastSync] = useState<string | null>(null);
 
   const report = (outcomes: SyncOutcome[]) => {
@@ -242,10 +274,23 @@ export function MyDiaries({ projectId, queue, canWrite = true }: { projectId: st
         </>
       )}
 
+      {mayConfirm && ownerId && <WaitingForConfirm projectId={projectId} myId={ownerId} />}
+
       <h2>Nhật ký tôi đã lập</h2>
       <Status state={mine}>
         {(rows) =>
-          rows.length === 0 && !canWrite ? (
+          rows.length === 0 && !canWrite && mayConfirm ? (
+            // GY-0044: người xác nhận không bị báo "chỉ xem" — họ xác nhận nhật ký ở phần trên hoặc thẻ Lịch.
+            <EmptyState
+              title="Bạn không lập nhật ký ở dự án này."
+              hint="Nhật ký do kỹ thuật hiện trường lập; nhật ký đang chờ bạn xác nhận nằm ở phần trên. Mở thẻ Lịch để xem nhật ký các ngày."
+              action={
+                <ButtonLink href={href(`du-an/${projectId}/nhat-ky/lich`)} variant="phu">
+                  Xem lịch nhật ký
+                </ButtonLink>
+              }
+            />
+          ) : rows.length === 0 && !canWrite ? (
             // GY-0003: người chỉ xem (ví dụ kế toán trưởng) không có nút lập — chỉ sang thẻ Lịch thay vì bảo bấm nút không có.
             <EmptyState
               title="Tài khoản của bạn chỉ xem nhật ký ở dự án này."
