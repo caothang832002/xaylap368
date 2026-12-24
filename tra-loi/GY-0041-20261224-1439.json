@@ -1,0 +1,8 @@
+{
+  "ma": "GY-0041",
+  "maTraLoi": "GY-0041-20261224-1439",
+  "noiDung": "Anh đã xem ảnh các em gửi. Các em xem đúng chỗ rồi: bấm chuông (góc trên bên phải) là vào trang \"Nhắc hạn\", khung \"Thông báo mới\", thông báo mới nhất nằm trên cùng.\n\nLý do chưa thấy: đơn mua DM-0012 trong ảnh được duyệt xong cả 4 cấp trong ngày 23/12, trước lúc bản sửa được đưa lên demo (tối 23/12). Phần mềm chỉ gửi thông báo cho các lần duyệt xảy ra sau khi có bản sửa, không gửi bù cho đơn đã duyệt từ trước. Vì vậy DM-0012 không có thông báo, đây không phải lỗi mới.\n\nCác em thử lại với một đơn mới giúp anh:\n1. Bấm Ctrl+F5 để tải lại trang.\n2. Đăng nhập tài khoản người lập (ví dụ Hoàng Văn Huy), vào dự án GLC-NA-01, \"Vật tư, kho\", thẻ \"Đơn mua\", lập một đơn mới rồi bấm trình duyệt.\n3. Lần lượt đăng nhập các tài khoản duyệt và duyệt đủ các cấp (hoặc trả lại ở một cấp bất kỳ).\n4. Đăng nhập lại tài khoản người lập, bấm chuông. Trên cùng khung \"Thông báo mới\" có dòng loại \"Kết quả duyệt\", ví dụ \"Đơn mua — …: đã duyệt xong mọi cấp.\" (nếu bị trả lại thì có kèm lý do).\n\nLưu ý: người vừa bấm duyệt cấp cuối không nhận thông báo này, chỉ người lập và người trình nhận. Thông báo hiện chỉ có trong phần mềm, chưa gửi Zalo hay email (khung Zalo, email trong ảnh đang ghi \"Máy chủ chưa cấu hình kênh này\").\n\nNếu làm đủ các bước trên mà vẫn không có dòng \"Kết quả duyệt\", các em bấm \"Chưa ổn\" và ghi mã đơn mới giúp anh, anh sẽ kiểm tra tiếp.",
+  "noiBo": false,
+  "trangThai": "CHO_XAC_NHAN",
+  "phienBanSua": "0642798"
+}
