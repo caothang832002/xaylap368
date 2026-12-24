@@ -1,0 +1,8 @@
+{
+  "ma": "GY-0042",
+  "maTraLoi": "GY-0042-20261224-1737",
+  "noiBo": false,
+  "trangThai": "CHO_XAC_NHAN",
+  "phienBanSua": "96f59d1",
+  "noiDung": "Anh báo lại: phần thiếu người duyệt anh ghi nhận sáng nay đã được bổ sung vào dữ liệu giả lập. Bản demo cập nhật trong khoảng 30 phút, chỉ THÊM tài khoản và vai trò, không xóa hay đổi dữ liệu các em đã làm, không đổi bảng hạn mức.\n\nTài khoản mới (mật khẩu như các tài khoản giả lập khác):\n- bdh.cum1.gialap: Ban điều hành khu vực của 5 dự án Nghệ An (GLC-NA-01 đến GLC-NA-05).\n- bdh.cum3.gialap, bdh.cum4.gialap: Ban điều hành khu vực của cụm 3, cụm 4.\n- pgd.khuvuc2.gialap: Phó giám đốc khu vực của cụm 2 đến cụm 4 (Nghệ An vẫn là pgd.khuvuc.gialap).\nCác em không cần nhờ quản trị gán vai trò như cách làm tạm anh gửi trước nữa.\n\nCách thử lại bài 3 bước 2 (duyệt đề xuất vật tư ở GLC-NA-04):\n1. Bấm Ctrl+F5 để tải lại trang, đăng nhập bdh.cum1.gialap.\n2. Vào dự án GLC-NA-04, mục \"Vật tư kho\", thẻ \"Đề xuất\", mở đề xuất đang chờ duyệt (hoặc vào \"Chờ tôi duyệt\").\n3. Mở \"Duyệt theo số lượng từng dòng\", sửa số lượng (ví dụ 40 thành 20), bấm \"Duyệt theo số đã ghi\".\n\nAi duyệt theo bảng hạn mức mẫu 368 đang dùng trên demo (dự án Nghệ An):\n- Đề xuất vật tư: bdh.cum1.gialap.\n- Đơn mua trên 10 triệu đến dưới 20 triệu: bdh.cum1.gialap.\n- Đơn mua từ 20 triệu và hóa đơn nhà cung cấp (Duyệt trả): lần lượt bdh.cum1.gialap → tonghop.tp.gialap (Phòng Tổng hợp) → cùng lúc pgd.khuvuc.gialap và ktt.cty.gialap → pgd.thuongtruc.gialap.\nKhung \"Luồng duyệt\" trên mỗi chứng từ luôn ghi đang chờ ai, các em xem ở đó trước khi đổi tài khoản.\n\nCác em thử xong bấm xác nhận giúp anh nhé."
+}
