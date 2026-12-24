@@ -140,7 +140,7 @@ export const PROJECT_UNIT_PREFIXES = [
 ] as const;
 
 /** Tiền tố các phần nạp từ đợt GL-8 trở đi (luôn nối sau cùng). Thêm đợt mới thì thêm tiền tố vào đây. */
-export const LATE_UNIT_PREFIXES = ['mua-hang:', 'anh:', 'cong-truong:', 'van-phong:', 'tai-chinh:', 'cong-tac:' /* GD-22a */, 'camera:' /* GD-22d */, 'ho-so-ky-thuat:' /* GD-22b */, 'nang-luc:' /* GD-22c */, 'bo-sung-gd25b:' /* GD-25b */, 'bo-sung-gy0023:' /* GY-0023c */, 'bo-sung-gy0040c:' /* GY-0040c */] as const;
+export const LATE_UNIT_PREFIXES = ['mua-hang:', 'anh:', 'cong-truong:', 'van-phong:', 'tai-chinh:', 'cong-tac:' /* GD-22a */, 'camera:' /* GD-22d */, 'ho-so-ky-thuat:' /* GD-22b */, 'nang-luc:' /* GD-22c */, 'bo-sung-gd25b:' /* GD-25b */, 'bo-sung-gy0023:' /* GY-0023c */, 'bo-sung-gy0040c:' /* GY-0040c */, 'bo-sung-gy0042:' /* GY-0042 */] as const;
 
 /**
  * Các phần nạp từ đợt GL-8 trở đi. Bài kiểm thử dùng hàm này thay cho danh sách viết cứng, để thêm đợt dữ liệu mới không phải sửa lại
@@ -149,6 +149,13 @@ export const LATE_UNIT_PREFIXES = ['mua-hang:', 'anh:', 'cong-truong:', 'van-pho
 export function lateUnits(units: readonly string[]): string[] {
   return units.filter((u) => LATE_UNIT_PREFIXES.some((x) => u.startsWith(x)));
 }
+
+/**
+ * GY-0042 (phiếu góp ý 24/12): phần nạp bù tài khoản Ban điều hành khu vực giả lập thêm vào tệp cho các cụm còn thiếu (NA, cụm 3, cụm 4).
+ * Máy chạy thử đã nạp xong mọi phần thì không còn phần GL-8 nào chạy để bổ sung tài khoản; phần này là phần mới nên lượt nạp kế tiếp
+ * chạy nó, và bước bổ sung tài khoản trước phần GL-8 đầu tiên tạo tài khoản, gán vai trò theo dự án còn thiếu (chỉ thêm, không trùng).
+ */
+export const GY0042_UNIT = 'bo-sung-gy0042:cong-ty';
 
 /** GY-0023c: phần nạp bù hồ sơ mẫu (một phần cho mọi dự án có phần tiền). */
 export const GY0023_UNIT = 'bo-sung-gy0023:cong-ty';
@@ -209,6 +216,8 @@ export function companyUnits(data: Json): string[] {
     ...moneyProjects(data).map((p: Json) => `ho-so-ky-thuat:${p.ma}`),
     // GY-0023c: hồ sơ mẫu cho dự án tạo trước khi có thư mục hồ sơ (phần anh: đã nạp nhưng bỏ qua hồ sơ). Dự án đủ hồ sơ thì không làm gì.
     ...(moneyProjects(data).length > 0 ? [GY0023_UNIT] : []),
+    // GY-0042: tài khoản Ban điều hành khu vực cho cụm còn thiếu (trước GY-0040c để phần đó tìm được người duyệt cấp 1 theo bảng mẫu 368).
+    GY0042_UNIT,
     // GY-0040c: ghi giai đoạn cho dự án còn trống; thêm đề xuất vật tư, hóa đơn chờ xử lý để thử tiếp (fake-company-gy0040c.ts).
     GY0040C_UNIT,
     // GD-25b: tài khoản ngoài thêm vào tệp sau khi máy đã nạp dự án, yêu cầu báo giá đang nhận cho nhà cung cấp (fake-company-gd25b.ts).
@@ -459,6 +468,8 @@ class CompanyContext {
     else if (unit === GY0023_UNIT) return this.projectDocs();
     else if (unit === GD25B_UNIT) return this.gd25bTopUp();
     else if (unit === GY0040C_UNIT) return this.gy0040cTopUp();
+    // GY-0042: việc thật (tạo tài khoản còn thiếu, gán vai trò theo dự án) đã làm ở bước bổ sung tài khoản ngay trên, trước phần GL-8 đầu tiên.
+    else if (unit === GY0042_UNIT) return 'XONG';
     else if (unit.startsWith('tai-chinh:')) return this.finance(unit.slice('tai-chinh:'.length));
     else if (unit.startsWith('camera:')) return this.projectCamera(unit.slice('camera:'.length));
     else if (unit.startsWith('ho-so-ky-thuat:')) return this.techDocs(unit.slice('ho-so-ky-thuat:'.length));

@@ -201,6 +201,17 @@
     {"tenDangNhap":"pgd.thuongtruc.gialap","hoTen":"Ngô Thị Linh","maNhanVien":"GLC-NV-003","vaiTro":"PHO_GIAM_DOC_THUONG_TRUC","toanCongTy":true,"duAn":[]},
     {"tenDangNhap":"pgd.khuvuc.gialap","hoTen":"Đặng Tiến Khánh","maNhanVien":"GLC-NV-004","vaiTro":"PHO_GIAM_DOC_KHU_VUC","toanCongTy":false,"duAn":["GLC-NA-01","GLC-NA-02","GLC-NA-03","GLC-NA-04","GLC-NA-05"]},
     {"tenDangNhap":"bdh.khuvuc.gialap","hoTen":"Dương Trọng Tùng","maNhanVien":"GLC-NV-009","vaiTro":"BAN_DIEU_HANH_KV","toanCongTy":false,"duAn":["GLC-HT-01","GLC-HT-02","GLC-QB-01","GLC-QT-01"]},
+    {"tenDangNhap":"bdh.cum1.gialap","hoTen":"Đặng Công Việt","maNhanVien":"GLC-NV-008","vaiTro":"BAN_DIEU_HANH_KV","toanCongTy":false,"duAn":["GLC-NA-01","GLC-NA-02","GLC-NA-03","GLC-NA-04","GLC-NA-05"]},
+    {"tenDangNhap":"bdh.cum3.gialap","hoTen":"Đinh Minh Sơn","maNhanVien":"GLC-NV-010","vaiTro":"BAN_DIEU_HANH_KV","toanCongTy":false,"duAn":["GLC-TH-01","GLC-TH-02","GLC-NB-01","GLC-HN-01","GLC-HP-01","GLC-QN-01","GLC-BG-01"]},
+    {"tenDangNhap":"bdh.cum4.gialap","hoTen":"Hồ Kim Vân","maNhanVien":"GLC-NV-013","vaiTro":"BAN_DIEU_HANH_KV","toanCongTy":false,"duAn":["GLC-LC-01","GLC-SL-01","GLC-DB-01","GLC-DL-01"]},
+    {
+      "tenDangNhap": "pgd.khuvuc2.gialap",
+      "hoTen": "Nguyễn Đình Quý",
+      "maNhanVien": "GLC-NV-014",
+      "vaiTro": "PHO_GIAM_DOC_KHU_VUC",
+      "toanCongTy": false,
+      "duAn": ["GLC-HT-01","GLC-HT-02","GLC-QB-01","GLC-QT-01","GLC-TH-01","GLC-TH-02","GLC-NB-01","GLC-HN-01","GLC-HP-01","GLC-QN-01","GLC-BG-01","GLC-LC-01","GLC-SL-01","GLC-DB-01","GLC-DL-01"]
+    },
     {"tenDangNhap":"tonghop.tp.gialap","hoTen":"Lương Minh Lan","maNhanVien":"GLC-NV-005","vaiTro":"PHONG_TONG_HOP","toanCongTy":true,"duAn":[]},
     {"tenDangNhap":"gdda.cum1.gialap","hoTen":"Lý Ngọc Tài","maNhanVien":"GLC-NV-031","vaiTro":"GIAM_DOC_DU_AN","toanCongTy":false,"duAn":["GLC-NA-01","GLC-NA-02","GLC-NA-03","GLC-NA-04","GLC-NA-05"]},
     {"tenDangNhap":"gdda.cum2.gialap","hoTen":"Bùi Đức Bình","maNhanVien":"GLC-NV-032","vaiTro":"GIAM_DOC_DU_AN","toanCongTy":false,"duAn":["GLC-HT-01","GLC-HT-02","GLC-QB-01","GLC-QT-01"]},

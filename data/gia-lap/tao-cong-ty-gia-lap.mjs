@@ -348,6 +348,14 @@ export function taoCongTy(hatGiong = HAT_GIONG_MAC_DINH) {
   tk('pgd.thuongtruc', tim('Phó tổng giám đốc phụ trách kinh tế – kế hoạch'), 'PHO_GIAM_DOC_THUONG_TRUC', { toanCongTy: true });
   tk('pgd.khuvuc', tim('Phó tổng giám đốc phụ trách thiết bị – vật tư'), 'PHO_GIAM_DOC_KHU_VUC', { duAn: cum[0] });
   tk('bdh.khuvuc', tim('Kỹ sư dự toán'), 'BAN_DIEU_HANH_KV', { duAn: cum[1] });
+  // GY-0042 (phiếu góp ý 24/12): bảng hạn mức của bộ cấu hình mẫu 368 cần Ban điều hành khu vực theo dự án ở cấp 1 (đề xuất vật tư, hóa
+  // đơn nhà cung cấp, đơn mua trên 10 triệu), nên mỗi cụm dự án phải có một người giữ vai trò này. Chỉ thêm người cho cụm còn thiếu
+  // (cụm 2 đã có bdh.khuvuc), không đổi quyền của vai trò; nhân viên lấy từ người văn phòng chưa có tài khoản.
+  tk('bdh.cum1', tim('Kỹ sư kế hoạch', 1), 'BAN_DIEU_HANH_KV', { duAn: cum[0] });
+  tk('bdh.cum3', tim('Kỹ sư trắc địa'), 'BAN_DIEU_HANH_KV', { duAn: cum[2] });
+  tk('bdh.cum4', tim('Chuyên viên hợp đồng', 1), 'BAN_DIEU_HANH_KV', { duAn: cum[3] });
+  // GY-0042 (rà cụm khác cùng lỗi): nhánh "PGĐ khu vực" của đơn mua trên 20 triệu cũng tính theo dự án, mà pgd.khuvuc chỉ giữ cụm 1.
+  tk('pgd.khuvuc2', tim('Chuyên viên thanh toán'), 'PHO_GIAM_DOC_KHU_VUC', { duAn: [...cum[1], ...cum[2], ...cum[3]] });
   tk('tonghop.tp', tim('Trưởng phòng kế hoạch – kỹ thuật'), 'PHONG_TONG_HOP', { toanCongTy: true });
   gdda.forEach((nv, i) => tk(`gdda.cum${i + 1}`, nv, 'GIAM_DOC_DU_AN', { duAn: nv.duAn }));
   const daCoTk = new Set();
@@ -482,7 +490,7 @@ export function taoCongTy(hatGiong = HAT_GIONG_MAC_DINH) {
   }
 
   // KT-VT-6 (issue #53): tài khoản GIẢ kiêm nhiệm — mỗi người giữ vai trò khác nhau ở các dự án khác nhau, để bộ kiểm thử
-  // Playwright thử menu, việc làm nhanh và trang Hôm nay theo đúng dự án đang chọn. Để riêng khỏi `nguoiDung` (60 tài khoản,
+  // Playwright thử menu, việc làm nhanh và trang Hôm nay theo đúng dự án đang chọn. Để riêng khỏi `nguoiDung` (64 tài khoản,
   // mỗi người một vai trò) để không đổi người làm các bước nạp dữ liệu khác. Không dùng bộ sinh số ngẫu nhiên: thêm phần này
   // không làm lệch phần còn lại của tệp. Không có mã nhân viên (không gắn hồ sơ nhân sự).
   const kiemNhiem = [

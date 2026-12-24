@@ -1,5 +1,5 @@
 // Danh sách tài khoản giả lập dùng cho bộ kiểm thử vai trò (docs/60 mục 15.15).
-// Nguồn: data/gia-lap/cong-ty-gia-lap.json — 60 tài khoản GIẢ, đủ 27 vai trò. Tệp này KHÔNG chứa mật khẩu:
+// Nguồn: data/gia-lap/cong-ty-gia-lap.json — 64 tài khoản GIẢ, đủ 27 vai trò. Tệp này KHÔNG chứa mật khẩu:
 // mật khẩu chỉ lấy từ biến môi trường E2E_MAT_KHAU (xem lib/phien.ts).
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
