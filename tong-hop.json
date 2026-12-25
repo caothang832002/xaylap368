@@ -1,6 +1,6 @@
 {
-  "xuatLuc": "2026-12-25T09:11:04.049Z",
-  "soPhieu": 20,
+  "xuatLuc": "2026-12-25T09:26:04.007Z",
+  "soPhieu": 18,
   "canTraLoi": [],
   "phieu": [
     {
@@ -26,18 +26,6 @@
       "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "Dánh sách các cột ô chức năng nhiều quá, ko ko gọn, ko thuận tiện để sử dụng"
-    },
-    {
-      "ma": "GY-0027",
-      "trangThai": "DA_DONG",
-      "loai": "LOI",
-      "tieuDe": "Bài 7- Bài thử luồng duyệt của 368"
-    },
-    {
-      "ma": "GY-0031",
-      "trangThai": "DA_DONG",
-      "loai": "LOI",
-      "tieuDe": "Bài 8. Ảnh 360: so cùng một điểm và ghim lỗi- mục cuối"
     },
     {
       "ma": "GY-0032",
