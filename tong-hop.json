@@ -1,6 +1,6 @@
 {
-  "xuatLuc": "2026-12-25T09:56:04.403Z",
-  "soPhieu": 18,
+  "xuatLuc": "2026-12-25T10:11:04.489Z",
+  "soPhieu": 16,
   "canTraLoi": [],
   "phieu": [
     {
@@ -14,18 +14,6 @@
       "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "Một số lỗi khi giao việc"
-    },
-    {
-      "ma": "GY-0020",
-      "trangThai": "DA_DONG",
-      "loai": "LOI",
-      "tieuDe": "Lỗi 9h"
-    },
-    {
-      "ma": "GY-0025",
-      "trangThai": "DA_DONG",
-      "loai": "LOI",
-      "tieuDe": "Dánh sách các cột ô chức năng nhiều quá, ko ko gọn, ko thuận tiện để sử dụng"
     },
     {
       "ma": "GY-0032",
