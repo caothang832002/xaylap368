@@ -1,6 +1,6 @@
 {
-  "xuatLuc": "2026-12-25T01:41:04.212Z",
-  "soPhieu": 27,
+  "xuatLuc": "2026-12-25T01:56:03.727Z",
+  "soPhieu": 25,
   "canTraLoi": [],
   "phieu": [
     {
@@ -14,18 +14,6 @@
       "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "Một số lỗi khi giao việc"
-    },
-    {
-      "ma": "GY-0008",
-      "trangThai": "DA_DONG",
-      "loai": "LOI",
-      "tieuDe": "8b. Lỗi - Ko ổn định ( mic ko ổn định, lúc nhận được lúc ko )"
-    },
-    {
-      "ma": "GY-0016",
-      "trangThai": "DA_DONG",
-      "loai": "LOI",
-      "tieuDe": "xác nhận góp ý chưa ổn không được"
     },
     {
       "ma": "GY-0020",
