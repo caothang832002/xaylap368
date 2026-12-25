@@ -1,6 +1,6 @@
 {
-  "xuatLuc": "2026-12-25T06:56:04.916Z",
-  "soPhieu": 24,
+  "xuatLuc": "2026-12-25T07:11:04.394Z",
+  "soPhieu": 22,
   "canTraLoi": [],
   "phieu": [
     {
@@ -22,22 +22,10 @@
       "tieuDe": "Lỗi 9h"
     },
     {
-      "ma": "GY-0023",
-      "trangThai": "DA_DONG",
-      "loai": "LOI",
-      "tieuDe": "Bài 9. Tem vị trí (mã QR)- mục 2, mục 3 lỗi"
-    },
-    {
       "ma": "GY-0025",
       "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "Dánh sách các cột ô chức năng nhiều quá, ko ko gọn, ko thuận tiện để sử dụng"
-    },
-    {
-      "ma": "GY-0026",
-      "trangThai": "DA_DONG",
-      "loai": "LOI",
-      "tieuDe": "Bài 7. Mô hình BIM- mục 2 lỗi"
     },
     {
       "ma": "GY-0027",
