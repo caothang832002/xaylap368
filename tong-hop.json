@@ -1,6 +1,6 @@
 {
-  "xuatLuc": "2026-12-25T07:56:04.214Z",
-  "soPhieu": 22,
+  "xuatLuc": "2026-12-25T08:11:04.234Z",
+  "soPhieu": 21,
   "canTraLoi": [],
   "phieu": [
     {
@@ -38,12 +38,6 @@
       "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "Bài 8. Ảnh 360: so cùng một điểm và ghim lỗ- mục  3"
-    },
-    {
-      "ma": "GY-0030",
-      "trangThai": "DA_DONG",
-      "loai": "LOI",
-      "tieuDe": "nút Hỏi trợ lý (trợ lý AI)"
     },
     {
       "ma": "GY-0031",
