@@ -1,6 +1,6 @@
 {
-  "xuatLuc": "2026-12-26T01:41:03.431Z",
-  "soPhieu": 16,
+  "xuatLuc": "2026-12-26T01:56:03.599Z",
+  "soPhieu": 15,
   "canTraLoi": [],
   "phieu": [
     {
@@ -14,12 +14,6 @@
       "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "Một số lỗi khi giao việc"
-    },
-    {
-      "ma": "GY-0032",
-      "trangThai": "DA_DONG",
-      "loai": "LOI",
-      "tieuDe": "Bài 13. Phiếu chuyển giao tài liệu cho bên ngoài- mục 1"
     },
     {
       "ma": "GY-0033",
