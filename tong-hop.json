@@ -1,6 +1,6 @@
 {
-  "xuatLuc": "2026-12-26T03:41:04.943Z",
-  "soPhieu": 13,
+  "xuatLuc": "2026-12-26T03:56:05.356Z",
+  "soPhieu": 12,
   "canTraLoi": [],
   "phieu": [
     {
@@ -26,12 +26,6 @@
       "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "Bài 10. Báo cáo tuần nhanh trên điện thoại"
-    },
-    {
-      "ma": "GY-0037",
-      "trangThai": "DA_DONG",
-      "loai": "LOI",
-      "tieuDe": "Bài 13. Phiếu chuyển giao tài liệu cho bên ngoài - mục 2"
     },
     {
       "ma": "GY-0038",
