@@ -1,6 +1,6 @@
 {
-  "xuatLuc": "2026-12-26T02:26:03.734Z",
-  "soPhieu": 14,
+  "xuatLuc": "2026-12-26T02:41:03.501Z",
+  "soPhieu": 13,
   "canTraLoi": [],
   "phieu": [
     {
@@ -20,12 +20,6 @@
       "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "Bài 14. Bản vẽ: bốn trạng thái và so sánh chồng lớp"
-    },
-    {
-      "ma": "GY-0035",
-      "trangThai": "DA_DONG",
-      "loai": "LOI",
-      "tieuDe": "Bài 16. Sổ theo dõi nội bộ tự thiết kế- mục 1"
     },
     {
       "ma": "GY-0036",
