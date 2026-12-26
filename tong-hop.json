@@ -1,6 +1,6 @@
 {
-  "xuatLuc": "2026-12-26T04:11:09.021Z",
-  "soPhieu": 12,
+  "xuatLuc": "2026-12-26T04:26:06.007Z",
+  "soPhieu": 11,
   "canTraLoi": [],
   "phieu": [
     {
@@ -14,12 +14,6 @@
       "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "Một số lỗi khi giao việc"
-    },
-    {
-      "ma": "GY-0033",
-      "trangThai": "DA_DONG",
-      "loai": "LOI",
-      "tieuDe": "Bài 14. Bản vẽ: bốn trạng thái và so sánh chồng lớp"
     },
     {
       "ma": "GY-0036",
