@@ -1,6 +1,6 @@
 {
-  "xuatLuc": "2026-12-27T08:11:03.440Z",
-  "soPhieu": 10,
+  "xuatLuc": "2026-12-27T08:26:03.720Z",
+  "soPhieu": 9,
   "canTraLoi": [],
   "phieu": [
     {
@@ -32,12 +32,6 @@
       "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "Giờ không lập đc đơn mua"
-    },
-    {
-      "ma": "GY-0041",
-      "trangThai": "DA_DONG",
-      "loai": "LOI",
-      "tieuDe": "Không có thông báo về"
     },
     {
       "ma": "GY-0042",
