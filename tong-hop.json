@@ -1,6 +1,6 @@
 {
-  "xuatLuc": "2026-12-27T03:41:04.810Z",
-  "soPhieu": 11,
+  "xuatLuc": "2026-12-27T03:56:05.210Z",
+  "soPhieu": 10,
   "canTraLoi": [],
   "phieu": [
     {
@@ -26,12 +26,6 @@
       "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "mục gửi cho chủ đầu tư"
-    },
-    {
-      "ma": "GY-0039",
-      "trangThai": "DA_DONG",
-      "loai": "LOI",
-      "tieuDe": "cải tiến hệ thống trông giao diện thân thiện hơn"
     },
     {
       "ma": "GY-0040",
