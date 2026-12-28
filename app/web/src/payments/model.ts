@@ -10,6 +10,9 @@ export type PeriodStatus = 'NHAP' | 'CHO_DUYET' | 'DA_DUYET' | 'DA_GUI' | 'DUOC_
 
 export const STATUS_TONE: Record<PeriodStatus, Tone> = { NHAP: 'nhap', CHO_DUYET: 'cho', DA_DUYET: 'tin', DA_GUI: 'tin', DUOC_CHAP_NHAN: 'tin', DA_CHOT: 'dat', HUY: 'nhap' };
 
+/** GY-0045: kỳ có phần đề nghị không được chấp nhận. */
+export const hasGap = (value: string | null | undefined): boolean => !!value && value !== '0';
+
 /** Một kỳ trong danh sách kỳ của hợp đồng (GET /hop-dong/:id/thanh-toan/ky). */
 export interface PeriodRow {
   id: string;
@@ -22,6 +25,9 @@ export interface PeriodRow {
   luyKeDenKyNay: string | null;
   giaTriDeNghi: string | null;
   giaTriDuocChapNhan: string | null;
+  /** GY-0045: đề nghị − được chấp nhận (chỉ để xem); null khi chưa ghi giá trị được chấp nhận. */
+  chuaDuocChapNhan?: string | null;
+  lyDoKhongChapNhan?: string | null;
   daCheDonGia?: boolean;
 }
 
@@ -75,6 +81,8 @@ export interface PeriodSummary {
   tongKhauTruKhac: string;
   giaTriDeNghi: string;
   giaTriDuocChapNhan: string | null;
+  chuaDuocChapNhan?: string | null;
+  lyDoKhongChapNhan?: string | null;
   luyKe: { giaTriSauThueKyTruoc: string; giaTriSauThueDenKyNay: string; deNghiDenKyNay: string };
   tranThanhToan: string | null;
   vuotTran: boolean;

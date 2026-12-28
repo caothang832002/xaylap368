@@ -60,6 +60,7 @@ const ACTION_LABELS: Record<string, string> = {
   TINH_LAI_HAN_LUU: 'Tính lại hạn lưu',
   CHOT: 'Chốt',
   HUY_CHOT: 'Hủy chốt',
+  GHI_LY_DO: 'Ghi lý do chưa được chấp nhận',
   SUA_TONG_HOP: 'Sửa tổng hợp',
   SUA_HAN_THANH_TOAN: 'Sửa hạn thanh toán',
   TAO_PHU_LUC: 'Tạo phụ lục',

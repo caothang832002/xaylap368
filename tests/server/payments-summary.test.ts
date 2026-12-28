@@ -262,6 +262,18 @@ describe.skipIf(!hasDatabase)('M4-2: tổng hợp, duyệt, chốt kỳ thanh to
     await step(accountant, period1, 'chot').expect(409);
     await step(director, period1, 'huy', { lyDo: 'Thử hủy kỳ đã chốt' }).expect(409);
 
+    // GY-0045: phần chưa được chấp nhận chỉ để xem; ghi lý do được cả khi kỳ đã chốt, không đổi số tiền, trạng thái, sổ, công nợ.
+    const debt = async () => (await api(t.app, accountant).get(`/hop-dong/${k1.id}/cong-no`).expect(200)).body;
+    const debtBefore = await debt();
+    expect(closed.tongHop).toMatchObject({ giaTriDeNghi: '150000000', giaTriDuocChapNhan: '149500000', chuaDuocChapNhan: '500000', lyDoKhongChapNhan: null });
+    await step(editor, period1, 'ly-do-khong-chap-nhan', { lyDoKhongChapNhan: 'Không có quyền' }).expect(403);
+    const noted = (await step(accountant, period1, 'ly-do-khong-chap-nhan', { lyDoKhongChapNhan: '  Chủ đầu tư giả lập cắt khối lượng chưa đủ hồ sơ  ' }).expect(201)).body;
+    expect(noted).toMatchObject({ status: 'DA_CHOT', lockedAt: closed.lockedAt, tongHop: { ...closed.tongHop, lyDoKhongChapNhan: 'Chủ đầu tư giả lập cắt khối lượng chưa đủ hồ sơ' } });
+    expect(noted.shortfallReason).toBeUndefined();
+    expect(await debt()).toEqual(debtBefore);
+    expect(await soDu(k1.id)).toBe('160000000');
+    expect(await t.prisma.auditLog.count({ where: { entityType: 'PaymentPeriod', entityId: period1, action: 'GHI_LY_DO' } })).toBe(1);
+
     // Kỳ 2: nghiệm thu thêm 300 m3 → 600 triệu; lũy kế 800 triệu = 80% → thu hồi hết 160 triệu; giữ lại 5% = 30 nhưng trần còn 20.
     await accept(k1.id, '2026-10-15', [{ dongBoqKey: k1.lines[0], khoiLuong: '300' }]);
     const second = await newPeriod(editor, k1.id, '2026-10-01', '2026-10-31');
@@ -285,6 +297,8 @@ describe.skipIf(!hasDatabase)('M4-2: tổng hợp, duyệt, chốt kỳ thanh to
     expect((await t.prisma.retentionEntry.findMany({ where: { contractId: k1.id }, orderBy: { date: 'asc' } })).map((r) => r.amount)).toEqual([10_000_000n, 20_000_000n]);
     const list = (await api(t.app, director).get(`/hop-dong/${k1.id}/thanh-toan/ky`).expect(200)).body;
     expect(list.map((p: Record<string, unknown>) => [p.periodNo, p.status, p.giaTriKyNay, p.giaTriDeNghi])).toEqual([[1, 'DA_CHOT', '200000000', '150000000'], [2, 'DA_CHOT', '600000000', '420000000']]);
+    expect(list.map((p: Record<string, unknown>) => [p.chuaDuocChapNhan, p.lyDoKhongChapNhan, p.shortfallReason])).toEqual([['500000', 'Chủ đầu tư giả lập cắt khối lượng chưa đủ hồ sơ', undefined], ['0', null, undefined]]);
+    await step(accountant, period2, 'ly-do-khong-chap-nhan', { lyDoKhongChapNhan: 'Không có phần chênh' }).expect(409);
 
     // Hủy chốt: quyền riêng (kế toán trưởng), phải có lý do, phải hủy kỳ chốt sau cùng trước.
     await step(accountant, period2, 'huy-chot', { lyDo: 'Kế toán thường không có quyền' }).expect(403);
@@ -430,7 +444,7 @@ describe.skipIf(!hasDatabase)('M4-2: tổng hợp, duyệt, chốt kỳ thanh to
     const seenByChief = await view(subPeriod.id, chief);
     expect(seenByChief).toMatchObject({ status: 'CHO_DUYET', tongHop: null, daCheDonGia: true });
     const listByChief = (await api(t.app, chief).get(`/hop-dong/${sub.id}/thanh-toan/ky`).expect(200)).body;
-    expect(listByChief[0]).toMatchObject({ giaTriDeNghi: null, daCheDonGia: true });
+    expect(listByChief[0]).toMatchObject({ giaTriDeNghi: null, chuaDuocChapNhan: null, lyDoKhongChapNhan: null, daCheDonGia: true });
     expect(JSON.stringify([seenByChief, listByChief])).not.toMatch(/126000000|2100000/);
   });
 });

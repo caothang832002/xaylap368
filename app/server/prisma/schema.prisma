@@ -1088,6 +1088,8 @@ model PaymentPeriod {
   proposedAmount        BigInt?
   /// Giá trị được chủ đầu tư (bên giao thầu) chấp nhận, kế toán ghi.
   acceptedAmount        BigInt?
+  /// GY-0045: lý do phần chênh (đề nghị − được chấp nhận) không được chấp nhận. Chỉ ghi chú, không dùng để tính tiền.
+  shortfallReason       String?
   submittedById         String?   @db.Uuid
   submittedAt           DateTime?
   approvedById          String?   @db.Uuid

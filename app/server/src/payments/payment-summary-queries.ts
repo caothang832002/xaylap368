@@ -8,7 +8,7 @@ import type { RuleCheck, RuleContext } from '../legal/rules.js';
 import { roundingRuleOf, sumMoney, type RoundingMode } from '../money/money.js';
 import type { PrismaService, ScopedPrisma } from '../prisma/prisma.service.js';
 import { changeAmountsOf, loadPeriodChangeAmounts, type PeriodChangeAmounts } from './payment-changes.js';
-import { rollForward, thaw, type AdvanceState, type PeriodFacts, type PeriodSummary } from './payment-summary.js';
+import { notAccepted, rollForward, thaw, type AdvanceState, type PeriodFacts, type PeriodSummary } from './payment-summary.js';
 
 export interface ContractForSummary {
   id: string;
@@ -151,6 +151,9 @@ export async function summaryView(scoped: ScopedPrisma, rules: LegalRulesService
     tongKhauTruKhac: summary.otherDeductions,
     giaTriDeNghi: summary.proposed,
     giaTriDuocChapNhan: period.acceptedAmount,
+    // GY-0045: chỉ để xem, không vào phép tính nào.
+    chuaDuocChapNhan: notAccepted(summary.proposed, period.acceptedAmount),
+    lyDoKhongChapNhan: period.shortfallReason,
     luyKe: { giaTriSauThueKyTruoc: summary.cumulativeGrossBefore, giaTriSauThueDenKyNay: summary.cumulativeGross, deNghiDenKyNay: summary.cumulativeProposed },
     tranThanhToan: summary.ceiling,
     vuotTran: summary.overCeiling,

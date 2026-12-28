@@ -32,7 +32,7 @@ import { syncAccountingDocument } from '../accounting/accounting-outbox.js';
 import { assertPeriodsOpen } from '../accounting/management-period.js';
 import { changeAmountsOf, freezeChangeAmounts, periodChangeProblems, releasePeriodChanges, reopenPeriodChanges } from './payment-changes.js';
 import { DEDUCTION_SETTING_KEY, deductionCategories, fullRecoveryChecks, loadSummaries, loadSummariesWithChanges, summaryView } from './payment-summary-queries.js';
-import { freeze, nextStatus, type PeriodAction, type PeriodSummary } from './payment-summary.js';
+import { freeze, nextStatus, notAccepted, type PeriodAction, type PeriodSummary } from './payment-summary.js';
 import { SUPPLIED_CATEGORY, suppliedVouchers, syncSuppliedDeductions } from './supplied-deductions.js';
 
 const zNonNegative = zMoney.refine((v) => v >= 0n, 'Số tiền không được âm.');
@@ -53,7 +53,9 @@ const SummaryInput = z.object({
 });
 const DecisionInput = z.object({ dongY: z.boolean(), lyDo: z.string().trim().nullable().optional() });
 const SendInput = z.object({ ngayGui: zDate.optional() });
-const AcceptInput = z.object({ giaTriDuocChapNhan: zNonNegative });
+const zShortfallReason = z.string().trim().max(1000, 'Lý do tối đa 1.000 ký tự.').nullable().optional();
+const AcceptInput = z.object({ giaTriDuocChapNhan: zNonNegative, lyDoKhongChapNhan: zShortfallReason });
+const ShortfallInput = z.object({ lyDoKhongChapNhan: zShortfallReason });
 const ReasonInput = z.object({ lyDo: zReason });
 const CategoriesInput = z.object({ danhMuc: z.array(z.object({ ma: z.string().trim().regex(/^[A-Z0-9_]{1,40}$/, 'Mã chỉ gồm chữ hoa, số, gạch dưới.'), ten: z.string().trim().min(1) })).min(1).max(50) });
 
@@ -281,8 +283,28 @@ export class PaymentWorkflowController {
     requirePermission(me, 'THANH_TOAN_CHOT', before.projectId);
     this.step(before, 'CHAP_NHAN');
     const input = parseInput(AcceptInput, body);
-    await this.transition(scoped, me, before, 'CHAP_NHAN', { status: 'DUOC_CHAP_NHAN', acceptedAmount: input.giaTriDuocChapNhan, acceptedById: me.userId, acceptedAt: new Date() }, { giaTriDuocChapNhan: input.giaTriDuocChapNhan });
+    await this.transition(scoped, me, before, 'CHAP_NHAN', { status: 'DUOC_CHAP_NHAN', acceptedAmount: input.giaTriDuocChapNhan, shortfallReason: input.lyDoKhongChapNhan || null, acceptedById: me.userId, acceptedAt: new Date() }, { giaTriDuocChapNhan: input.giaTriDuocChapNhan, ...(input.lyDoKhongChapNhan ? { lyDoKhongChapNhan: input.lyDoKhongChapNhan } : {}) });
     return this.result(scoped, me, await getContractOr404(scoped, before.contractId), id);
+  }
+
+  /**
+   * GY-0045: ghi hoặc sửa lý do phần không được chấp nhận của kỳ đã ghi giá trị được chấp nhận (kể cả kỳ đã chốt: chỉ là ghi chú, không đổi số tiền,
+   * trạng thái, công nợ). Để trống là xóa lý do. Có nhật ký thay đổi.
+   */
+  @Post('thanh-toan/ky/:id/ly-do-khong-chap-nhan')
+  async shortfall(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    const scoped = this.prisma.forUser(me);
+    const before = await this.periodOr404(scoped, id);
+    requirePermission(me, 'THANH_TOAN_CHOT', before.projectId);
+    const { lyDoKhongChapNhan } = parseInput(ShortfallInput, body);
+    const contract = await getContractOr404(scoped, before.contractId);
+    const gap = notAccepted((await loadSummaries(scoped, contract)).get(id)?.proposed ?? null, before.acceptedAmount);
+    if (before.status === 'HUY' || !gap) throw new ConflictException('Kỳ này không có phần chưa được chấp nhận nên không cần ghi lý do.');
+    await scoped.$transaction(async (tx) => {
+      await tx.paymentPeriod.update({ where: { id }, data: { shortfallReason: lyDoKhongChapNhan || null } });
+      await writeAudit(tx, { entityType: 'PaymentPeriod', entityId: id, action: 'GHI_LY_DO', projectId: before.projectId, userId: me.userId, before: { lyDoKhongChapNhan: before.shortfallReason }, after: { lyDoKhongChapNhan: lyDoKhongChapNhan || null } });
+    });
+    return this.result(scoped, me, contract, id);
   }
 
   /**
@@ -416,7 +438,7 @@ export class PaymentWorkflowController {
     const decide = before.status === 'CHO_DUYET'
       ? async (tx: Tx) => { await decideDocumentApproval(tx, this.prisma, me, 'KY_THANH_TOAN', before.id, { decision: 'TRA_LAI', comment: reason, ...branchDecision, legacy: { info: periodDocInfo(before), submittedById: before.submittedById, submittedAt: before.submittedAt } }); }
       : null;
-    await this.transition(scoped, me, before, 'TRA_LAI', { status: 'NHAP', summarySnapshot: Prisma.DbNull, proposedAmount: null, acceptedAmount: null, approvedById: null, approvedAt: null, sentById: null, sentDate: null, returnReason: reason }, { lyDo: reason }, async (tx) => {
+    await this.transition(scoped, me, before, 'TRA_LAI', { status: 'NHAP', summarySnapshot: Prisma.DbNull, proposedAmount: null, acceptedAmount: null, shortfallReason: null, approvedById: null, approvedAt: null, sentById: null, sentDate: null, returnReason: reason }, { lyDo: reason }, async (tx) => {
       if (decide) await decide(tx);
       await reopenPeriodChanges(tx, before.id);
     });
