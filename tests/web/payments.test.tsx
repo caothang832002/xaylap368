@@ -124,6 +124,27 @@ describe('M4-4: danh sách kỳ theo hợp đồng', () => {
     expect(screen.getByText(/được giữ lại để tra cứu, không tính vào lũy kế/)).toBeInTheDocument();
   });
 
+  it('GY-0045: cột Chưa được chấp nhận kèm lý do, dòng lũy kế ghi rõ chỉ để theo dõi; không có phần chênh thì không hiện dòng lũy kế', async () => {
+    const cut = [
+      { ...rows[0], giaTriDuocChapNhan: '450000000', chuaDuocChapNhan: '3300000', lyDoKhongChapNhan: 'Thiếu biên bản giả lập' },
+      { ...rows[1], status: 'DUOC_CHAP_NHAN', giaTriDuocChapNhan: '432000000', chuaDuocChapNhan: '140001', lyDoKhongChapNhan: null },
+      { ...rows[2], chuaDuocChapNhan: null, lyDoKhongChapNhan: null },
+    ];
+    mockServer({ ...routes, '/api/hop-dong/c1/thanh-toan/ky': cut });
+    const view = render(<PaymentPeriods contractId="c1" projectId="p1" />);
+    const table = await screen.findByRole('table', { name: 'Các kỳ thanh toán của hợp đồng' });
+    expect(within(table).getByRole('columnheader', { name: 'Chưa được chấp nhận (đồng)' })).toBeInTheDocument();
+    expect(within(table).getByRole('link', { name: 'Kỳ 1' }).closest('tr')!).toHaveTextContent('3.300.000Thiếu biên bản giả lập');
+    expect(within(table).getByRole('link', { name: 'Kỳ 2' }).closest('tr')!).toHaveTextContent('140.001Chưa ghi lý do');
+    expect(screen.getByText('3.440.001 đồng')).toBeInTheDocument();
+    expect(screen.getByText(/chưa trừ phần đã đưa vào đề nghị của kỳ sau.*không tính vào công nợ/)).toBeInTheDocument();
+    view.unmount();
+    mockServer(routes);
+    render(<PaymentPeriods contractId="c1" projectId="p1" />);
+    await screen.findByRole('table', { name: 'Các kỳ thanh toán của hợp đồng' });
+    expect(screen.queryByText(/Lũy kế chưa được chấp nhận/)).toBeNull();
+  });
+
   it('lập kỳ mới: kiểm ngày ngay tại ô, gửi khoảng ngày rồi mở kỳ vừa lập; người không có quyền lập không thấy form', async () => {
     const { calls } = mockServer({ ...routes, 'POST /api/hop-dong/c1/thanh-toan/ky': { id: 'ky4' } });
     const view = render(<PaymentPeriods contractId="c1" projectId="p1" />);
@@ -244,6 +265,37 @@ describe('M4-4: một kỳ thanh toán', () => {
     await waitFor(() => expect(second.calls.some((c) => c.url.endsWith('/chap-nhan'))).toBe(true));
     expect(jsonOf(second.calls.find((c) => c.url.endsWith('/chap-nhan'))!.body)).toEqual({ giaTriDuocChapNhan: '430000000' });
     expect(screen.queryByRole('button', { name: 'Trình duyệt' })).toBeNull();
+  });
+
+  it('GY-0045: ghi số chấp nhận ít hơn đề nghị thì hiện phần chênh và ô lý do; kỳ đã chốt vẫn ghi được lý do, người khác chỉ xem', async () => {
+    const first = base(ACCOUNTANT, period({ status: 'DA_GUI' }), { 'POST /api/thanh-toan/ky/ky2/chap-nhan': { id: 'ky2' } });
+    const view = render(<PaymentPeriodPage id="ky2" tab="khoi-luong" />);
+    const accepted = await screen.findByLabelText('Giá trị được chấp nhận (đồng)');
+    expect(screen.queryByLabelText('Lý do phần không được chấp nhận')).toBeNull();
+    fireEvent.change(accepted, { target: { value: '430000000' } });
+    expect(screen.getByText('Chưa được chấp nhận 2.140.001 đồng')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Lý do phần không được chấp nhận'), { target: { value: ' Thiếu hồ sơ giả lập ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Ghi giá trị được chấp nhận' }));
+    await waitFor(() => expect(first.calls.some((c) => c.url.endsWith('/chap-nhan'))).toBe(true));
+    expect(jsonOf(first.calls.find((c) => c.url.endsWith('/chap-nhan'))!.body)).toEqual({ giaTriDuocChapNhan: '430000000', lyDoKhongChapNhan: 'Thiếu hồ sơ giả lập' });
+    view.unmount();
+
+    const p = period({ status: 'DA_CHOT' });
+    const closed = { ...p, tongHop: { ...p.tongHop!, giaTriDuocChapNhan: '430000000', chuaDuocChapNhan: '2140001', lyDoKhongChapNhan: null } };
+    const second = base(ACCOUNTANT, closed, { 'POST /api/thanh-toan/ky/ky2/ly-do-khong-chap-nhan': { id: 'ky2' } });
+    const view2 = render(<PaymentPeriodPage id="ky2" tab="tong-hop" />);
+    const table = await screen.findByRole('table', { name: 'Tổng hợp kỳ thanh toán' });
+    expect(within(table).getByText('Chưa được chấp nhận').closest('tr')!).toHaveTextContent('Chưa ghi lý do2.140.001');
+    fireEvent.change(await screen.findByLabelText('Lý do phần chưa được chấp nhận'), { target: { value: 'Cắt khối lượng giả lập' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu lý do' }));
+    await waitFor(() => expect(second.calls.some((c) => c.url.endsWith('/ly-do-khong-chap-nhan'))).toBe(true));
+    expect(jsonOf(second.calls.find((c) => c.url.endsWith('/ly-do-khong-chap-nhan'))!.body)).toEqual({ lyDoKhongChapNhan: 'Cắt khối lượng giả lập' });
+    view2.unmount();
+
+    base(EDITOR, closed);
+    render(<PaymentPeriodPage id="ky2" tab="tong-hop" />);
+    await screen.findByRole('table', { name: 'Tổng hợp kỳ thanh toán' });
+    await waitFor(() => expect(screen.queryByLabelText('Lý do phần chưa được chấp nhận')).toBeNull());
   });
 
   it('tổng hợp kỳ: hiện các khoản do máy chủ tính; sửa số nhập tay khi còn nháp (thuế, khấu trừ khác theo danh mục cấu hình); không còn ô nhập tự do cho phát sinh, điều chỉnh giá', async () => {

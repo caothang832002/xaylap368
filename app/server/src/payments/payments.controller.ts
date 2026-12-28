@@ -22,6 +22,7 @@ import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { basisOf, computeLines, defaultInputs, payableLimit, pendingVariationQuantity, previousTotals, type BoqForPayment, type ComputedLine, type LineInput, type PriorLine } from './payment-calc.js';
 import { paidBeforeAmendmentPriors, releasePeriodChanges } from './payment-changes.js';
 import { loadSummaries, summaryView } from './payment-summary-queries.js';
+import { notAccepted } from './payment-summary.js';
 import { syncSuppliedDeductions } from './supplied-deductions.js';
 import { assertPeriodsOpen } from '../accounting/management-period.js';
 
@@ -128,7 +129,7 @@ export async function periodView(scoped: ScopedPrisma, rules: LegalRulesService,
   return {
     ...header,
     // M4-2: số nhập tay và số chụp của tổng hợp nằm trong `tongHop`; ở phần đầu chỉ giữ thông tin luồng.
-    variationAmount: undefined, priceAdjustmentAmount: undefined, manualRecoveryAmount: undefined, manualRetentionAmount: undefined, proposedAmount: undefined, acceptedAmount: undefined,
+    variationAmount: undefined, priceAdjustmentAmount: undefined, manualRecoveryAmount: undefined, manualRetentionAmount: undefined, proposedAmount: undefined, acceptedAmount: undefined, shortfallReason: undefined,
     phienBan: { id: basis.version.id, seq: basis.version.seq, number: basis.version.number },
     lamTron: { cach: contract.roundingMode, donVi: contract.roundingUnit },
     dong: rows,
@@ -160,8 +161,9 @@ export class PaymentsController {
       if (p.status !== 'HUY') cumulative += value;
       // M4-2: giá trị đề nghị (sau thuế, trừ tạm ứng, giữ lại, khấu trừ khác) — che cùng với các số tổng.
       // Các cột tiền của tổng hợp (đề nghị, được chấp nhận, số nhập tay) chỉ trả qua `giaTriDeNghi`, `giaTriDuocChapNhan` đã che theo quyền.
-      const { variationAmount: _v, priceAdjustmentAmount: _a, manualRecoveryAmount: _r, manualRetentionAmount: _t, proposedAmount: _p, acceptedAmount, dossier: _d, ...header } = p;
-      return { ...header, giaTriDuocChapNhan: canSee ? acceptedAmount : null, soDong: lines.length, giaTriKyNay: canSee ? value : null, luyKeDenKyNay: canSee ? (p.status === 'HUY' ? null : cumulative) : null, giaTriDeNghi: summaries.get(p.id)?.proposed ?? null, ...(canSee ? {} : { daCheDonGia: true }) };
+      const { variationAmount: _v, priceAdjustmentAmount: _a, manualRecoveryAmount: _r, manualRetentionAmount: _t, proposedAmount: _p, acceptedAmount, shortfallReason, dossier: _d, ...header } = p;
+      const proposed = p.status === 'HUY' ? null : (summaries.get(p.id)?.proposed ?? null);
+      return { ...header, giaTriDuocChapNhan: canSee ? acceptedAmount : null, soDong: lines.length, giaTriKyNay: canSee ? value : null, luyKeDenKyNay: canSee ? (p.status === 'HUY' ? null : cumulative) : null, giaTriDeNghi: summaries.get(p.id)?.proposed ?? null, chuaDuocChapNhan: canSee ? notAccepted(proposed, acceptedAmount) : null, lyDoKhongChapNhan: canSee ? shortfallReason : null, ...(canSee ? {} : { daCheDonGia: true }) };
     });
   }
 

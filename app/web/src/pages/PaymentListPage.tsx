@@ -7,7 +7,7 @@ import { api } from '../api';
 import { ActionButton, Badge, Status, useLoad, usePermission } from '../components/common';
 import { Breadcrumb, Collapsible, DataTable, DateInput, EmptyState, Field, Kpi, KpiRow, PageHeader, StatusBadge, TextInput, type Column } from '../components/ui';
 import { formatDate, formatMoney, label } from '../format';
-import { HIDDEN_TEXT, STATUS_TONE, type PeriodRow } from '../payments/model';
+import { HIDDEN_TEXT, STATUS_TONE, hasGap, type PeriodRow } from '../payments/model';
 import { href } from '../router';
 import { goTo } from './CreateForms';
 
@@ -70,6 +70,18 @@ export function PaymentPeriods({ contractId, projectId }: { contractId: string; 
     { key: 'luy-ke', header: 'Lũy kế (đồng)', numeric: true, render: (p) => money(p.luyKeDenKyNay, p.daCheDonGia && p.status !== 'HUY') },
     { key: 'de-nghi', header: 'Đề nghị (đồng)', numeric: true, render: (p) => money(p.giaTriDeNghi, p.daCheDonGia && p.status !== 'HUY') },
     { key: 'chap-nhan', header: 'Được chấp nhận (đồng)', numeric: true, render: (p) => money(p.giaTriDuocChapNhan) },
+    {
+      // GY-0045: phần đề nghị bên giao thầu không chấp nhận, kèm lý do. Chỉ để xem.
+      key: 'chua-chap-nhan',
+      header: 'Chưa được chấp nhận (đồng)',
+      numeric: true,
+      render: (p) => (
+        <>
+          {money(p.chuaDuocChapNhan ?? null)}
+          {hasGap(p.chuaDuocChapNhan) && <div className="ui-chu-phu ui-chu-nho">{p.lyDoKhongChapNhan ?? 'Chưa ghi lý do'}</div>}
+        </>
+      ),
+    },
   ];
 
   return (
@@ -79,6 +91,7 @@ export function PaymentPeriods({ contractId, projectId }: { contractId: string; 
         const last = live.at(-1);
         const hidden = rows.some((p) => p.daCheDonGia);
         const balance = advances.data ? advances.data.reduce((sum, a) => sum + BigInt(a.soDu), 0n).toString() : null;
+        const notAccepted = hidden ? 0n : live.reduce((sum, p) => sum + BigInt(p.chuaDuocChapNhan ?? '0'), 0n);
         const requested = hidden || live.some((p) => p.giaTriDeNghi === null) ? null : live.reduce((sum, p) => sum + BigInt(p.giaTriDeNghi!), 0n).toString();
         return (
           <>
@@ -97,6 +110,12 @@ export function PaymentPeriods({ contractId, projectId }: { contractId: string; 
               rowKey={(p) => p.id}
               empty={{ title: 'Hợp đồng chưa có kỳ thanh toán.', hint: 'Lập kỳ đầu tiên: phần mềm lấy sẵn khối lượng đã nghiệm thu chưa thanh toán.' }}
             />
+            {notAccepted > 0n && (
+              <p>
+                Lũy kế chưa được chấp nhận: <strong>{formatMoney(notAccepted.toString())} đồng</strong>.{' '}
+                <span className="ui-chu-phu ui-chu-nho">Cộng phần chênh giữa số đề nghị và số được chấp nhận của các kỳ, chưa trừ phần đã đưa vào đề nghị của kỳ sau. Số này chỉ để theo dõi, không tính vào công nợ.</span>
+              </p>
+            )}
             {rows.some((p) => p.status === 'HUY') && (
               <p className="ui-chu-phu ui-chu-nho">
                 Kỳ <Badge code="HUY" /> được giữ lại để tra cứu, không tính vào lũy kế.

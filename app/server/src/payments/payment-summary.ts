@@ -209,6 +209,16 @@ export function thaw(snapshot: unknown): FrozenSummary | null {
 
 // ---------------------------------------------------------------- Luồng trạng thái
 
+/**
+ * GY-0045 (anh Cao Thắng duyệt 28/12/2026): phần đề nghị không được bên giao thầu chấp nhận của một kỳ = đề nghị − được chấp nhận.
+ * null khi chưa ghi giá trị được chấp nhận; được chấp nhận bằng hoặc hơn số đề nghị thì là 0. CHỈ ĐỂ XEM: công nợ, kỳ sau, sổ chi phí không
+ * dùng số này. Phần bị cắt được đề nghị lại hay bỏ là việc 368 xác nhận (docs/69), phần mềm không tự chuyển sang kỳ sau.
+ */
+export function notAccepted(proposed: bigint | null, accepted: bigint | null): bigint | null {
+  if (proposed === null || accepted === null) return null;
+  return proposed > accepted ? proposed - accepted : 0n;
+}
+
 export type PeriodStatus = 'NHAP' | 'CHO_DUYET' | 'DA_DUYET' | 'DA_GUI' | 'DUOC_CHAP_NHAN' | 'DA_CHOT' | 'HUY';
 export type PeriodAction = 'TRINH_DUYET' | 'DUYET' | 'TRA_LAI' | 'GUI' | 'CHAP_NHAN' | 'CHOT' | 'HUY_CHOT' | 'HUY';
 

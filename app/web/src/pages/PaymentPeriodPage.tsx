@@ -14,6 +14,7 @@ import {
   availableSteps, HIDDEN_TEXT, initialInputs, parseMoneyInput, STATUS_TONE, toLinesPayload,
   type Dossier, type DossierItem, type LineInputs, type PeriodDetail, type PeriodSummary, type PrintCell, type PrintModel, type Step,
   changeAmountRows, initialPeriodChangeForm, toPeriodChangePayload, type PeriodChangeChoices, type PeriodChangeForm,
+  hasGap,
 } from '../payments/model';
 import { href } from '../router';
 import { TrailLink } from '../audit/TrailLink';
@@ -136,6 +137,9 @@ const reason = (question: string): string => {
 
 function StepBar({ p, steps, reload }: { p: PeriodDetail; steps: Step[]; reload: () => void }) {
   const [accepted, setAccepted] = useState(p.tongHop?.giaTriDeNghi ?? '');
+  const [shortfall, setShortfall] = useState('');
+  // GY-0045: số chấp nhận ít hơn số đề nghị thì hiện phần chênh và ô ghi lý do.
+  const gap = p.tongHop && accepted && BigInt(accepted) < BigInt(p.tongHop.giaTriDeNghi) ? (BigInt(p.tongHop.giaTriDeNghi) - BigInt(accepted)).toString() : null;
   if (steps.length === 0) return null;
   const post = (path: string, body?: unknown) => api.post(`/thanh-toan/ky/${p.id}/${path}`, body);
   const has = (step: Step) => steps.includes(step);
@@ -162,7 +166,8 @@ function StepBar({ p, steps, reload }: { p: PeriodDetail; steps: Step[]; reload:
       {has('CHAP_NHAN') && (
         <>
           <TextInput label="Giá trị được chấp nhận (đồng)" inputMode="numeric" value={accepted} onChange={(e) => setAccepted(e.target.value.replace(/\D/g, ''))} hint={accepted ? `${formatMoney(accepted)} đồng` : undefined} />
-          <ActionButton action={async () => post('chap-nhan', { giaTriDuocChapNhan: parseMoneyInput(accepted, 'Giá trị được chấp nhận') })} onDone={reload}>
+          {gap && <TextInput label="Lý do phần không được chấp nhận" value={shortfall} onChange={(e) => setShortfall(e.target.value)} hint={`Chưa được chấp nhận ${formatMoney(gap)} đồng`} />}
+          <ActionButton action={async () => post('chap-nhan', { giaTriDuocChapNhan: parseMoneyInput(accepted, 'Giá trị được chấp nhận'), ...(gap && shortfall.trim() ? { lyDoKhongChapNhan: shortfall.trim() } : {}) })} onDone={reload}>
             Ghi giá trị được chấp nhận
           </ActionButton>
         </>
@@ -289,6 +294,21 @@ function LinesTab({ p, editable, reload }: { p: PeriodDetail; editable: boolean;
 
 // ---------------------------------------------------------------- Tổng hợp kỳ
 
+/** GY-0045: kế toán ghi hoặc sửa lý do phần không được chấp nhận; làm được cả khi kỳ đã chốt vì chỉ là ghi chú, không đổi số tiền. */
+function ShortfallForm({ p, current, reload }: { p: PeriodDetail; current: string; reload: () => void }) {
+  const mayWrite = usePermission('THANH_TOAN_CHOT', p.projectId);
+  const [text, setText] = useState(current);
+  if (!mayWrite) return null;
+  return (
+    <div className="ui-thanh ui-thanh-khung">
+      <TextInput label="Lý do phần chưa được chấp nhận" value={text} onChange={(e) => setText(e.target.value)} hint="Chỉ để theo dõi, không đổi số tiền và công nợ." />
+      <ActionButton variant="phu" action={() => api.post(`/thanh-toan/ky/${p.id}/ly-do-khong-chap-nhan`, { lyDoKhongChapNhan: text.trim() || null })} onDone={reload}>
+        Lưu lý do
+      </ActionButton>
+    </div>
+  );
+}
+
 function SummaryTab({ p, editable, reload }: { p: PeriodDetail; editable: boolean; reload: () => void }) {
   const s = p.tongHop;
   if (!s) return <EmptyState title={p.daCheDonGia ? 'Bạn không có quyền xem số tiền của kỳ này.' : 'Kỳ đã hủy, không có tổng hợp.'} hint={p.daCheDonGia ? 'Số tiền của hợp đồng giao thầu chỉ hiện với người được xem đơn giá giao thầu.' : undefined} />;
@@ -322,10 +342,12 @@ function SummaryTab({ p, editable, reload }: { p: PeriodDetail; editable: boolea
           {row('Khấu trừ khác', s.tongKhauTruKhac, [...s.khauTruKhac, ...(s.khauTruCapHo ?? [])].map((d) => `${d.dienGiai}: ${formatMoney(d.soTien)}`).join(' · ') || null)}
           {row('Giá trị đề nghị thanh toán kỳ này', s.giaTriDeNghi, null, true)}
           {s.giaTriDuocChapNhan !== null && row('Giá trị được chấp nhận', s.giaTriDuocChapNhan)}
+          {hasGap(s.chuaDuocChapNhan) && row('Chưa được chấp nhận', s.chuaDuocChapNhan!, s.lyDoKhongChapNhan ? `Lý do: ${s.lyDoKhongChapNhan}` : 'Chưa ghi lý do')}
           {row('Lũy kế giá trị sau thuế đến kỳ này', s.luyKe.giaTriSauThueDenKyNay, s.tranThanhToan ? `Trần thanh toán ${formatMoney(s.tranThanhToan)}` : 'Chưa có trần thanh toán tại ngày cuối kỳ')}
           {row('Lũy kế giá trị đề nghị đến kỳ này', s.luyKe.deNghiDenKyNay)}
         </tbody>
       </Table>
+      {hasGap(s.chuaDuocChapNhan) && <ShortfallForm p={p} current={s.lyDoKhongChapNhan ?? ''} reload={reload} />}
       {s.canDieuChinh.length > 0 && (
         <Card title="Cần điều chỉnh" tone="cho">
           <ul className="ui-ds-gon">
