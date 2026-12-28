@@ -4,14 +4,14 @@
   "loai": "LOI",
   "tieuDe": "Không duyệt được đề xuất vật tư",
   "noiDung": "bản kiểm thử giám đốc dự án duyệt được đề xuất vật tư, thực tế không duyệt được. Phân tích lỗi ở đâu? Ai là người được duyệt? Cách làm đúng",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "DA_DONG",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": "d58f945",
   "soLanMoLai": 0,
   "lyDoMoLai": null,
-  "haiLong": null,
+  "haiLong": 5,
   "nguoiGui": {
     "hoTen": "Pháp chế giả lập",
     "vaiTro": [

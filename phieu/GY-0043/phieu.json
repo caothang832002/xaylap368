@@ -4,14 +4,14 @@
   "loai": "LOI",
   "tieuDe": "Không truy xuất được thông tin vật tư",
   "noiDung": "bấm truy vết của từng phiếu xuất kho không truy ra được phiếu nhập và đề xuất mua",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "DA_DONG",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": "a95aeea",
   "soLanMoLai": 0,
   "lyDoMoLai": null,
-  "haiLong": null,
+  "haiLong": 5,
   "nguoiGui": {
     "hoTen": "Pháp chế giả lập",
     "vaiTro": [

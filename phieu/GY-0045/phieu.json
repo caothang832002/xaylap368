@@ -4,14 +4,14 @@
   "loai": "LOI",
   "tieuDe": "Nếu CĐT chấp nhận thanh toán ít hơn",
   "noiDung": "Nếu chủ đầu tư chấp nhận thanh toán ít hơn số đề xuất thì phần còn lại hiển thị ở đâu? Công nợ cần thu hồi của dự án hiển thị ở đâu?",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "DA_DONG",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": "1aa7a21",
   "soLanMoLai": 0,
   "lyDoMoLai": null,
-  "haiLong": null,
+  "haiLong": 5,
   "nguoiGui": {
     "hoTen": "Pháp chế giả lập",
     "vaiTro": [

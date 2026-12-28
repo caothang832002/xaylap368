@@ -1,5 +1,5 @@
 {
-  "xuatLuc": "2026-12-28T02:41:04.208Z",
+  "xuatLuc": "2026-12-28T02:56:04.361Z",
   "soPhieu": 9,
   "canTraLoi": [],
   "phieu": [
@@ -35,25 +35,25 @@
     },
     {
       "ma": "GY-0042",
-      "trangThai": "CHO_XAC_NHAN",
+      "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "Không duyệt được đề xuất vật tư"
     },
     {
       "ma": "GY-0043",
-      "trangThai": "CHO_XAC_NHAN",
+      "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "Không truy xuất được thông tin vật tư"
     },
     {
       "ma": "GY-0044",
-      "trangThai": "CHO_XAC_NHAN",
+      "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "Không thấy nhật kí cần duyệt"
     },
     {
       "ma": "GY-0045",
-      "trangThai": "CHO_XAC_NHAN",
+      "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "Nếu CĐT chấp nhận thanh toán ít hơn"
     }

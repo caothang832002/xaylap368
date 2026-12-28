@@ -4,14 +4,14 @@
   "loai": "LOI",
   "tieuDe": "Không thấy nhật kí cần duyệt",
   "noiDung": "cht.na01.gialap tại chờ tôi duyệt và nhật kí không có nhật kí thi công mà kĩ thuật lập, báo không có chứng từ chờ duyệt. Phải vào Lịch mới có nhật kí thi công theo từng ca. Đây là đã cải tiến hay lỗi?",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "DA_DONG",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": "1aa7a21",
   "soLanMoLai": 0,
   "lyDoMoLai": null,
-  "haiLong": null,
+  "haiLong": 5,
   "nguoiGui": {
     "hoTen": "Pháp chế giả lập",
     "vaiTro": [
