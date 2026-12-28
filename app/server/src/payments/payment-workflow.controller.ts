@@ -55,7 +55,8 @@ const DecisionInput = z.object({ dongY: z.boolean(), lyDo: z.string().trim().nul
 const SendInput = z.object({ ngayGui: zDate.optional() });
 const zShortfallReason = z.string().trim().max(1000, 'Lý do tối đa 1.000 ký tự.').nullable().optional();
 const AcceptInput = z.object({ giaTriDuocChapNhan: zNonNegative, lyDoKhongChapNhan: zShortfallReason });
-const ShortfallInput = z.object({ lyDoKhongChapNhan: zShortfallReason });
+/** Phải gửi rõ ô lý do: thiếu ô thì từ chối, không coi là xóa; null hoặc rỗng mới là xóa. */
+const ShortfallInput = z.object({ lyDoKhongChapNhan: zShortfallReason }).refine((v) => v.lyDoKhongChapNhan !== undefined, { path: ['lyDoKhongChapNhan'], message: 'Thiếu ô lý do phần không được chấp nhận.' });
 const ReasonInput = z.object({ lyDo: zReason });
 const CategoriesInput = z.object({ danhMuc: z.array(z.object({ ma: z.string().trim().regex(/^[A-Z0-9_]{1,40}$/, 'Mã chỉ gồm chữ hoa, số, gạch dưới.'), ten: z.string().trim().min(1) })).min(1).max(50) });
 

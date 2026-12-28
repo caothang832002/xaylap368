@@ -270,6 +270,8 @@ describe.skipIf(!hasDatabase)('M4-2: tổng hợp, duyệt, chốt kỳ thanh to
     const noted = (await step(accountant, period1, 'ly-do-khong-chap-nhan', { lyDoKhongChapNhan: '  Chủ đầu tư giả lập cắt khối lượng chưa đủ hồ sơ  ' }).expect(201)).body;
     expect(noted).toMatchObject({ status: 'DA_CHOT', lockedAt: closed.lockedAt, tongHop: { ...closed.tongHop, lyDoKhongChapNhan: 'Chủ đầu tư giả lập cắt khối lượng chưa đủ hồ sơ' } });
     expect(noted.shortfallReason).toBeUndefined();
+    await step(accountant, period1, 'ly-do-khong-chap-nhan', {}).expect(400); // thiếu ô thì không được xóa lý do đã ghi
+    expect((await t.prisma.paymentPeriod.findUniqueOrThrow({ where: { id: period1 } })).shortfallReason).toBe('Chủ đầu tư giả lập cắt khối lượng chưa đủ hồ sơ');
     expect(await debt()).toEqual(debtBefore);
     expect(await soDu(k1.id)).toBe('160000000');
     expect(await t.prisma.auditLog.count({ where: { entityType: 'PaymentPeriod', entityId: period1, action: 'GHI_LY_DO' } })).toBe(1);
