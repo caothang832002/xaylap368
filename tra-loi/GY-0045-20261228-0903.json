@@ -1,0 +1,8 @@
+{
+  "ma": "GY-0045",
+  "maTraLoi": "GY-0045-20261228-0903",
+  "noiBo": false,
+  "trangThai": "CHO_XAC_NHAN",
+  "phienBanSua": "1aa7a21",
+  "noiDung": "Anh báo các em: phần chủ đầu tư chưa chấp nhận giờ đã có chỗ theo dõi riêng, bản mới đang chạy trên web.\n\nXem ở đâu:\n- Mục \"Thanh toán\" của dự án: danh sách kỳ có cột \"Chưa được chấp nhận (đồng)\", kèm lý do. Dưới bảng có dòng \"Lũy kế chưa được chấp nhận\" của cả hợp đồng.\n- Mở một kỳ, thẻ \"Tổng hợp\": có dòng \"Chưa được chấp nhận\" và lý do.\n\nCách thử:\n1. Bấm Ctrl+F5 để tải lại trang, đăng nhập ktt.cty.gialap.\n2. Mở kỳ 3 hoặc kỳ 4 trong ảnh các em gửi, vào thẻ \"Tổng hợp\", gõ lý do rồi bấm \"Lưu lý do\". Kỳ đã chốt vẫn ghi được.\n3. Quay lại danh sách kỳ, lý do hiện ngay dưới số tiền.\n\nVới kỳ mới, khi ghi giá trị được chấp nhận thấp hơn đề nghị thì ô lý do tự hiện ra.\n\nCác em lưu ý: phần này chỉ để theo dõi, không làm đổi công nợ. Công nợ vẫn tính theo số được chấp nhận, xem ở \"Dòng tiền\", thẻ \"Công nợ\". Số lũy kế chưa tự trừ phần đã đề nghị lại ở kỳ sau, anh sẽ hỏi lại bên 368 cách xử lý. Các em thử xong bấm xác nhận giúp anh nhé."
+}
