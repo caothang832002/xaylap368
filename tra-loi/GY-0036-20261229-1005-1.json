@@ -1,0 +1,6 @@
+{
+  "ma": "GY-0036",
+  "maTraLoi": "GY-0036-20261229-1005-1",
+  "noiDung": "Ghi chú cho anh Cao Thắng: lần mở lại thứ 4 của GY-0036 do các tuần kế tiếp đều đã bị lượt thử trước (có cả kịch bản tự động AUTOTEST-E2E) xác nhận, nút cũ chỉ nhảy 1 tuần. Em đã sửa nút để nhảy thẳng tới tuần còn nhập được (commit 3412020, việc GY-0036d). Gợi ý: kịch bản thử tự động nên dùng dự án hoặc tuần riêng để không chiếm tuần của người thử tay.",
+  "noiBo": true
+}
