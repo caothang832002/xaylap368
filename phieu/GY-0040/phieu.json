@@ -4,14 +4,14 @@
   "loai": "LOI",
   "tieuDe": "Giờ không lập đc đơn mua",
   "noiDung": "Giờ không lập đc đơn mua",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "DA_DONG",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": "d58f945",
   "soLanMoLai": 2,
   "lyDoMoLai": "đặt lại về ban đầu đi anh ơi\nBan đầu không lỗi\nNhưng sau khi a nạp lại dữ liệu thì lại gây ra lỗi ở các mục sau",
-  "haiLong": null,
+  "haiLong": 5,
   "nguoiGui": {
     "hoTen": "Pháp chế giả lập",
     "vaiTro": [
