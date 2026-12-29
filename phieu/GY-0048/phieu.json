@@ -1,14 +1,14 @@
 {
   "ma": "GY-0048",
-  "canTraLoi": true,
+  "canTraLoi": false,
   "loai": "LOI",
   "tieuDe": "Cải tiến 23/12 — Chuông thông báo \"Kết quả duyệt\"",
   "noiDung": "Kiểm tra kỹ đây có phải là lỗi ko?\r\nE2E-20 (Cải tiến 23/12 — Chuông thông báo \"Kết quả duyệt\") — Lỗi thật chưa sửa: Đơn DM-0047 (12.000.000 đ) đã được bdh.khuvuc.gialap duyệt xong cấp cuối, nhưng vattu.tp.gialap bấm chuông #/nhac-han vẫn không thấy DM-0047 và danh sách lọc loại vẫn chưa có mục \"Kết quả duyệt\".",
-  "trangThai": "MO_LAI",
+  "trangThai": "CHO_XAC_NHAN",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
-  "phienBanSua": "6e4fba6",
+  "phienBanSua": "e36e03f",
   "soLanMoLai": 1,
   "lyDoMoLai": "Không xem đc đơn kết quả duyệt\nvd ấn vào xem tình trạng đơn ntn\nai duyệt\nduyệt lúc mấy giờ\nComment của ng duyệt là gì\n\nAi từ chối, từ chối mấy giờ\nko xem đc\n\nấn đã xem cái là mất luôn đơn",
   "haiLong": null,
@@ -60,6 +60,14 @@
           "tep": "tep/b1123455-1.PNG"
         }
       ]
+    },
+    {
+      "luc": "2026-12-29T10:26:04.779Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Cảm ơn các em đã gửi ảnh. Các em nói đúng: trước đây thông báo \"Kết quả duyệt\" chỉ có một dòng chữ, không có chỗ bấm sang đơn, và bấm \"Đã xem\" là thông báo mất hẳn. Anh đã sửa:\n- Mỗi thông báo \"Kết quả duyệt\" (và \"Đội tự quyết\") có thêm nút \"Xem đơn\" ở cột Thao tác. Bấm vào là mở trang đơn mua: dòng hàng, số tiền, và khung \"Luồng duyệt\" ghi ai duyệt hoặc ai trả lại, lúc mấy giờ, ý kiến của người duyệt.\n- Khung \"Luồng duyệt\" nay ghi cả giờ (trước chỉ ghi ngày).\n- Có thêm ô \"Hiện cả thông báo đã xem\": đánh dấu vào là thấy lại các thông báo đã bấm \"Đã xem\" (kèm giờ đã xem), vẫn bấm \"Xem đơn\" được.\n\nBản demo cập nhật trong khoảng 30 phút. Cách thử lại:\n1. Tải lại trang, đăng nhập vattu.tp.gialap.\n2. Bấm chuông (hoặc mục \"Nhắc hạn\").\n3. Ở khối \"Thông báo mới\", ô \"Loại thông báo\" chọn \"Kết quả duyệt\". Nếu thông báo đã bấm \"Đã xem\" rồi thì đánh dấu ô \"Hiện cả thông báo đã xem\".\n4. Ở dòng DM-0044 (bị trả lại) hoặc DM-0047, bấm \"Xem đơn\".\n5. Kéo xuống khung \"Luồng duyệt\" để xem ai duyệt hoặc trả lại, lúc mấy giờ, ý kiến.\n\nLưu ý: các thông báo cũ đã gửi trước bản sửa cũng có nút \"Xem đơn\". Nếu dòng nào không có nút, hoặc bấm vào báo không có quyền xem, các em bấm \"Chưa ổn\" và ghi giúp anh số đơn.",
+      "tep": []
     }
   ]
 }
