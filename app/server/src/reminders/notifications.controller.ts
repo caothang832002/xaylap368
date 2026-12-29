@@ -14,6 +14,8 @@ import { ReminderNotificationService } from './notifier.js';
 import { daysBetween } from './reminders.js';
 
 const DispatchInput = z.object({ ngay: zDate.optional() });
+/** GY-0048: mã loại thông báo để lọc (chữ in hoa, gạch dưới). */
+const KindQuery = z.object({ loai: z.string().regex(/^[A-Z_]{2,40}$/, 'Loại thông báo không hợp lệ.').optional() });
 
 /** Điều kiện "thông báo của tôi": của chính mình VÀ (dự án mình còn được xem HOẶC không thuộc dự án) — thay cho lớp lọc phạm vi, vốn bỏ dòng không có dự án. */
 function mine(me: UserContext, extra: Record<string, unknown> = {}) {
@@ -29,15 +31,28 @@ export class NotificationsController {
     private readonly service: ReminderNotificationService,
   ) {}
 
-  /** Hộp thông báo: soát và ghi thông báo mới của mình, rồi trả 200 thông báo gần nhất (`?chuaDoc=1` chỉ lấy chưa xem). */
+  /**
+   * Hộp thông báo: soát và ghi thông báo mới của mình, rồi trả 200 thông báo gần nhất (`?chuaDoc=1` chỉ lấy chưa xem).
+   * GY-0048, GY-0049 (phiếu góp ý 29/12): người có hàng trăm thông báo nhắc hạn chưa xem không tìm được thông báo "Kết quả duyệt",
+   * "Đội tự quyết" (lần mở hộp ghi thêm nhắc mới nên các thông báo đó bị đẩy xuống dưới). Thêm `?loai=` để lọc đúng một loại, và
+   * `theoLoai`: số thông báo chưa xem của từng loại (cho ô lọc). Chỉ lọc thông báo của chính mình; không đổi quyền, không đổi cách gửi.
+   */
   @Get('thong-bao')
-  async inbox(@CurrentUser() me: UserContext, @Query('chuaDoc') unreadOnly?: string) {
+  async inbox(@CurrentUser() me: UserContext, @Query('chuaDoc') unreadOnly?: string, @Query('loai') rawKind?: string) {
     const at = today();
     const moi = await this.service.dispatchFor(me, at);
-    const rows = await this.prisma.reminderNotification.findMany({ where: mine(me, unreadOnly === '1' || unreadOnly === 'true' ? { readAt: null } : {}), orderBy: [{ createdAt: 'desc' }, { dueDate: 'asc' }], take: 200 });
+    const kind = parseInput(KindQuery, { loai: rawKind || undefined }).loai;
+    const rows = await this.prisma.reminderNotification.findMany({
+      where: mine(me, { ...(unreadOnly === '1' || unreadOnly === 'true' ? { readAt: null } : {}), ...(kind ? { kind } : {}) }),
+      orderBy: [{ createdAt: 'desc' }, { dueDate: 'asc' }],
+      take: 200,
+    });
     const chuaDoc = await this.prisma.reminderNotification.count({ where: mine(me, { readAt: null }) });
+    const groups = await this.prisma.reminderNotification.groupBy({ by: ['kind'], where: mine(me, { readAt: null }), _count: { _all: true } });
+    const theoLoai: Record<string, number> = Object.fromEntries(groups.map((g) => [g.kind, g._count._all]));
     return {
       chuaDoc,
+      theoLoai,
       moi,
       muc: rows.map((n) => ({
         id: n.id, khoa: n.key, loai: n.kind, doiTuongId: n.entityId, duAnId: n.projectId, noiDung: n.message, hetHan: n.dueDate, mucNhac: n.level, moc: n.milestone,

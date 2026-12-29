@@ -10,7 +10,7 @@ import { api } from '../api';
 import { ActionButton, Status, useLoad } from '../components/common';
 import { Card, Kpi, PagedDataTable, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, TextInput, type Column } from '../components/ui';
 import { formatDate } from '../format';
-import { boardQuery, cameraAckEventId, KIND_ORDER, kindLabel, kindOption, remainingText, sourcePath, type Board, type Inbox, type Item, type NotificationRow } from '../reminders/model';
+import { boardQuery, cameraAckEventId, KIND_ORDER, kindLabel, kindOption, notificationKindOptions, remainingText, sourcePath, type Board, type Inbox, type Item, type NotificationRow } from '../reminders/model';
 import { href } from '../router';
 import { MorningBriefCard } from '../command/MorningBrief';
 
@@ -35,9 +35,12 @@ function openLink(loai: Item['loai'], id: string, duAnId: string | null | undefi
 
 /** Thông báo chưa xem của người đang đăng nhập. Máy chủ chưa có API thông báo (bản cũ) thì không hiện khối này. */
 function NewNotifications({ projectName }: { projectName: (id: string | null | undefined) => string }) {
-  const inbox = useLoad(() => api.get<Inbox>('/thong-bao?chuaDoc=1'), []);
+  // GY-0048, GY-0049: lọc theo loại (máy chủ lọc) để tìm "Kết quả duyệt", "Đội tự quyết" giữa hàng trăm nhắc hạn chưa xem.
+  const [kind, setKind] = useState('');
+  const inbox = useLoad(() => api.get<Inbox>(`/thong-bao?chuaDoc=1${kind ? `&loai=${encodeURIComponent(kind)}` : ''}`), [kind]);
   if (!inbox.data) return null;
   const rows = inbox.data.muc;
+  const kindOptions = notificationKindOptions(inbox.data.theoLoai, kind);
   const columns: Column<NotificationRow>[] = [
     { key: 'muc', header: 'Mức', render: (n) => levelBadge(n.mucNhac === 'QUA_HAN') },
     { key: 'loai', header: 'Loại', render: (n) => kindLabel(n.loai) },
@@ -77,6 +80,16 @@ function NewNotifications({ projectName }: { projectName: (id: string | null | u
       }
     >
       <p className="ui-chu-phu">Mỗi mục chỉ được nhắc một lần cho mỗi mốc; sang mốc gần hơn hoặc khi quá hạn mới nhắc lại.</p>
+      {(kindOptions.length > 1 || kind) && (
+        <SelectInput label="Loại thông báo" value={kind} onChange={(e) => setKind(e.target.value)}>
+          <option value="">Tất cả thông báo chưa xem ({inbox.data.chuaDoc})</option>
+          {kindOptions.map((o) => (
+            <option key={o.loai} value={o.loai}>
+              {kindLabel(o.loai)} ({o.soLuong})
+            </option>
+          ))}
+        </SelectInput>
+      )}
       {/* GD-19: hàng trăm thông báo thì chia trang (20 dòng), không kéo trang dài hàng chục màn hình. */}
       <PagedDataTable
         pageSize={20}

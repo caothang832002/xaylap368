@@ -75,7 +75,21 @@ export interface NotificationRow {
 
 export interface Inbox {
   chuaDoc: number;
+  /** GY-0048: số thông báo chưa xem theo loại (máy chủ bản cũ không trả). */
+  theoLoai?: Record<string, number>;
   muc: NotificationRow[];
+}
+
+/**
+ * GY-0048, GY-0049: thứ tự loại ở ô lọc thông báo — "Kết quả duyệt", "Đội tự quyết" (chỉ có ở hộp thông báo) đứng đầu để người nhiều nhắc
+ * hạn tìm ra ngay; các loại khác theo số chưa xem giảm dần. Loại đang chọn mà hết thông báo chưa xem vẫn giữ trong danh sách.
+ */
+export function notificationKindOptions(counts: Record<string, number> | undefined, selected: string): { loai: string; soLuong: number }[] {
+  const entries = Object.entries(counts ?? {}).filter(([, n]) => n > 0);
+  if (selected && !entries.some(([k]) => k === selected)) entries.push([selected, 0]);
+  const first = Object.keys(NOTIFICATION_ONLY_LABELS);
+  const rank = (k: string) => (first.includes(k) ? first.indexOf(k) : first.length);
+  return entries.sort((a, b) => rank(a[0]) - rank(b[0]) || b[1] - a[1] || a[0].localeCompare(b[0])).map(([loai, soLuong]) => ({ loai, soLuong }));
 }
 
 export const KIND_LABELS: Record<ReminderKind, string> = {

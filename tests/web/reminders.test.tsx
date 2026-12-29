@@ -4,7 +4,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setToken } from '../../app/web/src/api';
 import { RemindersPage } from '../../app/web/src/pages/RemindersPage';
-import { boardQuery, KIND_LABELS, kindLabel, kindOption, remainingText, sourcePath, type Board, type Inbox, type Item } from '../../app/web/src/reminders/model';
+import { boardQuery, KIND_LABELS, kindLabel, kindOption, notificationKindOptions, remainingText, sourcePath, type Board, type Inbox, type Item } from '../../app/web/src/reminders/model';
 import { mockServer } from './helpers';
 
 const item = (loai: Item['loai'], id: string, moTa: string, muc: Item['muc'], duAnId = 'p1'): Item => ({ loai, id, duAnId, moTa, hetHan: '2026-12-06T00:00:00.000Z', khoa: `${loai}:${id}`, muc });
@@ -194,5 +194,25 @@ describe('M7-2: màn hình trung tâm nhắc hạn', () => {
     expect(screen.getByText('Đã quá hạn', { selector: '.ui-so-lieu-nhan' }).closest('.ui-so-lieu')).toHaveTextContent('Đã quá hạn1');
     expect(screen.queryByText(/Thông báo mới/)).toBeNull();
     expect(within(screen.getByLabelText('Loại')).getAllByRole('option')).toHaveLength(34); // M28-5: thêm bản vẽ; M23-1: thêm an toàn; M24-7: thêm camera; M21-3: thêm sản lượng; M19-1: thêm nhân sự; M20-2: thêm công việc; M17-1: thêm đấu thầu
+  });
+  it('GY-0048, GY-0049: ô "Loại thông báo" đưa "Kết quả duyệt", "Đội tự quyết" lên đầu, chọn thì máy chủ lọc đúng loại', async () => {
+    expect(notificationKindOptions({ BAO_HIEM: 300, TU_QUYET: 1, KET_QUA_DUYET: 2, DE_TRINH: 5 }, '').map((o) => o.loai)).toEqual(['TU_QUYET', 'KET_QUA_DUYET', 'BAO_HIEM', 'DE_TRINH']);
+    expect(notificationKindOptions({ BAO_HIEM: 3 }, 'KET_QUA_DUYET')).toEqual([{ loai: 'KET_QUA_DUYET', soLuong: 0 }, { loai: 'BAO_HIEM', soLuong: 3 }]);
+    expect(notificationKindOptions(undefined, '')).toEqual([]);
+    const ketQua = { ...INBOX.muc[0]!, id: 'kq1', loai: 'KET_QUA_DUYET' as Inbox['muc'][number]['loai'], noiDung: 'Đơn mua — DM-0047: đã duyệt xong mọi cấp.' };
+    const { calls } = mockServer({
+      '/api/nhac-han': BOARD,
+      '/api/du-an': PROJECTS,
+      '/api/thong-bao': (_init: unknown, url: string) => ({
+        body: url.includes('loai=KET_QUA_DUYET') ? { chuaDoc: 3, theoLoai: { BAO_HIEM: 2, KET_QUA_DUYET: 1 }, muc: [ketQua] } : { ...INBOX, chuaDoc: 3, theoLoai: { BAO_HIEM: 2, KET_QUA_DUYET: 1 } },
+      }),
+    });
+    render(<RemindersPage />);
+    const select = await screen.findByLabelText('Loại thông báo');
+    const names = within(select).getAllByRole('option').map((o) => o.textContent);
+    expect(names).toEqual(['Tất cả thông báo chưa xem (3)', 'Kết quả duyệt (1)', 'Bảo hiểm (2)']);
+    fireEvent.change(select, { target: { value: 'KET_QUA_DUYET' } });
+    await waitFor(() => expect(calls.some((c) => c.url === '/api/thong-bao?chuaDoc=1&loai=KET_QUA_DUYET')).toBe(true));
+    expect(await screen.findByText('Đơn mua — DM-0047: đã duyệt xong mọi cấp.')).toBeInTheDocument();
   });
 });

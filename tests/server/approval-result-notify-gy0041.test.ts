@@ -66,4 +66,19 @@ describe.skipIf(!hasDatabase)('GY-0041: thông báo kết quả duyệt trong �
     expect(mine).toHaveLength(1);
     expect(mine[0]!.noiDung).toMatch(/bị trả lại\. Lý do: Chưa rõ hạng mục \(giả lập\)\.$/);
   });
+  it('GY-0048, GY-0049: lọc hộp thông báo theo loại (?loai=), đếm chưa xem theo loại; loại sai thì 400', async () => {
+    const r = await post(chief, `/du-an/${projectId}/de-xuat-vat-tu`, { ngay: '2026-12-03', dong: [{ vatTuId: cement, soLuong: '2' }] });
+    await post(chief, `/de-xuat-vat-tu/${r.id}/gui`);
+    await post(director, `/de-xuat-vat-tu/${r.id}/duyet`);
+    // Một nhắc hạn loại khác chưa xem của chính người đó, để chắc bộ lọc loại đi.
+    await t.prisma.reminderNotification.create({ data: { userId: chief.id, projectId, key: uniq('BAO_HIEM:gy0048'), kind: 'BAO_HIEM', entityId: r.id, message: 'Nhắc giả lập (GY-0048)', dueDate: new Date(), level: 'MOC', milestone: 7, channels: ['UNG_DUNG'] } });
+    const all = (await api(t.app, chief).get('/thong-bao?chuaDoc=1')).body as Inbox & { theoLoai: Record<string, number> };
+    expect(all.theoLoai.KET_QUA_DUYET).toBeGreaterThanOrEqual(1);
+    expect(all.theoLoai.BAO_HIEM).toBeGreaterThanOrEqual(1);
+    const only = (await api(t.app, chief).get('/thong-bao?chuaDoc=1&loai=KET_QUA_DUYET')).body as Inbox;
+    expect(only.muc.length).toBeGreaterThanOrEqual(1);
+    expect(only.muc.every((m) => m.loai === 'KET_QUA_DUYET')).toBe(true);
+    expect((await api(t.app, director).get('/thong-bao?chuaDoc=1&loai=KET_QUA_DUYET')).body.muc.filter((m: { doiTuongId: string }) => m.doiTuongId === r.id)).toHaveLength(0);
+    expect((await api(t.app, chief).get('/thong-bao?loai=abc;drop')).status).toBe(400);
+  });
 });
