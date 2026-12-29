@@ -4,14 +4,14 @@
   "loai": "LOI",
   "tieuDe": "Bài 3. Vật tư: đề xuất, mua, nhập, xuất, trả tiền- Bước 2",
   "noiDung": "Kiểm tra xem đây có phải lỗi ko\r\nE2E-09 (Bài 3 B2 — Duyệt một phần đề xuất vật tư GLC-NA-04) — Lệch phân quyền: Đề xuất chờ duyệt đẩy sang bậc Ban điều hành khu vực, nhưng tài khoản bdh.khuvuc.gialap vẫn không chọn được dự án GLC-NA-04 để mở duyệt.",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "DA_DONG",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": null,
   "soLanMoLai": 0,
   "lyDoMoLai": null,
-  "haiLong": null,
+  "haiLong": 5,
   "nguoiGui": {
     "hoTen": "Pháp chế giả lập",
     "vaiTro": [
