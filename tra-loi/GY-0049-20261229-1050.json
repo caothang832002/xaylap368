@@ -1,0 +1,8 @@
+{
+  "ma": "GY-0049",
+  "maTraLoi": "GY-0049-20261229-1050",
+  "noiBo": false,
+  "trangThai": "CHO_XAC_NHAN",
+  "phienBanSua": "e36e03f",
+  "noiDung": "Cảm ơn các em đã gửi ảnh. Đúng là trước đây thông báo \"Đội tự quyết\" chỉ có một dòng chữ, không mở được đơn để xem mua gì, bao nhiêu tiền, ai tự quyết, lúc nào. Anh đã sửa:\n- Mỗi thông báo \"Đội tự quyết\" (và \"Kết quả duyệt\") có thêm nút \"Xem đơn\" ở cột Thao tác. Bấm vào là mở trang đơn mua: dòng hàng, số tiền, và khung \"Luồng duyệt\" ghi \"Tự quyết\", tên đội trưởng đã tự quyết, ngày giờ tự quyết.\n- Cột \"Nhắc ngày\" của hai loại thông báo này ghi cả giờ gửi.\n- Có thêm ô \"Hiện cả thông báo đã xem\" để mở lại thông báo đã bấm \"Đã xem\".\n\nBản demo cập nhật trong khoảng 30 phút. Cách thử lại:\n1. Tải lại trang, đăng nhập pgd.khuvuc.gialap (sau đó làm lại với tonghop.tp.gialap).\n2. Bấm chuông (hoặc mục \"Nhắc hạn\").\n3. Ở khối \"Thông báo mới\", ô \"Loại thông báo\" chọn \"Đội tự quyết\". Nếu đã bấm \"Đã xem\" rồi thì đánh dấu ô \"Hiện cả thông báo đã xem\".\n4. Ở dòng DM-0045, bấm \"Xem đơn\".\n5. Xem dòng hàng, số tiền, và khung \"Luồng duyệt\" (ai tự quyết, ngày giờ).\n\nNếu bấm \"Xem đơn\" mà báo không có quyền xem đơn, các em bấm \"Chưa ổn\" và ghi giúp anh tài khoản đang dùng."
+}
