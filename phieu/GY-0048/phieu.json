@@ -1,0 +1,33 @@
+{
+  "ma": "GY-0048",
+  "canTraLoi": true,
+  "loai": "LOI",
+  "tieuDe": "Cải tiến 23/12 — Chuông thông báo \"Kết quả duyệt\"",
+  "noiDung": "Kiểm tra kỹ đây có phải là lỗi ko?\r\nE2E-20 (Cải tiến 23/12 — Chuông thông báo \"Kết quả duyệt\") — Lỗi thật chưa sửa: Đơn DM-0047 (12.000.000 đ) đã được bdh.khuvuc.gialap duyệt xong cấp cuối, nhưng vattu.tp.gialap bấm chuông #/nhac-han vẫn không thấy DM-0047 và danh sách lọc loại vẫn chưa có mục \"Kết quả duyệt\".",
+  "trangThai": "MOI",
+  "mucUuTien": "P3",
+  "anhHuong": null,
+  "coCachKhac": null,
+  "phienBanSua": null,
+  "soLanMoLai": 0,
+  "lyDoMoLai": null,
+  "haiLong": null,
+  "nguoiGui": {
+    "hoTen": "Pháp chế giả lập",
+    "vaiTro": [
+      "PHAP_CHE"
+    ]
+  },
+  "nguCanh": {
+    "trang": "gop-y",
+    "duongDan": "https://368.bonben.us/#/gop-y",
+    "trinhDuyet": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+    "manHinh": "2133x1103",
+    "phienBan": null
+  },
+  "taoLuc": "2026-12-29T02:11:50.218Z",
+  "hanTraLoi": "2026-12-30T02:11:00.000Z",
+  "hanSua": "2027-01-09T02:11:00.000Z",
+  "tep": [],
+  "tin": []
+}
