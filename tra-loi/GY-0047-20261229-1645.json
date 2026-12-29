@@ -1,7 +1,0 @@
-{
-  "ma": "GY-0047",
-  "maTraLoi": "GY-0047-20261229-1645",
-  "noiDung": "Anh đã xem ảnh các em gửi: tài khoản Trần Công Tùng (antoan.tb.gialap) mở Việc của tôi → Tôi làm vẫn trống, ô Dự án chỉ có \"Mọi dự án\". Anh xác nhận đây là lỗi cần sửa, không phải do các em thao tác sai.\n\nAnh đã đọc lại mã: việc \"Lỗi giao tôi khắc phục\" có viết sẵn cho người được giao ghim lỗi Ảnh 360, nhưng trên bản demo vẫn không hiện với tài khoản cán bộ an toàn cấp công ty. Chỗ lệch chỉ thấy được khi chạy lại đúng các bước trên dữ liệu giống bản demo (tạo ghim, chọn người xử lý cấp công ty, rồi mở Việc của tôi). Việc này đã được xếp vào hàng sửa (mã GY-0047), cùng với phần xoay đồng bộ hai ảnh 360 ở nút \"So cùng một điểm\". Sửa xong anh sẽ báo ngay trong phiếu này, kèm cách thử lại.\n\nTrong lúc chờ, các em tạm dùng cách sau để người được giao vẫn biết việc:\n1. Đăng nhập antoan.tb.gialap, chọn dự án GL-CAU-01 ở ô trên cùng.\n2. Bấm mục \"Đề trình, tồn tại\" ở menu, chọn thẻ \"Tồn tại hiện trường\".\n3. Tìm phiếu TT-… vừa tạo từ ghim (trạng thái Mở) để xử lý.",
-  "trangThai": "DANG_XU_LY",
-  "mucUuTien": "P2"
-}
