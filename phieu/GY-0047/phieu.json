@@ -1,6 +1,6 @@
 {
   "ma": "GY-0047",
-  "canTraLoi": false,
+  "canTraLoi": true,
   "loai": "LOI",
   "tieuDe": "(Bài 8 mới — Ghim lỗi Ảnh 360 GL-CAU-01)",
   "noiDung": "Kiểm tra kỹ đây có phải là lỗi ko?\r\n\r\nE2E-14 (Bài 8 mới — Ghim lỗi Ảnh 360 GL-CAU-01) — Lỗi thật chưa sửa: Đã tạo ghim lỗi mới giao cho antoan.tb.gialap (chưa đóng phiếu), nhưng đăng nhập antoan.tb.gialap mở Việc của tôi (#/cong-viec) → Tôi làm vẫn trống hoàn toàn (ViecCuaToi=false, bộ lọc dự án chỉ hiện \"Mọi dự án\"); bước xoay đồng bộ 2 ảnh 360 vẫn báo SyncV2Diff=false.",
@@ -45,6 +45,21 @@
       "noiBo": false,
       "noiDung": "Anh đã ghi nhận lỗi này và đang cho kiểm lại kỹ, chưa sửa trong lượt này. Theo mã hiện tại, người được chọn ở ô \"Giao người xử lý\" của ghim lỗi Ảnh 360 sẽ thấy việc ở Việc của tôi → nhóm \"Tôi làm\" (mục \"Lỗi giao tôi khắc phục\") cho tới khi phiếu tồn tại không còn ở trạng thái mở. Anh cần đối chiếu với dữ liệu trên bản demo để tìm vì sao tài khoản antoan.tb.gialap không thấy, cùng với phần xoay đồng bộ hai ảnh 360. Sửa xong anh sẽ báo trong phiếu này.\n\nTrong lúc chờ, các em giúp anh kiểm hai điều (đăng nhập tài khoản đã tạo ghim):\n1. Mở lại ghim lỗi vừa tạo, xem phiếu tồn tại (mã TT-...) đang ở trạng thái nào. Nếu đã bấm \"Báo đã sửa\" hoặc đã đóng thì việc biến khỏi Việc của tôi là đúng thiết kế.\n2. Xem ghim đó có ghi người được giao xử lý là Trần Công Tùng (antoan.tb.gialap) không.\nCác em gửi thêm ảnh chụp phiếu tồn tại đó vào phiếu góp ý này giúp anh.",
       "tep": []
+    },
+    {
+      "luc": "2026-12-29T08:26:44.118Z",
+      "tu": "NGUOI_GUI",
+      "nguoiViet": "Pháp chế giả lập",
+      "noiBo": false,
+      "noiDung": "Anh AI tự kiểm tra tiếp và đưa ra giải pháp nếu là lỗi thật nhé",
+      "tep": [
+        {
+          "ten": "1.PNG",
+          "loai": "image/png",
+          "kichThuoc": 123005,
+          "tep": "tep/f9c7e5f3-1.PNG"
+        }
+      ]
     }
   ]
 }
