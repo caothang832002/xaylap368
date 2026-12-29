@@ -42,6 +42,7 @@ import {
   draftFromView,
   isPositiveQtyText,
   progressBarWidthPct,
+  nextOpenWeekMonday,
   shiftMondayIso,
   toSaveWeekPayload,
   validateDraftLines,
@@ -483,8 +484,9 @@ export function WeeklyQuickReportPage({ projectId, initialWeek }: { projectId: s
                   <p>{view.thaoTac.traLai ? narrow ? 'Muốn sửa số liệu thì bấm Trả về nháp để sửa ở thanh nút cuối màn hình, sửa xong gửi lại. Muốn nhập tuần khác thì bấm mũi tên cạnh tên tuần.' : 'Muốn sửa số liệu thì trả báo cáo về nháp, sửa xong gửi lại. Muốn nhập tuần khác thì bấm Tuần trước hoặc Tuần sau.' : lockedHint(view)}</p>
                   {/* GY-0036c: người không trả lại được vẫn có lối đi tiếp ngay tại chỗ, không phải tự tìm mũi tên chọn tuần. */}
                   {!view.thaoTac.traLai && view.trangThai !== 'NHAP' && view.trangThai !== 'CHUA_LAP' && (
-                    <Button variant="phu" small onClick={() => openWeek(shiftMondayIso(view.tuan.tuNgay, 1))}>
-                      Mở báo cáo tuần sau <ChevronRight size={16} aria-hidden="true" />
+                    // GY-0036 (mở lại lần 4): bỏ qua các tuần sau cũng đã khóa, mở thẳng tuần gần nhất còn nhập được.
+                    <Button variant="phu" small onClick={() => openWeek(nextOpenWeekMonday(view.tuan.tuNgay, historyLoad.data ?? []))}>
+                      Mở tuần còn nhập được (từ {formatDate(nextOpenWeekMonday(view.tuan.tuNgay, historyLoad.data ?? []))}) <ChevronRight size={16} aria-hidden="true" />
                     </Button>
                   )}
                   {view.thaoTac.traLai && !narrow && (

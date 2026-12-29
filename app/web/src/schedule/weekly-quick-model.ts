@@ -254,6 +254,18 @@ export function shiftMondayIso(mondayIso: string, deltaWeeks: number): string {
   return dt.toISOString().slice(0, 10);
 }
 
+/**
+ * GY-0036 (mở lại lần 4, 29/12): tuần sau cũng đã gửi hoặc đã xác nhận (người thử, bài kiểm tự động chạy nhiều lượt) nên nút "Mở báo cáo
+ * tuần sau" lại vào một tuần khóa. Tìm tuần gần nhất SAU `fromMondayIso` còn nhập được: chưa lập, hoặc đang nháp. Dựa vào danh sách lịch
+ * sử máy chủ trả (52 tuần mới nhất); tuần không có trong danh sách là chưa lập. Chỉ để chọn tuần, không đổi quyền hay trạng thái.
+ */
+export function nextOpenWeekMonday(fromMondayIso: string, history: readonly Pick<WeeklyQuickHistoryRow, 'tuNgay' | 'trangThai'>[], maxWeeks = 104): string {
+  const locked = new Set(history.filter((row) => row.trangThai === 'DA_GUI' || row.trangThai === 'DA_XAC_NHAN').map((row) => row.tuNgay.slice(0, 10)));
+  let monday = shiftMondayIso(fromMondayIso, 1);
+  for (let i = 0; i < maxWeeks && locked.has(monday); i += 1) monday = shiftMondayIso(monday, 1);
+  return monday;
+}
+
 /** Khối lượng có > 0 không (so chuỗi, không qua số thực). */
 export function isPositiveQtyText(value: string | null | undefined): boolean {
   if (!value) return false;
