@@ -1,8 +1,10 @@
 {
-  "xuatLuc": "2026-12-29T01:56:04.114Z",
-  "soPhieu": 9,
+  "xuatLuc": "2026-12-29T02:11:04.418Z",
+  "soPhieu": 11,
   "canTraLoi": [
-    "GY-0036"
+    "GY-0036",
+    "GY-0046",
+    "GY-0047"
   ],
   "phieu": [
     {
@@ -58,6 +60,18 @@
       "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "Nếu CĐT chấp nhận thanh toán ít hơn"
+    },
+    {
+      "ma": "GY-0046",
+      "trangThai": "MOI",
+      "loai": "LOI",
+      "tieuDe": "Bài 3. Vật tư: đề xuất, mua, nhập, xuất, trả tiền- Bước 2"
+    },
+    {
+      "ma": "GY-0047",
+      "trangThai": "MOI",
+      "loai": "LOI",
+      "tieuDe": "(Bài 8 mới — Ghim lỗi Ảnh 360 GL-CAU-01)"
     }
   ]
 }

@@ -1,0 +1,33 @@
+{
+  "ma": "GY-0047",
+  "canTraLoi": true,
+  "loai": "LOI",
+  "tieuDe": "(Bài 8 mới — Ghim lỗi Ảnh 360 GL-CAU-01)",
+  "noiDung": "Kiểm tra kỹ đây có phải là lỗi ko?\r\n\r\nE2E-14 (Bài 8 mới — Ghim lỗi Ảnh 360 GL-CAU-01) — Lỗi thật chưa sửa: Đã tạo ghim lỗi mới giao cho antoan.tb.gialap (chưa đóng phiếu), nhưng đăng nhập antoan.tb.gialap mở Việc của tôi (#/cong-viec) → Tôi làm vẫn trống hoàn toàn (ViecCuaToi=false, bộ lọc dự án chỉ hiện \"Mọi dự án\"); bước xoay đồng bộ 2 ảnh 360 vẫn báo SyncV2Diff=false.",
+  "trangThai": "MOI",
+  "mucUuTien": "P3",
+  "anhHuong": null,
+  "coCachKhac": null,
+  "phienBanSua": null,
+  "soLanMoLai": 0,
+  "lyDoMoLai": null,
+  "haiLong": null,
+  "nguoiGui": {
+    "hoTen": "Pháp chế giả lập",
+    "vaiTro": [
+      "PHAP_CHE"
+    ]
+  },
+  "nguCanh": {
+    "trang": "gop-y",
+    "duongDan": "https://368.bonben.us/#/gop-y",
+    "trinhDuyet": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+    "manHinh": "2133x1103",
+    "phienBan": null
+  },
+  "taoLuc": "2026-12-29T02:10:53.252Z",
+  "hanTraLoi": "2026-12-30T02:10:00.000Z",
+  "hanSua": "2027-01-09T02:10:00.000Z",
+  "tep": [],
+  "tin": []
+}
