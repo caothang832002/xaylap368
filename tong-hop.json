@@ -1,7 +1,10 @@
 {
-  "xuatLuc": "2026-12-29T08:11:04.462Z",
+  "xuatLuc": "2026-12-29T08:26:03.844Z",
   "soPhieu": 13,
-  "canTraLoi": [],
+  "canTraLoi": [
+    "GY-0048",
+    "GY-0049"
+  ],
   "phieu": [
     {
       "ma": "GY-0001",
@@ -71,13 +74,13 @@
     },
     {
       "ma": "GY-0048",
-      "trangThai": "CHO_XAC_NHAN",
+      "trangThai": "MO_LAI",
       "loai": "LOI",
       "tieuDe": "Cải tiến 23/12 — Chuông thông báo \"Kết quả duyệt\""
     },
     {
       "ma": "GY-0049",
-      "trangThai": "CHO_XAC_NHAN",
+      "trangThai": "MO_LAI",
       "loai": "LOI",
       "tieuDe": "Bài 7i — Thông báo sau khi Đội trưởng tự quyết 10 triệu DM-0045"
     }
