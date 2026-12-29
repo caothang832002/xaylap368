@@ -1,5 +1,6 @@
 // M7-2 (docs/46 mục M7): trung tâm nhắc hạn — kiểu dữ liệu, tên loại, đường dẫn sang mục gốc, tham số lọc.
 // Giao diện không tự tính hạn hay mốc: mức nhắc, số ngày, bảng đếm theo loại đều do máy chủ trả.
+import { documentPath } from '../approvals/model';
 import { bidReminderPath } from '../bidding/model';
 import { machineReminderPath } from '../machines/model';
 import { safetyReminderPath } from '../safety/desk-model';
@@ -71,6 +72,8 @@ export interface NotificationRow {
   soNgayConLai: number;
   guiLuc: string;
   daDocLuc: string | null;
+  /** GY-0048, GY-0049: chứng từ của phiên duyệt (chỉ thông báo "Kết quả duyệt", "Đội tự quyết"; máy chủ bản cũ không trả). */
+  chungTu?: { loai: string; id: string } | null;
 }
 
 export interface Inbox {
@@ -78,6 +81,19 @@ export interface Inbox {
   /** GY-0048: số thông báo chưa xem theo loại (máy chủ bản cũ không trả). */
   theoLoai?: Record<string, number>;
   muc: NotificationRow[];
+}
+
+/**
+ * GY-0048, GY-0049 (mở lại 29/12): đường dẫn mở từ một thông báo. "Kết quả duyệt", "Đội tự quyết" mở trang chứng từ của phiên duyệt
+ * (đơn mua: dòng hàng, số tiền, khung Luồng duyệt ghi ai duyệt/trả lại, lúc nào, ý kiến); loại khác như dòng nhắc hạn.
+ */
+export function notificationPath(n: Pick<NotificationRow, 'loai' | 'doiTuongId' | 'duAnId' | 'khoa' | 'chungTu'>): string | null {
+  if (isNotificationOnlyKind(n.loai)) return n.chungTu ? documentPath(n.chungTu.loai, n.chungTu.id, n.duAnId) : null;
+  return sourcePath(n.loai, n.doiTuongId, n.duAnId, n.khoa);
+}
+
+export function isNotificationOnlyKind(loai: string): boolean {
+  return Object.prototype.hasOwnProperty.call(NOTIFICATION_ONLY_LABELS, loai);
 }
 
 /**

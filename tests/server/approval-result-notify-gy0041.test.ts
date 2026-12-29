@@ -81,4 +81,22 @@ describe.skipIf(!hasDatabase)('GY-0041: thông báo kết quả duyệt trong �
     expect((await api(t.app, director).get('/thong-bao?chuaDoc=1&loai=KET_QUA_DUYET')).body.muc.filter((m: { doiTuongId: string }) => m.doiTuongId === r.id)).toHaveLength(0);
     expect((await api(t.app, chief).get('/thong-bao?loai=abc;drop')).status).toBe(400);
   });
+  it('GY-0048, GY-0049 (mở lại): thông báo kết quả duyệt trả kèm loại, mã chứng từ để mở trang chứng từ; nhắc hạn loại khác không có', async () => {
+    const r = await post(chief, `/du-an/${projectId}/de-xuat-vat-tu`, { ngay: '2026-12-04', dong: [{ vatTuId: cement, soLuong: '4' }] });
+    await post(chief, `/de-xuat-vat-tu/${r.id}/gui`);
+    await post(director, `/de-xuat-vat-tu/${r.id}/duyet`);
+    const id = await requestId(r.id);
+    type Row = { id: string; loai: string; doiTuongId: string; chungTu?: { loai: string; id: string } | null; daDocLuc: string | null };
+    const rows = ((await api(t.app, chief).get('/thong-bao?loai=KET_QUA_DUYET')).body as { muc: Row[] }).muc;
+    const mine = rows.find((m) => m.doiTuongId === id)!;
+    expect(mine.chungTu).toEqual({ loai: 'DE_XUAT_VAT_TU', id: r.id });
+    // Bấm "Đã xem" rồi vẫn mở lại được khi xem cả thông báo đã xem (không có ?chuaDoc=1).
+    await post(chief, `/thong-bao/${mine.id}/da-doc`);
+    expect(((await api(t.app, chief).get('/thong-bao?chuaDoc=1&loai=KET_QUA_DUYET')).body as { muc: Row[] }).muc.some((m) => m.id === mine.id)).toBe(false);
+    const again = ((await api(t.app, chief).get('/thong-bao?loai=KET_QUA_DUYET')).body as { muc: Row[] }).muc.find((m) => m.id === mine.id)!;
+    expect(again.daDocLuc).not.toBeNull();
+    expect(again.chungTu).toEqual({ loai: 'DE_XUAT_VAT_TU', id: r.id });
+    const other = ((await api(t.app, chief).get('/thong-bao?loai=BAO_HIEM')).body as { muc: Row[] }).muc;
+    expect(other.every((m) => !('chungTu' in m))).toBe(true);
+  });
 });

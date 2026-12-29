@@ -4,7 +4,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setToken } from '../../app/web/src/api';
 import { RemindersPage } from '../../app/web/src/pages/RemindersPage';
-import { boardQuery, KIND_LABELS, kindLabel, kindOption, notificationKindOptions, remainingText, sourcePath, type Board, type Inbox, type Item } from '../../app/web/src/reminders/model';
+import { boardQuery, KIND_LABELS, kindLabel, kindOption, notificationKindOptions, notificationPath, remainingText, sourcePath, type Board, type Inbox, type Item } from '../../app/web/src/reminders/model';
 import { mockServer } from './helpers';
 
 const item = (loai: Item['loai'], id: string, moTa: string, muc: Item['muc'], duAnId = 'p1'): Item => ({ loai, id, duAnId, moTa, hetHan: '2026-12-06T00:00:00.000Z', khoa: `${loai}:${id}`, muc });
@@ -214,5 +214,28 @@ describe('M7-2: màn hình trung tâm nhắc hạn', () => {
     fireEvent.change(select, { target: { value: 'KET_QUA_DUYET' } });
     await waitFor(() => expect(calls.some((c) => c.url === '/api/thong-bao?chuaDoc=1&loai=KET_QUA_DUYET')).toBe(true));
     expect(await screen.findByText('Đơn mua — DM-0047: đã duyệt xong mọi cấp.')).toBeInTheDocument();
+  });
+  it('GY-0048, GY-0049 (mở lại): "Kết quả duyệt", "Đội tự quyết" có nút "Xem đơn" mở trang đơn mua, ghi giờ gửi; xem cả thông báo đã xem', async () => {
+    type Row = Inbox['muc'][number];
+    const kq: Row = { ...INBOX.muc[0]!, id: 'kq2', loai: 'KET_QUA_DUYET' as Row['loai'], doiTuongId: 'phien1', noiDung: 'Đơn mua — DM-0047: đã duyệt xong mọi cấp.', guiLuc: '2026-12-29T01:05:00.000Z', chungTu: { loai: 'DON_MUA', id: 'dm47' } };
+    const tq: Row = { ...kq, id: 'tq1', loai: 'TU_QUYET' as Row['loai'], doiTuongId: 'phien2', noiDung: 'Đơn mua — DM-0045: đội trưởng tự quyết theo hạn mức.', chungTu: { loai: 'DON_MUA', id: 'dm45' }, daDocLuc: '2026-12-29T02:00:00.000Z' };
+    expect(notificationPath(kq)).toBe('du-an/p1/kho/don-mua/dm47');
+    expect(notificationPath({ ...kq, chungTu: null })).toBeNull();
+    expect(notificationPath({ ...kq, chungTu: undefined })).toBeNull();
+    expect(notificationPath(INBOX.muc[1]!)).toBe(sourcePath('DE_TRINH', 'dt1', 'p1'));
+    const { calls } = mockServer({
+      '/api/nhac-han': BOARD,
+      '/api/du-an': PROJECTS,
+      '/api/thong-bao': (_init: unknown, url: string) => ({ body: url.includes('chuaDoc=1') ? { chuaDoc: 1, theoLoai: { KET_QUA_DUYET: 1 }, muc: [kq] } : { chuaDoc: 1, theoLoai: { KET_QUA_DUYET: 1 }, muc: [kq, tq] } }),
+    });
+    render(<RemindersPage />);
+    const link = await screen.findByRole('link', { name: 'Xem đơn: Đơn mua — DM-0047: đã duyệt xong mọi cấp.' });
+    expect(link).toHaveAttribute('href', '#/du-an/p1/kho/don-mua/dm47');
+    expect(screen.getByText('29/12/2026 08:05')).toBeInTheDocument();
+    expect(screen.queryByText(/DM-0045/)).toBeNull();
+    fireEvent.click(screen.getByLabelText('Hiện cả thông báo đã xem'));
+    await waitFor(() => expect(calls.some((c) => c.url === '/api/thong-bao?')).toBe(true));
+    expect(await screen.findByRole('link', { name: 'Xem đơn: Đơn mua — DM-0045: đội trưởng tự quyết theo hạn mức.' })).toHaveAttribute('href', '#/du-an/p1/kho/don-mua/dm45');
+    expect(screen.getByText('Đã xem 29/12/2026 09:00')).toBeInTheDocument();
   });
 });

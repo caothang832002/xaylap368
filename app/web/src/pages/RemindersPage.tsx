@@ -9,8 +9,9 @@ import { useState } from 'react';
 import { api } from '../api';
 import { ActionButton, Status, useLoad } from '../components/common';
 import { Card, Kpi, PagedDataTable, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, TextInput, type Column } from '../components/ui';
+import { formatDateTime } from '../admin/model';
 import { formatDate } from '../format';
-import { boardQuery, cameraAckEventId, KIND_ORDER, kindLabel, kindOption, notificationKindOptions, remainingText, sourcePath, type Board, type Inbox, type Item, type NotificationRow } from '../reminders/model';
+import { boardQuery, cameraAckEventId, isNotificationOnlyKind, KIND_ORDER, kindLabel, kindOption, notificationKindOptions, notificationPath, remainingText, sourcePath, type Board, type Inbox, type Item, type NotificationRow } from '../reminders/model';
 import { href } from '../router';
 import { MorningBriefCard } from '../command/MorningBrief';
 
@@ -33,11 +34,25 @@ function openLink(loai: Item['loai'], id: string, duAnId: string | null | undefi
   ) : null;
 }
 
+/** GY-0048, GY-0049: "Kết quả duyệt", "Đội tự quyết" có nút "Xem đơn" mở trang chứng từ (ai duyệt, lúc nào, ý kiến); loại khác "Mở" như cũ. */
+function notificationLink(n: NotificationRow) {
+  const path = notificationPath(n);
+  if (!path) return null;
+  const text = isNotificationOnlyKind(n.loai) ? (n.chungTu?.loai === 'DON_MUA' ? 'Xem đơn' : 'Xem chứng từ') : 'Mở';
+  return (
+    <a href={href(path)} aria-label={`${text}: ${n.noiDung}`}>
+      {text}
+    </a>
+  );
+}
+
 /** Thông báo chưa xem của người đang đăng nhập. Máy chủ chưa có API thông báo (bản cũ) thì không hiện khối này. */
 function NewNotifications({ projectName }: { projectName: (id: string | null | undefined) => string }) {
   // GY-0048, GY-0049: lọc theo loại (máy chủ lọc) để tìm "Kết quả duyệt", "Đội tự quyết" giữa hàng trăm nhắc hạn chưa xem.
   const [kind, setKind] = useState('');
-  const inbox = useLoad(() => api.get<Inbox>(`/thong-bao?chuaDoc=1${kind ? `&loai=${encodeURIComponent(kind)}` : ''}`), [kind]);
+  // GY-0048 (mở lại 29/12): bấm "Đã xem" thì thông báo biến mất, người dùng không mở lại được → cho xem cả thông báo đã xem (200 gần nhất).
+  const [showRead, setShowRead] = useState(false);
+  const inbox = useLoad(() => api.get<Inbox>(`/thong-bao?${showRead ? '' : 'chuaDoc=1'}${kind ? `&loai=${encodeURIComponent(kind)}` : ''}`), [kind, showRead]);
   if (!inbox.data) return null;
   const rows = inbox.data.muc;
   const kindOptions = notificationKindOptions(inbox.data.theoLoai, kind);
@@ -47,14 +62,17 @@ function NewNotifications({ projectName }: { projectName: (id: string | null | u
     { key: 'noiDung', header: 'Nội dung', wide: true, render: (n) => n.noiDung },
     { key: 'duAn', header: 'Dự án', render: (n) => projectName(n.duAnId) },
     { key: 'hetHan', header: 'Hạn', render: (n) => formatDate(n.hetHan) },
-    { key: 'gui', header: 'Nhắc ngày', render: (n) => formatDate(n.guiLuc) },
+    // GY-0049: thông báo duyệt, tự quyết ghi cả giờ gửi (ngay lúc quyết định).
+    { key: 'gui', header: 'Nhắc ngày', render: (n) => (isNotificationOnlyKind(n.loai) ? formatDateTime(n.guiLuc) : formatDate(n.guiLuc)) },
     {
       key: 'thaoTac',
       header: 'Thao tác',
       render: (n) => (
         <>
-          {openLink(n.loai, n.doiTuongId, n.duAnId, n.noiDung)}{' '}
-          {cameraAckEventId(n) ? (
+          {notificationLink(n)}{' '}
+          {n.daDocLuc ? (
+            <span className="ui-chu-phu">Đã xem {formatDateTime(n.daDocLuc)}</span>
+          ) : cameraAckEventId(n) ? (
             // CAM-2 (docs/75): bấm "Đã nhận" dừng chuỗi báo vượt cấp và ghi vết người nhận.
             <ActionButton variant="chinh" small action={() => api.post(`/camera/vuot-cap/${cameraAckEventId(n)}/da-nhan`, {})} onDone={inbox.reload}>
               Đã nhận
@@ -80,6 +98,9 @@ function NewNotifications({ projectName }: { projectName: (id: string | null | u
       }
     >
       <p className="ui-chu-phu">Mỗi mục chỉ được nhắc một lần cho mỗi mốc; sang mốc gần hơn hoặc khi quá hạn mới nhắc lại.</p>
+      <label className="ui-chu-phu">
+        <input type="checkbox" checked={showRead} onChange={(e) => setShowRead(e.target.checked)} /> Hiện cả thông báo đã xem
+      </label>
       {(kindOptions.length > 1 || kind) && (
         <SelectInput label="Loại thông báo" value={kind} onChange={(e) => setKind(e.target.value)}>
           <option value="">Tất cả thông báo chưa xem ({inbox.data.chuaDoc})</option>
@@ -93,12 +114,12 @@ function NewNotifications({ projectName }: { projectName: (id: string | null | u
       {/* GD-19: hàng trăm thông báo thì chia trang (20 dòng), không kéo trang dài hàng chục màn hình. */}
       <PagedDataTable
         pageSize={20}
-        caption="Thông báo nhắc hạn chưa xem"
+        caption={showRead ? 'Thông báo gần đây' : 'Thông báo nhắc hạn chưa xem'}
         columns={columns}
         rows={rows}
         rowKey={(n) => n.id}
-        rowTone={(n) => (n.mucNhac === 'QUA_HAN' ? 'loi' : undefined)}
-        empty={{ title: 'Không có thông báo mới.', hint: 'Khi một hạn sang mốc nhắc mới, thông báo sẽ hiện ở đây.' }}
+        rowTone={(n) => (n.mucNhac === 'QUA_HAN' && !n.daDocLuc ? 'loi' : undefined)}
+        empty={{ title: showRead ? 'Không có thông báo.' : 'Không có thông báo mới.', hint: 'Khi một hạn sang mốc nhắc mới, thông báo sẽ hiện ở đây.' }}
       />
     </Card>
   );

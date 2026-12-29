@@ -17,6 +17,9 @@ const DispatchInput = z.object({ ngay: zDate.optional() });
 /** GY-0048: mã loại thông báo để lọc (chữ in hoa, gạch dưới). */
 const KindQuery = z.object({ loai: z.string().regex(/^[A-Z_]{2,40}$/, 'Loại thông báo không hợp lệ.').optional() });
 
+/** GY-0048, GY-0049: loại thông báo có mã đối tượng là phiên duyệt (M32-15 đội tự quyết, GY-0041 kết quả duyệt). */
+const APPROVAL_SESSION_KINDS = new Set(['TU_QUYET', 'KET_QUA_DUYET']);
+
 /** Điều kiện "thông báo của tôi": của chính mình VÀ (dự án mình còn được xem HOẶC không thuộc dự án) — thay cho lớp lọc phạm vi, vốn bỏ dòng không có dự án. */
 function mine(me: UserContext, extra: Record<string, unknown> = {}) {
   const projects = visibleProjects(me);
@@ -50,6 +53,12 @@ export class NotificationsController {
     const chuaDoc = await this.prisma.reminderNotification.count({ where: mine(me, { readAt: null }) });
     const groups = await this.prisma.reminderNotification.groupBy({ by: ['kind'], where: mine(me, { readAt: null }), _count: { _all: true } });
     const theoLoai: Record<string, number> = Object.fromEntries(groups.map((g) => [g.kind, g._count._all]));
+    // GY-0048, GY-0049 (mở lại 29/12): thông báo "Kết quả duyệt", "Đội tự quyết" mang mã phiên duyệt; trả kèm loại và mã chứng từ của phiên
+    // để giao diện mở được trang chứng từ (đơn mua: dòng hàng, số tiền, luồng duyệt: ai duyệt, lúc nào, ý kiến). Chỉ trả mã, không trả nội dung;
+    // trang chứng từ vẫn tự kiểm quyền xem như cũ.
+    const sessionIds = [...new Set(rows.filter((n) => APPROVAL_SESSION_KINDS.has(n.kind) && zUuid.safeParse(n.entityId).success).map((n) => n.entityId))];
+    const sessions = sessionIds.length ? await this.prisma.approvalRequest.findMany({ where: { id: { in: sessionIds } }, select: { id: true, docType: true, docId: true } }) : [];
+    const docOf = new Map(sessions.map((s) => [s.id, { loai: s.docType, id: s.docId }]));
     return {
       chuaDoc,
       theoLoai,
@@ -57,6 +66,7 @@ export class NotificationsController {
       muc: rows.map((n) => ({
         id: n.id, khoa: n.key, loai: n.kind, doiTuongId: n.entityId, duAnId: n.projectId, noiDung: n.message, hetHan: n.dueDate, mucNhac: n.level, moc: n.milestone,
         soNgayConLai: daysBetween(at, n.dueDate), kenh: n.channels, guiLuc: n.createdAt, daDocLuc: n.readAt,
+        ...(APPROVAL_SESSION_KINDS.has(n.kind) ? { chungTu: docOf.get(n.entityId) ?? null } : {}),
       })),
     };
   }

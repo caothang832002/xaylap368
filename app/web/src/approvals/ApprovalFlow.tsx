@@ -1,4 +1,5 @@
 // M14-3 (docs/51 mục M14.6 màn hình 4): khung "Luồng duyệt" dùng chung đặt vào trang chi tiết chứng từ (thay đổi hợp đồng, kỳ thanh toán,
+// GY-0048, GY-0049 (29/12): ghi cả giờ (giờ Việt Nam) lúc trình, lúc duyệt/trả lại, lúc tự quyết — người nhận thông báo cần biết "mấy giờ".
 // dự toán nội bộ…): các cấp của lần trình gần nhất, ai đã duyệt, duyệt thay cho ai, đang chờ ai; các lần trình trước gập lại.
 // M14-3b: đặt thêm vào đơn mua, đề xuất vật tư, hóa đơn nhà cung cấp (duyệt trả), baseline tiến độ.
 // Chỉ hiện — nút duyệt, trả lại vẫn ở trang chứng từ gốc. Chứng từ chưa trình lần nào thì không hiện gì.
@@ -8,14 +9,14 @@ import { useState } from 'react';
 import { api } from '../api';
 import { useLoad } from '../components/common';
 import { Button, Card, Collapsible, StatusBadge } from '../components/ui';
-import { formatDate } from '../format';
+import { formatDateTime } from '../admin/model';
 import { BRANCH_STATUS, CHECK_RESULT_TEXT, roleNames, ROUND_STATUS, waitingText, type FlowBranch, type FlowLevel, type FlowRound, type FlowStep } from './model';
 
 function StepLine({ b }: { b: FlowStep }) {
   return (
     <div className="ui-chu-nho">
       {b.quyetDinh === 'DUYET' ? 'Duyệt' : 'Trả lại'}: {b.nguoi?.hoTen ?? 'người dùng'}
-      {b.thayCho ? ` (duyệt thay cho ${b.thayCho.hoTen ?? 'người ủy quyền'})` : ''} · {formatDate(b.luc)}
+      {b.thayCho ? ` (duyệt thay cho ${b.thayCho.hoTen ?? 'người ủy quyền'})` : ''} · {formatDateTime(b.luc)}
       {b.yKien ? ` · “${b.yKien}”` : ''}
     </div>
   );
@@ -95,13 +96,13 @@ function RoundView({ round }: { round: FlowRound }) {
   return (
     <div>
       <p className="ui-chu-phu">
-        Lần trình {round.lan} — <StatusBadge tone={status.tone}>{status.text}</StatusBadge> — trình bởi {round.nguoiTrinh?.hoTen ?? 'người dùng'} ngày {formatDate(round.trinhLuc)}
+        Lần trình {round.lan} — <StatusBadge tone={status.tone}>{status.text}</StatusBadge> — trình bởi {round.nguoiTrinh?.hoTen ?? 'người dùng'} lúc {formatDateTime(round.trinhLuc)}
         {round.bangHanMuc.macDinh ? ' · theo bảng hạn mức mặc định (do phần mềm đặt, chưa phải quy chế của 368)' : ` · theo bảng hạn mức phiên bản ${round.bangHanMuc.phienBan}, bậc ${round.bangHanMuc.bac}`}
         {round.lyDoHuy ? ` · lý do hủy: ${round.lyDoHuy}` : ''}
       </p>
       {round.tuQuyet && (
         <p>
-          <StatusBadge tone="dat">Tự quyết</StatusBadge> {round.tuQuyet.ghiChu ?? 'Tự quyết theo hạn mức'} — {round.tuQuyet.nguoiLap?.hoTen ?? 'người lập'} (đội trưởng, người lập) ngày {formatDate(round.tuQuyet.luc)}. Ghi nhận ngay, kiểm sau; đã báo Phòng Tổng hợp và PGĐ khu vực.
+          <StatusBadge tone="dat">Tự quyết</StatusBadge> {round.tuQuyet.ghiChu ?? 'Tự quyết theo hạn mức'} — {round.tuQuyet.nguoiLap?.hoTen ?? 'người lập'} (đội trưởng, người lập) lúc {formatDateTime(round.tuQuyet.luc)}. Ghi nhận ngay, kiểm sau; đã báo Phòng Tổng hợp và PGĐ khu vực.
         </p>
       )}
       <ol className="ui-ds-gon" aria-label={`Các cấp duyệt lần trình ${round.lan}`}>
