@@ -1,13 +1,7 @@
 {
-  "xuatLuc": "2026-12-29T03:41:08.527Z",
+  "xuatLuc": "2026-12-29T03:56:05.674Z",
   "soPhieu": 13,
-  "canTraLoi": [
-    "GY-0036",
-    "GY-0046",
-    "GY-0047",
-    "GY-0048",
-    "GY-0049"
-  ],
+  "canTraLoi": [],
   "phieu": [
     {
       "ma": "GY-0001",
@@ -23,7 +17,7 @@
     },
     {
       "ma": "GY-0036",
-      "trangThai": "MO_LAI",
+      "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "Bài 10. Báo cáo tuần nhanh trên điện thoại"
     },
@@ -65,25 +59,25 @@
     },
     {
       "ma": "GY-0046",
-      "trangThai": "MOI",
+      "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "Bài 3. Vật tư: đề xuất, mua, nhập, xuất, trả tiền- Bước 2"
     },
     {
       "ma": "GY-0047",
-      "trangThai": "MOI",
+      "trangThai": "DANG_XU_LY",
       "loai": "LOI",
       "tieuDe": "(Bài 8 mới — Ghim lỗi Ảnh 360 GL-CAU-01)"
     },
     {
       "ma": "GY-0048",
-      "trangThai": "MOI",
+      "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "Cải tiến 23/12 — Chuông thông báo \"Kết quả duyệt\""
     },
     {
       "ma": "GY-0049",
-      "trangThai": "MOI",
+      "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "Bài 7i — Thông báo sau khi Đội trưởng tự quyết 10 triệu DM-0045"
     }

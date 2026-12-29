@@ -1,14 +1,14 @@
 {
   "ma": "GY-0048",
-  "canTraLoi": true,
+  "canTraLoi": false,
   "loai": "LOI",
   "tieuDe": "Cải tiến 23/12 — Chuông thông báo \"Kết quả duyệt\"",
   "noiDung": "Kiểm tra kỹ đây có phải là lỗi ko?\r\nE2E-20 (Cải tiến 23/12 — Chuông thông báo \"Kết quả duyệt\") — Lỗi thật chưa sửa: Đơn DM-0047 (12.000.000 đ) đã được bdh.khuvuc.gialap duyệt xong cấp cuối, nhưng vattu.tp.gialap bấm chuông #/nhac-han vẫn không thấy DM-0047 và danh sách lọc loại vẫn chưa có mục \"Kết quả duyệt\".",
-  "trangThai": "MOI",
+  "trangThai": "CHO_XAC_NHAN",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
-  "phienBanSua": null,
+  "phienBanSua": "6e4fba6",
   "soLanMoLai": 0,
   "lyDoMoLai": null,
   "haiLong": null,
@@ -29,5 +29,14 @@
   "hanTraLoi": "2026-12-30T02:11:00.000Z",
   "hanSua": "2027-01-09T02:11:00.000Z",
   "tep": [],
-  "tin": []
+  "tin": [
+    {
+      "luc": "2026-12-29T03:56:04.587Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Anh đã kiểm tra: thông báo \"Kết quả duyệt\" không nằm trong ô \"Loại\" phía dưới trang Nhắc hạn (ô đó chỉ lọc các mục có hạn như bảo lãnh, bảo hiểm…). Nó nằm ở khối \"Thông báo mới\" ở đầu trang. Khi tài khoản có hàng trăm thông báo cũ chưa xem, mỗi lần mở trang phần mềm còn ghi thêm nhắc hạn mới, nên thông báo này bị đẩy xuống các trang sau của bảng và rất khó tìm. Đây là chỗ phần mềm chưa tốt, anh đã sửa: khối \"Thông báo mới\" có thêm ô \"Loại thông báo\", trong đó \"Đội tự quyết\" và \"Kết quả duyệt\" đứng đầu, kèm số thông báo chưa xem.\n\nBản demo cập nhật trong khoảng 30 phút. Cách thử lại:\n1. Tải lại trang, đăng nhập vattu.tp.gialap.\n2. Bấm chuông (hoặc mục \"Nhắc hạn\").\n3. Ở khối \"Thông báo mới\", ô \"Loại thông báo\" chọn \"Kết quả duyệt\".\n4. Tìm dòng \"Đơn mua — DM-0047: đã duyệt xong mọi cấp.\"\n\nLưu ý: thông báo này chỉ gửi cho người lập và người bấm trình đơn mua (không gửi cho người vừa duyệt). Nếu chọn \"Kết quả duyệt\" mà vẫn không có DM-0047, các em bấm \"Chưa ổn\" và ghi giúp anh tài khoản nào đã lập và bấm trình DM-0047.\nSau khi thử xong, các em có thể bấm \"Đánh dấu đã xem tất cả\" để các lần thử sau dễ nhìn hơn.",
+      "tep": []
+    }
+  ]
 }

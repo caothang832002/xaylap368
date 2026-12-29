@@ -1,8 +1,0 @@
-{
-  "ma": "GY-0049",
-  "maTraLoi": "GY-0049-20261229-1005",
-  "noiDung": "Anh đã kiểm tra: phần tự duyệt 10 triệu và mốc 10.000.001 đ chạy đúng như các em ghi. Bước kiểm thông báo bị trượt không phải do phần tự quyết, mà vì thông báo \"Đội tự quyết\" bị chìm giữa hàng trăm nhắc hạn cũ chưa xem ở khối \"Thông báo mới\" (ô \"Loại\" phía dưới trang chỉ lọc các mục có hạn nên không có loại này). Anh đã sửa: khối \"Thông báo mới\" có thêm ô \"Loại thông báo\", trong đó \"Đội tự quyết\" và \"Kết quả duyệt\" đứng đầu, kèm số chưa xem.\n\nBản demo cập nhật trong khoảng 30 phút. Cách thử lại:\n1. Tải lại trang, đăng nhập tonghop.tp.gialap (sau đó làm lại với pgd.khuvuc.gialap).\n2. Bấm chuông (hoặc mục \"Nhắc hạn\").\n3. Ở khối \"Thông báo mới\", ô \"Loại thông báo\" chọn \"Đội tự quyết\".\n4. Tìm dòng thông báo của DM-0045.\n\nSau khi thử xong, các em có thể bấm \"Đánh dấu đã xem tất cả\" để các lần thử sau dễ nhìn hơn. Nếu chọn \"Đội tự quyết\" mà vẫn không có DM-0045, các em bấm \"Chưa ổn\" giúp anh.",
-  "noiBo": false,
-  "trangThai": "CHO_XAC_NHAN",
-  "phienBanSua": "6e4fba6"
-}

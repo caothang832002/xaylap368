@@ -1,14 +1,14 @@
 {
   "ma": "GY-0049",
-  "canTraLoi": true,
+  "canTraLoi": false,
   "loai": "LOI",
   "tieuDe": "Bài 7i — Thông báo sau khi Đội trưởng tự quyết 10 triệu DM-0045",
   "noiDung": "Kiểm tra kỹ đây có phải là lỗi ko?\r\n\r\nE2E-04 (Bài 7i — Thông báo sau khi Đội trưởng tự quyết 10 triệu DM-0045) — Cần lưu ý thêm: Phần tự duyệt 10 triệu (DM-0045 không lên BĐH), mốc 10.000.001 đ (DM-0046 lên BĐH) và Hoàn ứng đều chạy đúng, nhưng bước kiểm tra thông báo tự quyết trên #/nhac-han của tonghop.tp.gialap / pgd.khuvuc.gialap lượt này bị trượt (notify=false) vì danh sách nhắc hạn đang quá nhiều mục cũ chưa đánh dấu xem.",
-  "trangThai": "MOI",
+  "trangThai": "CHO_XAC_NHAN",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
-  "phienBanSua": null,
+  "phienBanSua": "6e4fba6",
   "soLanMoLai": 0,
   "lyDoMoLai": null,
   "haiLong": null,
@@ -29,5 +29,14 @@
   "hanTraLoi": "2026-12-30T02:13:00.000Z",
   "hanSua": "2027-01-09T02:13:00.000Z",
   "tep": [],
-  "tin": []
+  "tin": [
+    {
+      "luc": "2026-12-29T03:56:04.591Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Anh đã kiểm tra: phần tự duyệt 10 triệu và mốc 10.000.001 đ chạy đúng như các em ghi. Bước kiểm thông báo bị trượt không phải do phần tự quyết, mà vì thông báo \"Đội tự quyết\" bị chìm giữa hàng trăm nhắc hạn cũ chưa xem ở khối \"Thông báo mới\" (ô \"Loại\" phía dưới trang chỉ lọc các mục có hạn nên không có loại này). Anh đã sửa: khối \"Thông báo mới\" có thêm ô \"Loại thông báo\", trong đó \"Đội tự quyết\" và \"Kết quả duyệt\" đứng đầu, kèm số chưa xem.\n\nBản demo cập nhật trong khoảng 30 phút. Cách thử lại:\n1. Tải lại trang, đăng nhập tonghop.tp.gialap (sau đó làm lại với pgd.khuvuc.gialap).\n2. Bấm chuông (hoặc mục \"Nhắc hạn\").\n3. Ở khối \"Thông báo mới\", ô \"Loại thông báo\" chọn \"Đội tự quyết\".\n4. Tìm dòng thông báo của DM-0045.\n\nSau khi thử xong, các em có thể bấm \"Đánh dấu đã xem tất cả\" để các lần thử sau dễ nhìn hơn. Nếu chọn \"Đội tự quyết\" mà vẫn không có DM-0045, các em bấm \"Chưa ổn\" giúp anh.",
+      "tep": []
+    }
+  ]
 }

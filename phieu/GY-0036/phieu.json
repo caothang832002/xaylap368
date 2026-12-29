@@ -1,14 +1,14 @@
 {
   "ma": "GY-0036",
-  "canTraLoi": true,
+  "canTraLoi": false,
   "loai": "LOI",
   "tieuDe": "Bài 10. Báo cáo tuần nhanh trên điện thoại",
   "noiDung": "Chỗ  nhập khối lượng\r\ntuần này  thì ko cho nhập",
-  "trangThai": "MO_LAI",
+  "trangThai": "CHO_XAC_NHAN",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
-  "phienBanSua": "95cd5ab",
+  "phienBanSua": "3412020",
   "soLanMoLai": 4,
   "lyDoMoLai": "Lỗi tiếp ko test đc",
   "haiLong": null,
@@ -215,6 +215,22 @@
           "tep": "tep/958d356a-1798508675051_2291868637295223352_g531958728530072983.mp4"
         }
       ]
+    },
+    {
+      "luc": "2026-12-29T03:56:04.550Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": true,
+      "noiDung": "Ghi chú cho anh Cao Thắng: lần mở lại thứ 4 của GY-0036 do các tuần kế tiếp đều đã bị lượt thử trước (có cả kịch bản tự động AUTOTEST-E2E) xác nhận, nút cũ chỉ nhảy 1 tuần. Em đã sửa nút để nhảy thẳng tới tuần còn nhập được (commit 3412020, việc GY-0036d). Gợi ý: kịch bản thử tự động nên dùng dự án hoặc tuần riêng để không chiếm tuần của người thử tay.",
+      "tep": []
+    },
+    {
+      "luc": "2026-12-29T03:56:04.563Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Anh đã xem video mới. Lần này tuần các em mở (Tuần 2027-W02, 11/01–17/01/2027) cũng đã được chỉ huy trưởng xác nhận, vì các lượt thử trước (cả bài thử tự động) đã dùng lần lượt các tuần kế tiếp. Nút \"Mở báo cáo tuần sau\" chỉ nhảy đúng một tuần nên lại rơi vào tuần đã khóa. Lỗi là ở nút này, anh đã sửa:\n\n- Nút trong hộp vàng nay tên là \"Mở tuần còn nhập được (từ ngày …)\". Bấm là phần mềm bỏ qua mọi tuần đã gửi, đã xác nhận và mở thẳng tuần gần nhất còn nhập được; ngày ghi trên nút cho biết sẽ mở tuần nào.\n\nBản demo cập nhật trong khoảng 30 phút. Cách thử bài 10 (trên điện thoại):\n1. Tải lại trang, đăng nhập kt.na01.gialap, chọn dự án GLC-NA-01.\n2. Bấm \"Thêm\" ở góc phải thanh dưới, nhóm \"Thi công\", bấm \"Báo cáo tuần nhanh\".\n3. Nếu đầu trang có hộp vàng báo tuần đã khóa, bấm \"Mở tuần còn nhập được (từ …)\". Ghi lại ngày trên nút để các bước sau mở đúng tuần (bấm mũi tên ‹ › cạnh tên tuần).\n4. Ô \"Tìm hạng mục / công việc\" gõ \"Cọc khoan\", nhập ô \"Khối lượng tuần này\", bấm \"Lưu nháp\" ở thanh đáy.\n5. Làm tiếp các bước gửi, chỉ huy trưởng (cht.na01.gialap) trả lại, sửa, xác nhận như kịch bản anh gửi ngày 24/12, luôn mở đúng tuần đã ghi ở bước 3.\n\nNếu bước nào ra khác, các em bấm \"Chưa ổn\", ghi số bước và chụp màn hình chỗ đó giúp anh.",
+      "tep": []
     }
   ]
 }

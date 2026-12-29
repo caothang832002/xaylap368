@@ -1,7 +1,0 @@
-{
-  "ma": "GY-0046",
-  "maTraLoi": "GY-0046-20261229-0945",
-  "noiDung": "Anh đã kiểm tra: đây không phải lỗi phân quyền. Tài khoản bdh.khuvuc.gialap là Ban điều hành khu vực của cụm 2 (các dự án Hà Tĩnh, Quảng Bình, Quảng Trị), nên danh sách dự án của tài khoản này không có GLC-NA-04 (đúng như ảnh các em gửi). Từ 24/12 mỗi cụm có người duyệt riêng: các dự án Nghệ An (GLC-NA-01 đến NA-05) dùng tài khoản bdh.cum1.gialap.\n\nCác em làm lại bước 2 bài 3 như sau:\n1. Đăng xuất, đăng nhập bdh.cum1.gialap.\n2. Ở ô chọn dự án đầu trang, chọn GLC-NA-04.\n3. Bấm \"Chờ tôi duyệt\" ở menu bên trái, mở đề xuất vật tư đang chờ.\n4. Mở phần \"Duyệt theo số lượng từng dòng\", ghi số lượng duyệt nhỏ hơn số đề xuất ở dòng cần duyệt một phần (để trống là duyệt đủ, ghi 0 là không duyệt dòng đó).\n5. Bấm \"Duyệt theo số đã ghi\", rồi xác nhận.\n\nKết quả đúng: đề xuất chuyển sang đã duyệt, phòng vật tư chỉ mua được trong số đã duyệt. Trong tài liệu kiểm thử, bước 2 bài 3 các em ghi tài khoản đăng nhập là bdh.cum1.gialap giúp anh nhé. Nếu bdh.cum1.gialap vẫn không thấy GLC-NA-04 thì bấm \"Chưa ổn\" và chụp màn hình ô chọn dự án.",
-  "noiBo": false,
-  "trangThai": "CHO_XAC_NHAN"
-}
