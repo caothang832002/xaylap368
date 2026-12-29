@@ -1,10 +1,10 @@
 {
   "ma": "GY-0036",
-  "canTraLoi": true,
+  "canTraLoi": false,
   "loai": "LOI",
   "tieuDe": "Bài 10. Báo cáo tuần nhanh trên điện thoại",
   "noiDung": "Chỗ  nhập khối lượng\r\ntuần này  thì ko cho nhập",
-  "trangThai": "MO_LAI",
+  "trangThai": "CHO_XAC_NHAN",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
@@ -238,6 +238,22 @@
       "nguoiViet": "Pháp chế giả lập",
       "noiBo": false,
       "noiDung": "Chưa ổn: Hướng dẫn chi tiết bước 5",
+      "tep": []
+    },
+    {
+      "luc": "2026-12-29T07:41:03.342Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": true,
+      "noiDung": "Ghi chú cho anh Cao Thắng: lần mở lại thứ 5 của GY-0036 chỉ xin hướng dẫn chi tiết bước 5 (gửi, chỉ huy trưởng trả lại, sửa, xác nhận), không phải lỗi mới. Em đã gửi kịch bản 5a–5d, đối chiếu đúng tên nút trong mã hiện tại; hướng người thử mở tuần qua thẻ \"Lịch sử các tuần\" để khỏi lạc tuần. Không sửa mã. Gợi ý (chưa làm, chờ anh): chỉ huy trưởng vẫn bấm được \"Trả về nháp để sửa\" ở tuần đã xác nhận của lượt thử cũ, người thử dễ trả nhầm tuần; nếu cần có thể thêm câu nhắc tên tuần trong hộp \"Trả lại báo cáo tuần về nháp\".",
+      "tep": []
+    },
+    {
+      "luc": "2026-12-29T07:41:03.348Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Anh gửi các em bước 5 chi tiết. Bước 5 gồm 4 phần nhỏ (5a–5d), làm nối tiếp ngay trên đúng tuần các em đã nhập ở bước 4. Mẹo chung: để mở đúng tuần, các em bấm thẻ \"Lịch sử các tuần\" ở đầu trang Báo cáo tuần nhanh, rồi bấm vào tên tuần trong cột \"Tuần\" (cột \"Trạng thái\" cho biết tuần đó đang Nháp, Đã gửi hay Đã xác nhận). Cách này chắc hơn bấm mũi tên ‹ ›.\n\n5a. Kỹ thuật gửi báo cáo (vẫn đăng nhập kt.na01.gialap)\n1. Ở tuần vừa Lưu nháp, ô \"Ghi chú hạng mục\" của thẻ Cọc khoan ghi \"mưa 2 ngày\".\n2. Bấm \"Gửi báo cáo tuần\" ở thanh nút đáy màn hình.\nKết quả đúng: hiện chữ xanh \"Đã gửi báo cáo tuần nhanh.\"; đầu trang có hộp vàng \"Báo cáo tuần này đã gửi (tên người gửi)\"; ô khối lượng chuyển viền đứt, khóa lại; thanh đáy ghi \"Tuần này đang khóa, chỉ xem.\"\n\n5b. Chỉ huy trưởng trả lại (cht.na01.gialap)\n3. Bấm \"Đăng xuất\" ở thanh trên cùng, đăng nhập cht.na01.gialap, chọn dự án GLC-NA-01.\n4. Bấm \"Thêm\" (góc phải thanh dưới), nhóm \"Thi công\", bấm \"Báo cáo tuần nhanh\".\n5. Bấm thẻ \"Lịch sử các tuần\", bấm vào tuần có trạng thái \"Đã gửi\" (đúng tuần đã ghi ở bước 3). Trang tự quay về thẻ \"Báo cáo tuần\" của tuần đó.\n   Lưu ý: không bấm trả lại ở tuần \"Đã xác nhận\" của lượt thử cũ, vì chỉ huy trưởng trả lại được cả tuần đó.\n6. Ở thanh đáy bấm \"Trả về nháp để sửa\". Hộp \"Trả lại báo cáo tuần về nháp\" hiện ra, ô \"Lý do trả lại\" ghi \"thiếu khối lượng cọc\", bấm \"Xác nhận trả lại\".\nKết quả đúng: hiện \"Đã trả lại báo cáo tuần về trạng thái nháp.\"; hộp vàng biến mất, trạng thái tuần về Nháp. (Để trống lý do thì phần mềm báo \"Phải ghi rõ lý do trả lại báo cáo tuần.\", đó là đúng.)\n\n5c. Kỹ thuật sửa và gửi lại (kt.na01.gialap)\n7. Đăng xuất, đăng nhập lại kt.na01.gialap, mở Báo cáo tuần nhanh, thẻ \"Lịch sử các tuần\", bấm vào tuần đó (nay trạng thái \"Nháp\").\n8. Đầu trang có hộp đỏ \"Lý do trả lại lần trước: thiếu khối lượng cọc\", các ô khối lượng gõ được lại.\n9. Sửa ô \"Khối lượng tuần này\" của Cọc khoan (ví dụ từ 20 thành 25), bấm \"Lưu nháp\", rồi bấm \"Gửi báo cáo tuần\".\nKết quả đúng: lại có hộp vàng \"Báo cáo tuần này đã gửi…\", ô khóa.\n\n5d. Chỉ huy trưởng xác nhận (cht.na01.gialap)\n10. Đăng xuất, đăng nhập cht.na01.gialap, mở Báo cáo tuần nhanh, thẻ \"Lịch sử các tuần\", bấm vào tuần có trạng thái \"Đã gửi\".\n11. Ở thanh đáy bấm \"Xác nhận\".\nKết quả đúng: hiện \"Đã xác nhận báo cáo tuần nhanh.\"; hộp vàng \"Báo cáo tuần này đã được xác nhận (Tạ Văn Phúc)\"; trong \"Lịch sử các tuần\" tuần đó ghi \"Đã xác nhận\" và cột người lập có \"XN: Tạ Văn Phúc\". Đến đây là xong bài 10.\n\nLưu ý: nút \"Xác nhận\" chỉ hiện với chỉ huy trưởng và chỉ khi người đó không phải người gửi; kỹ thuật sẽ không thấy nút này, đó là đúng quy trình.\n\nNếu bước nào ra khác \"Kết quả đúng\", các em bấm \"Chưa ổn\", ghi số bước (ví dụ \"5b – bước 6\") và chụp màn hình chỗ đó giúp anh.",
       "tep": []
     }
   ]
