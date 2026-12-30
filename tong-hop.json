@@ -1,7 +1,9 @@
 {
-  "xuatLuc": "2026-12-30T00:56:04.316Z",
+  "xuatLuc": "2026-12-30T01:11:04.373Z",
   "soPhieu": 13,
-  "canTraLoi": [],
+  "canTraLoi": [
+    "GY-0036"
+  ],
   "phieu": [
     {
       "ma": "GY-0001",
@@ -17,7 +19,7 @@
     },
     {
       "ma": "GY-0036",
-      "trangThai": "CHO_XAC_NHAN",
+      "trangThai": "MO_LAI",
       "loai": "LOI",
       "tieuDe": "Bài 10. Báo cáo tuần nhanh trên điện thoại"
     },
@@ -71,13 +73,13 @@
     },
     {
       "ma": "GY-0048",
-      "trangThai": "CHO_XAC_NHAN",
+      "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "Cải tiến 23/12 — Chuông thông báo \"Kết quả duyệt\""
     },
     {
       "ma": "GY-0049",
-      "trangThai": "CHO_XAC_NHAN",
+      "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "Bài 7i — Thông báo sau khi Đội trưởng tự quyết 10 triệu DM-0045"
     }

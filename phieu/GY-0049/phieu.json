@@ -4,14 +4,14 @@
   "loai": "LOI",
   "tieuDe": "Bài 7i — Thông báo sau khi Đội trưởng tự quyết 10 triệu DM-0045",
   "noiDung": "Kiểm tra kỹ đây có phải là lỗi ko?\r\n\r\nE2E-04 (Bài 7i — Thông báo sau khi Đội trưởng tự quyết 10 triệu DM-0045) — Cần lưu ý thêm: Phần tự duyệt 10 triệu (DM-0045 không lên BĐH), mốc 10.000.001 đ (DM-0046 lên BĐH) và Hoàn ứng đều chạy đúng, nhưng bước kiểm tra thông báo tự quyết trên #/nhac-han của tonghop.tp.gialap / pgd.khuvuc.gialap lượt này bị trượt (notify=false) vì danh sách nhắc hạn đang quá nhiều mục cũ chưa đánh dấu xem.",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "DA_DONG",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": "e36e03f",
   "soLanMoLai": 1,
   "lyDoMoLai": "Có DM-0045\nnhưng ko xem đc chi tiết đơn\nmua gì\nbao tiền\nai tự quyết\nmấy giờ\nNgày nào???",
-  "haiLong": null,
+  "haiLong": 5,
   "nguoiGui": {
     "hoTen": "Pháp chế giả lập",
     "vaiTro": [

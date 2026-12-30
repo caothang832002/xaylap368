@@ -4,14 +4,14 @@
   "loai": "LOI",
   "tieuDe": "Cải tiến 23/12 — Chuông thông báo \"Kết quả duyệt\"",
   "noiDung": "Kiểm tra kỹ đây có phải là lỗi ko?\r\nE2E-20 (Cải tiến 23/12 — Chuông thông báo \"Kết quả duyệt\") — Lỗi thật chưa sửa: Đơn DM-0047 (12.000.000 đ) đã được bdh.khuvuc.gialap duyệt xong cấp cuối, nhưng vattu.tp.gialap bấm chuông #/nhac-han vẫn không thấy DM-0047 và danh sách lọc loại vẫn chưa có mục \"Kết quả duyệt\".",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "DA_DONG",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": "e36e03f",
   "soLanMoLai": 1,
   "lyDoMoLai": "Không xem đc đơn kết quả duyệt\nvd ấn vào xem tình trạng đơn ntn\nai duyệt\nduyệt lúc mấy giờ\nComment của ng duyệt là gì\n\nAi từ chối, từ chối mấy giờ\nko xem đc\n\nấn đã xem cái là mất luôn đơn",
-  "haiLong": null,
+  "haiLong": 5,
   "nguoiGui": {
     "hoTen": "Pháp chế giả lập",
     "vaiTro": [
