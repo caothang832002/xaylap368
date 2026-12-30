@@ -1,7 +1,11 @@
 {
-  "xuatLuc": "2026-12-30T06:41:03.843Z",
-  "soPhieu": 13,
-  "canTraLoi": [],
+  "xuatLuc": "2026-12-30T06:56:03.724Z",
+  "soPhieu": 15,
+  "canTraLoi": [
+    "GY-0047",
+    "GY-0050",
+    "GY-0051"
+  ],
   "phieu": [
     {
       "ma": "GY-0001",
@@ -65,7 +69,7 @@
     },
     {
       "ma": "GY-0047",
-      "trangThai": "CHO_XAC_NHAN",
+      "trangThai": "MO_LAI",
       "loai": "LOI",
       "tieuDe": "(Bài 8 mới — Ghim lỗi Ảnh 360 GL-CAU-01)"
     },
@@ -80,6 +84,18 @@
       "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "Bài 7i — Thông báo sau khi Đội trưởng tự quyết 10 triệu DM-0045"
+    },
+    {
+      "ma": "GY-0050",
+      "trangThai": "MOI",
+      "loai": "LOI",
+      "tieuDe": "Chuông \"Kết quả duyệt\" không hiện thông báo đơn mua vừa duyệt xong (E2E-20 — Cải tiến 23/12)"
+    },
+    {
+      "ma": "GY-0051",
+      "trangThai": "MOI",
+      "loai": "LOI",
+      "tieuDe": "Trạng thái bản vẽ v1 cũ sau khi phát hành v2 (E2E-18 — Bài 14 mới)"
     }
   ]
 }

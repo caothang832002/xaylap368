@@ -1,16 +1,16 @@
 {
   "ma": "GY-0047",
-  "canTraLoi": false,
+  "canTraLoi": true,
   "loai": "LOI",
   "tieuDe": "(Bài 8 mới — Ghim lỗi Ảnh 360 GL-CAU-01)",
   "noiDung": "Kiểm tra kỹ đây có phải là lỗi ko?\r\n\r\nE2E-14 (Bài 8 mới — Ghim lỗi Ảnh 360 GL-CAU-01) — Lỗi thật chưa sửa: Đã tạo ghim lỗi mới giao cho antoan.tb.gialap (chưa đóng phiếu), nhưng đăng nhập antoan.tb.gialap mở Việc của tôi (#/cong-viec) → Tôi làm vẫn trống hoàn toàn (ViecCuaToi=false, bộ lọc dự án chỉ hiện \"Mọi dự án\"); bước xoay đồng bộ 2 ảnh 360 vẫn báo SyncV2Diff=false.",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "MO_LAI",
   "mucUuTien": "P2",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": "b6d0e88",
-  "soLanMoLai": 0,
-  "lyDoMoLai": null,
+  "soLanMoLai": 1,
+  "lyDoMoLai": "Ghim lỗi 360 chưa đổ về trang \"Việc của tôi\" (E2E-14 — Bài 8 mới): cht.gialap tạo ghim lỗi trên GL-CAU-01 và giao xử lý cho antoan.tb.gialap thành công; nhưng khi antoan.tb.gialap mở #/cong-viec (Việc của tôi → Tôi làm) thì không thấy công việc đó (dù vào thẳng GL-CAU-01 -> Ảnh 360 -> Ghim lỗi vẫn thấy và bấm Báo đã khắc phục được bình thường).\n\nKiểm tra kỹ đây có phải là lỗi ko?",
   "haiLong": null,
   "nguoiGui": {
     "hoTen": "Pháp chế giả lập",
@@ -99,6 +99,14 @@
       "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
       "noiBo": false,
       "noiDung": "Bên trợ lý đã kiểm lại kỹ phiếu này. Anh chạy lại đúng các bước với một tài khoản cán bộ an toàn cấp công ty: nếu chọn người ở ô \"Giao người xử lý\" thì người đó thấy phiếu ở Việc của tôi → Tôi làm. Chỗ dễ sai là khi chỉ gõ tên (hoặc tên đăng nhập như antoan.tb.gialap) vào ô \"Người / đơn vị chịu trách nhiệm\" mà không chọn ở ô \"Giao người xử lý\": phiếu vẫn hiện tên nhưng không giao cho tài khoản nào, nên không ai nhận việc, và màn hình cũ không cho biết điều đó. Đây là lỗi của phần mềm, anh đã sửa:\n- Gõ đúng họ tên hoặc tên đăng nhập của một người trong danh sách được giao thì phần mềm tự giao cho người đó.\n- Bảng ghim lỗi và phần chi tiết ghim ghi rõ \"Giao tài khoản: …\" hoặc \"Chưa giao tài khoản nào\".\n- Ghim đã tạo mà chưa giao ai thì giao bổ sung được ngay ở phần chi tiết ghim.\n\nBản demo cập nhật trong khoảng 30 phút. Các em thử lại giúp anh:\n1. Đăng nhập tài khoản đã tạo ghim, chọn dự án GL-CAU-01, mở mục Ảnh 360.\n2. Bấm vào ghim lỗi đã tạo hôm trước. Nếu phần chi tiết ghi \"Chưa giao tài khoản nào\", chọn Trần Công Tùng ở ô \"Giao người xử lý\" rồi bấm \"Lưu người xử lý\".\n3. Đăng xuất, đăng nhập antoan.tb.gialap, mở Việc của tôi → Tôi làm: phải thấy phiếu TT-… (mục \"Lỗi giao tôi khắc phục\").\n\nVề xoay đồng bộ ở thẻ \"So cùng một điểm\": anh đọc lại mã thì hai ảnh dùng chung một hướng nhìn và chưa thấy lỗi. Bài thử tự động so điểm ảnh của khung 3D có thể luôn báo giống nhau dù ảnh đã xoay. Các em thử bằng tay giúp anh: chọn điểm, bấm \"Mở bộ xem 360\", kéo chuột trên ảnh bên trái, xem ảnh bên phải có xoay theo không. Nếu không xoay, các em chụp màn hình hoặc quay video gửi vào phiếu này.",
+      "tep": []
+    },
+    {
+      "luc": "2026-12-30T06:50:45.814Z",
+      "tu": "NGUOI_GUI",
+      "nguoiViet": "Pháp chế giả lập",
+      "noiBo": false,
+      "noiDung": "Chưa ổn: Ghim lỗi 360 chưa đổ về trang \"Việc của tôi\" (E2E-14 — Bài 8 mới): cht.gialap tạo ghim lỗi trên GL-CAU-01 và giao xử lý cho antoan.tb.gialap thành công; nhưng khi antoan.tb.gialap mở #/cong-viec (Việc của tôi → Tôi làm) thì không thấy công việc đó (dù vào thẳng GL-CAU-01 -> Ảnh 360 -> Ghim lỗi vẫn thấy và bấm Báo đã khắc phục được bình thường).\n\nKiểm tra kỹ đây có phải là lỗi ko?",
       "tep": []
     }
   ]

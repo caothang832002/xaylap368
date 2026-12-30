@@ -1,0 +1,33 @@
+{
+  "ma": "GY-0051",
+  "canTraLoi": true,
+  "loai": "LOI",
+  "tieuDe": "Trạng thái bản vẽ v1 cũ sau khi phát hành v2 (E2E-18 — Bài 14 mới)",
+  "noiDung": "Trạng thái bản vẽ v1 cũ sau khi phát hành v2 (E2E-18 — Bài 14 mới): kt.na01 tải v1 → Chia sẻ (khóa sửa) → gdda.cum1 Phát hành → tải & phát hành v2 → So sánh chồng lớp \"Tô chỗ khác\" đều chạy tốt, nhưng bản v1 (E1-3623) không chuyển sang nhãn \"Lưu trữ\" / \"Bị thay thế\" (hoặc vẫn còn nhãn bản hiện hành).\r\n\r\nKiểm tra kỹ đây có phải là lỗi ko?",
+  "trangThai": "MOI",
+  "mucUuTien": "P3",
+  "anhHuong": null,
+  "coCachKhac": null,
+  "phienBanSua": null,
+  "soLanMoLai": 0,
+  "lyDoMoLai": null,
+  "haiLong": null,
+  "nguoiGui": {
+    "hoTen": "Pháp chế giả lập",
+    "vaiTro": [
+      "PHAP_CHE"
+    ]
+  },
+  "nguCanh": {
+    "trang": "gop-y",
+    "duongDan": "https://368.bonben.us/#/gop-y",
+    "trinhDuyet": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+    "manHinh": "2133x1103",
+    "phienBan": null
+  },
+  "taoLuc": "2026-12-30T06:52:04.945Z",
+  "hanTraLoi": "2026-12-31T06:52:00.000Z",
+  "hanSua": "2027-01-11T06:52:00.000Z",
+  "tep": [],
+  "tin": []
+}

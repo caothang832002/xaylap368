@@ -1,0 +1,33 @@
+{
+  "ma": "GY-0050",
+  "canTraLoi": true,
+  "loai": "LOI",
+  "tieuDe": "Chuông \"Kết quả duyệt\" không hiện thông báo đơn mua vừa duyệt xong (E2E-20 — Cải tiến 23/12)",
+  "noiDung": "Chuông \"Kết quả duyệt\" không hiện thông báo đơn mua vừa duyệt xong (E2E-20 — Cải tiến 23/12): Đơn DM-0067 (12 triệu) do vattu.tp.gialap lập đã được bdh.khuvuc.gialap duyệt xong cấp cuối, nhưng khi vattu.tp.gialap bấm chuông #/nhac-han (đang có 374 mục) thì không tìm thấy dòng \"Kết quả duyệt\" của DM-0067 (trong khi thông báo tự quyết 10 triệu ở E2E-04 vẫn hiện đúng trên #/nhac-han). Cần kiểm xem thông báo kết quả duyệt đang bị trôi xuống dưới 374 nhắc hạn hay chưa bật cho luồng duyệt 1 cấp.\r\n\r\nKiểm tra kỹ đây có phải là lỗi ko?",
+  "trangThai": "MOI",
+  "mucUuTien": "P3",
+  "anhHuong": null,
+  "coCachKhac": null,
+  "phienBanSua": null,
+  "soLanMoLai": 0,
+  "lyDoMoLai": null,
+  "haiLong": null,
+  "nguoiGui": {
+    "hoTen": "Pháp chế giả lập",
+    "vaiTro": [
+      "PHAP_CHE"
+    ]
+  },
+  "nguCanh": {
+    "trang": "gop-y",
+    "duongDan": "https://368.bonben.us/#/gop-y",
+    "trinhDuyet": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+    "manHinh": "2133x1103",
+    "phienBan": null
+  },
+  "taoLuc": "2026-12-30T06:51:27.474Z",
+  "hanTraLoi": "2026-12-31T06:51:00.000Z",
+  "hanSua": "2027-01-11T06:51:00.000Z",
+  "tep": [],
+  "tin": []
+}
