@@ -1,0 +1,6 @@
+{
+  "ma": "GY-0047",
+  "maTraLoi": "GY-0047-20261230-1505-noibo",
+  "noiBo": true,
+  "noiDung": "Ghi chú cho anh Cao Thắng (lượt luồng G 12:37, chạy lâu): em đã gộp thêm commit 47dd03a cho phần xoay đồng bộ \"So cùng một điểm\": dưới mỗi ảnh có dòng \"Hướng nhìn: ngang …°, dọc …°\" và bộ xem giữ khung hình để bài thử tự động chụp, so được (trước đây khung WebGL có thể bị đọc ra trắng nên SyncV2Diff luôn false). Phần Việc của tôi phiếu mở lại lúc 13:50 với chi tiết mới (người được giao mở được ghim, báo đã khắc phục được nhưng Việc của tôi trống); em để lượt luồng G kế tiếp xử lý để không trả lời trùng."
+}
