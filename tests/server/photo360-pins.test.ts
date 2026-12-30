@@ -1,7 +1,7 @@
 // SX-1 (docs/73): kiểm thử ghim lỗi an toàn, vệ sinh, chất lượng trên ảnh 360 và phiếu khắc phục (giao người, hạn, ảnh sau khắc phục).
 // Dữ liệu đều là dữ liệu giả lập.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { bpToSphericalDeg, defaultPinLocation, pinKindToIssueKind, sphericalDegToBp, summarize360Pins } from '../../app/server/src/photos/photo360-pins.js';
+import { bpToSphericalDeg, defaultPinLocation, matchAssigneeByText, pinKindToIssueKind, sphericalDegToBp, summarize360Pins } from '../../app/server/src/photos/photo360-pins.js';
 import { api, createProject, createTestApp, createUser, hasDatabase, uniq, type TestApp, type TestUser } from './helpers/app.js';
 
 function png(width: number, height: number): Buffer {
@@ -37,6 +37,25 @@ describe('SX-1 ghim lỗi ảnh 360: hàm thuần', () => {
         { trangThai: 'DONG', quaHan: false },
       ]),
     ).toEqual({ tong: 4, dangMo: 2, daSua: 1, daDong: 1, quaHan: 1 });
+  });
+});
+
+describe('GY-0047 nhận người xử lý theo chữ đã gõ: hàm thuần', () => {
+  const people = [
+    { id: 'a', fullName: 'Trần Công Tùng', username: 'antoan.tb.gialap' },
+    { id: 'b', fullName: 'Dương Trọng Tùng', username: 'bdh.khuvuc.gialap' },
+    { id: 'c', fullName: 'Nguyễn Văn An', username: 'kt1.gialap' },
+    { id: 'd', fullName: 'Nguyễn Văn An', username: 'kt2.gialap' },
+  ];
+  it('trùng đúng tên đăng nhập hoặc họ tên của một người thì nhận; trùng nhiều người, gần giống hoặc tên tổ đội thì không', () => {
+    expect(matchAssigneeByText('antoan.tb.gialap', people)?.id).toBe('a');
+    expect(matchAssigneeByText('  ANTOAN.TB.GIALAP ', people)?.id).toBe('a');
+    expect(matchAssigneeByText('trần  công tùng', people)?.id).toBe('a');
+    expect(matchAssigneeByText('Nguyễn Văn An', people)).toBeNull();
+    expect(matchAssigneeByText('Tùng', people)).toBeNull();
+    expect(matchAssigneeByText('Tổ an toàn giả lập', people)).toBeNull();
+    expect(matchAssigneeByText('', people)).toBeNull();
+    expect(matchAssigneeByText(undefined, people)).toBeNull();
   });
 });
 
@@ -323,5 +342,29 @@ describe.skipIf(!hasDatabase)('SX-1 ghim lỗi trên ảnh 360 và phiếu khắ
     const body = (await api(t.app, companySafety).get('/viec-cua-toi').expect(200)).body as { muc: { doiTuongId: string; nhom: string }[]; loiNguon: unknown[] };
     expect(body.loiNguon).toEqual([]);
     expect(body.muc.filter((m) => m.doiTuongId === pin.phieu.id)).toEqual([expect.objectContaining({ nhom: 'TOI_LAM' })]);
+  });
+
+  it('GY-0047: chỉ gõ tên đăng nhập của cán bộ an toàn cấp công ty vào ô chịu trách nhiệm vẫn giao đúng người; tên tổ đội không giao ai, giao sau ở chi tiết ghim thì có việc', async () => {
+    const companySafety = await createUser(t.prisma, [{ role: 'CAN_BO_AN_TOAN', projectId: null }]);
+    const account = await t.prisma.user.findUniqueOrThrow({ where: { id: companySafety.id }, select: { username: true, fullName: true } });
+    const mine = async (issueId: string) =>
+      ((await api(t.app, companySafety).get('/viec-cua-toi').expect(200)).body as { muc: { doiTuongId: string; nhom: string }[] }).muc.filter((m) => m.doiTuongId === issueId);
+
+    const typed = (await api(t.app, commander)
+      .post(`/anh-360/${photoId}/ghim`, { xPhanVan: 3600, yPhanVan: 4600, loai: 'AN_TOAN', tieuDe: 'Thiếu dây cứu sinh (giả lập GY-0047)', hanSua: dayOffset(2), nguoiChiuTrachNhiem: account.username })
+      .expect(201)).body as { id: string; nguoiXuLyId: string | null; phieu: { id: string; nguoiChiuTrachNhiem: string } };
+    expect(typed.nguoiXuLyId).toBe(companySafety.id);
+    expect(typed.phieu.nguoiChiuTrachNhiem).toBe(account.fullName);
+    expect(await mine(typed.phieu.id)).toEqual([expect.objectContaining({ nhom: 'TOI_LAM' })]);
+
+    const crew = (await api(t.app, commander)
+      .post(`/anh-360/${photoId}/ghim`, { xPhanVan: 3700, yPhanVan: 4700, loai: 'AN_TOAN', tieuDe: 'Thiếu biển báo (giả lập GY-0047)', hanSua: dayOffset(2), nguoiChiuTrachNhiem: 'Tổ an toàn giả lập' })
+      .expect(201)).body as { id: string; nguoiXuLyId: string | null; phieu: { id: string; nguoiChiuTrachNhiem: string } };
+    expect(crew.nguoiXuLyId).toBeNull();
+    expect(crew.phieu.nguoiChiuTrachNhiem).toBe('Tổ an toàn giả lập');
+    expect(await mine(crew.phieu.id)).toEqual([]);
+
+    await api(t.app, commander).put(`/anh-360/ghim/${crew.id}`, { nguoiXuLyId: companySafety.id }).expect(200);
+    expect(await mine(crew.phieu.id)).toEqual([expect.objectContaining({ nhom: 'TOI_LAM' })]);
   });
 });

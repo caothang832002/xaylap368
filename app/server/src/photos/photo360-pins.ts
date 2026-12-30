@@ -59,3 +59,23 @@ export function summarize360Pins(rows: readonly { trangThai: string; quaHan: boo
   }
   return { tong: rows.length, dangMo, daSua, daDong, quaHan };
 }
+
+/** Chuẩn hóa chữ để so tên: bỏ khoảng trắng thừa, không phân biệt hoa thường, cùng dạng Unicode. */
+function normalizeName(text: string): string {
+  return text.normalize('NFC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('vi');
+}
+
+/**
+ * GY-0047 (phiếu GY-0047; GY-0029): người lập chỉ gõ tên hoặc tên đăng nhập của người xử lý vào ô "Người / đơn vị chịu trách nhiệm"
+ * mà không chọn ở ô "Giao người xử lý" thì phiếu không giao cho tài khoản nào, người đó không thấy việc ở Việc của tôi.
+ * Chữ gõ trùng đúng tên đăng nhập hoặc họ tên của MỘT người trong danh sách được giao (người có quyền báo đã sửa ở dự án) thì nhận
+ * người đó. Trùng nhiều người hoặc không trùng ai (tổ đội, thầu phụ) thì không giao ai. Không mở rộng danh sách người được giao.
+ */
+export function matchAssigneeByText<T extends { id: string; fullName: string; username: string }>(text: string | null | undefined, candidates: readonly T[]): T | null {
+  const key = normalizeName(text ?? '');
+  if (!key) return null;
+  const byUsername = candidates.filter((c) => normalizeName(c.username) === key);
+  if (byUsername.length === 1) return byUsername[0]!;
+  const byName = candidates.filter((c) => normalizeName(c.fullName) === key);
+  return byName.length === 1 ? byName[0]! : null;
+}

@@ -20,7 +20,7 @@ import { ISSUE_FIX_PHOTO, ISSUE_PHOTO } from '../fieldwork/site-issues.controlle
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { spotKeyOf } from './equirect.js';
 import './pin-sources.js';
-import { bpToSphericalDeg, defaultPinLocation, PIN_360_KINDS, pinKindToIssueKind, summarize360Pins, type Pin360Kind } from './photo360-pins.js';
+import { bpToSphericalDeg, defaultPinLocation, matchAssigneeByText, PIN_360_KINDS, pinKindToIssueKind, summarize360Pins, type Pin360Kind } from './photo360-pins.js';
 
 const ISSUE_STATUSES = ['MO', 'DA_SUA', 'DONG', 'HUY'] as const;
 const zBp = z.number().int().min(0).max(10_000);
@@ -191,7 +191,9 @@ export class Photo360PinsController {
     const photo = await this.photoOr404(scoped, photoId);
     requirePermission(me, 'TON_TAI_MO', photo.projectId);
     const input = parseInput(CreatePinInput, body);
-    const assignee = input.nguoiXuLyId ? await this.assigneeOr400(input.nguoiXuLyId, photo.projectId) : null;
+    // GY-0047: không chọn ở ô "Giao người xử lý" nhưng gõ đúng tên (tên đăng nhập) của một người được giao thì nhận người đó.
+    const typedAssignee = !input.nguoiXuLyId && !input.tonTaiId ? await this.assigneeByText(input.nguoiChiuTrachNhiem, photo.projectId) : null;
+    const assignee = input.nguoiXuLyId ? await this.assigneeOr400(input.nguoiXuLyId, photo.projectId) : typedAssignee;
 
     let createdPinId: string;
     if (input.tonTaiId) {
@@ -226,7 +228,7 @@ export class Photo360PinsController {
       const title = input.tieuDe?.trim();
       if (!title) throw new BadRequestException('Phải ghi tiêu đề lỗi cần khắc phục.');
       if (!input.hanSua) throw new BadRequestException('Phải chọn hạn khắc phục.');
-      const responsibleName = input.nguoiChiuTrachNhiem?.trim() || assignee?.fullName || '';
+      const responsibleName = (typedAssignee ? typedAssignee.fullName : input.nguoiChiuTrachNhiem?.trim()) || assignee?.fullName || '';
       if (!responsibleName) throw new BadRequestException('Phải chọn người xử lý hoặc ghi người/đơn vị chịu trách nhiệm khắc phục.');
       const problems = await linkProblems(scoped, this.prisma, photo.projectId, {
         wbsNodeId: input.hangMucId,
@@ -374,6 +376,19 @@ export class Photo360PinsController {
   private async fixerRoles(projectId: string) {
     const fixers = new Set<string>(rolesWithPermission('TON_TAI_SUA'));
     return (await activeRoleAssignments(this.prisma)).filter((r) => fixers.has(r.role) && (r.projectId === null || r.projectId === projectId));
+  }
+
+  /** GY-0047: người được giao trùng đúng chữ đã gõ (tên đăng nhập hoặc họ tên), chỉ trong danh sách người có quyền báo đã sửa ở dự án. */
+  private async assigneeByText(text: string | undefined, projectId: string): Promise<{ id: string; fullName: string } | null> {
+    if (!text?.trim()) return null;
+    const userIds = [...new Set((await this.fixerRoles(projectId)).map((r) => r.userId))];
+    if (!userIds.length) return null;
+    const users = await this.prisma.user.findMany({
+      where: { id: { in: userIds }, active: true, external: false },
+      select: { id: true, fullName: true, username: true },
+    });
+    const found = matchAssigneeByText(text, users);
+    return found ? { id: found.id, fullName: found.fullName } : null;
   }
 
   private async assigneeOr400(userId: string, projectId: string): Promise<{ id: string; fullName: string }> {

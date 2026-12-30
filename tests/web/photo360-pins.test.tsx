@@ -277,6 +277,36 @@ describe('SX-1 màn hình Ảnh 360 & ghim lỗi hiện trường', () => {
     });
   });
 
+  it('GY-0047: phiếu chỉ ghi tên, chưa giao tài khoản thì ghi rõ không ai thấy ở Việc của tôi; giao người xử lý ngay ở chi tiết ghim', async () => {
+    const unassigned: Photo360Pin = { ...PIN_OPEN, nguoiXuLyId: null, nguoiXuLy: null, phieu: { ...PIN_OPEN.phieu, nguoiChiuTrachNhiem: 'antoan.tb.gialap' } };
+    const server = mockServer({
+      '/api/toi': SAFETY_USER,
+      '/api/du-an/p1/anh-360': SHOTS,
+      '/api/du-an/p1/anh-360/ghim': { tong: 1, dangMo: 1, daSua: 0, daDong: 0, quaHan: 1, ghim: [unassigned] },
+      '/api/du-an/p1/anh-360/nguoi-giao': [{ id: 'u-tb', hoTen: 'Cán bộ an toàn công ty giả lập' }],
+      '/api/du-an/p1/hang-muc': [],
+      '/api/anh-360/ph-1/tep': { status: 404, body: {} },
+      '/api/tep': [],
+      'PUT /api/anh-360/ghim/pin-1': { status: 200, body: { ...unassigned, nguoiXuLyId: 'u-tb', nguoiXuLy: 'Cán bộ an toàn công ty giả lập' } },
+    });
+
+    render(<Photo360Page projectId="p1" />);
+    const table = await screen.findByRole('table', { name: 'Danh sách ghim lỗi trên ảnh 360' });
+    expect(within(table).getByText(/Chưa giao tài khoản nào/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Ghim TT-0001 An toàn/ }));
+    expect(await screen.findByText(/Phiếu khắc phục TT-0001/)).toBeInTheDocument();
+    const pickers = screen.getAllByLabelText('Giao người xử lý');
+    const detailPicker = pickers[pickers.length - 1]!;
+    fireEvent.change(detailPicker, { target: { value: 'u-tb' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu người xử lý' }));
+    await waitFor(() => {
+      const putCall = server.calls.find((c) => c.method === 'PUT' && c.url.endsWith('/api/anh-360/ghim/pin-1'));
+      expect(putCall).toBeDefined();
+      expect(JSON.parse(String(putCall?.body))).toEqual({ nguoiXuLyId: 'u-tb' });
+    });
+  });
+
   it('người chỉ có quyền xem không thấy biểu mẫu tạo ghim mới', async () => {
     mockServer({
       '/api/toi': READONLY_USER,

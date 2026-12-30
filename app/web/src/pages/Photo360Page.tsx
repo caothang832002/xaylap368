@@ -388,7 +388,18 @@ function PinWorkspace({
         </span>
       ),
     },
-    { key: 'nguoi', header: 'Người chịu trách nhiệm', render: (r) => r.phieu.nguoiChiuTrachNhiem },
+    {
+      key: 'nguoi',
+      header: 'Người chịu trách nhiệm',
+      // GY-0047: ghi rõ phiếu đã giao cho tài khoản nào; chỉ ghi tên thì không ai thấy ở Việc của tôi.
+      render: (r) => (
+        <>
+          {r.phieu.nguoiChiuTrachNhiem}
+          <br />
+          <span className="ui-chu-phu ui-chu-nho">{assigneeText(r)}</span>
+        </>
+      ),
+    },
     {
       key: 'han',
       header: 'Hạn khắc phục',
@@ -561,7 +572,7 @@ function PinWorkspace({
                   label="Người / đơn vị chịu trách nhiệm"
                   value={form.nguoiChiuTrachNhiem}
                   onChange={(e) => setForm((f) => ({ ...f, nguoiChiuTrachNhiem: e.target.value }))}
-                  hint="Tự điền khi chọn người xử lý, hoặc nhập tên tổ đội, thầu phụ."
+                  hint="Tự điền khi chọn người xử lý, hoặc nhập tên tổ đội, thầu phụ. Chỉ ghi tên ở ô này (không chọn ở ô Giao người xử lý) thì không ai nhận việc ở Việc của tôi, trừ khi gõ đúng họ tên hoặc tên đăng nhập của một người trong danh sách."
                 />
               </div>
               <div className="ui-luoi-o">
@@ -610,6 +621,8 @@ function PinWorkspace({
           canFix={canFix}
           canClose={canClose}
           isOwner={Boolean(meId && selectedPin.phieu.nguoiMoId === meId)}
+          canAssign={canOpen || Boolean(meId && selectedPin.nguoiTaoId === meId)}
+          assignees={assignees}
           onClosePanel={onClearPin}
           onChanged={onChanged}
         />
@@ -657,6 +670,8 @@ function PinTicketDetail({
   canFix,
   canClose,
   isOwner,
+  canAssign,
+  assignees,
   onClosePanel,
   onChanged,
 }: {
@@ -666,6 +681,8 @@ function PinTicketDetail({
   canFix: boolean;
   canClose: boolean;
   isOwner: boolean;
+  canAssign: boolean;
+  assignees: Photo360Assignee[];
   onClosePanel: () => void;
   onChanged: () => void;
 }) {
@@ -673,6 +690,7 @@ function PinTicketDetail({
   const [closeNote, setCloseNote] = useState('');
   const [dialogMode, setDialogMode] = useState<'tra-lai' | 'huy' | null>(null);
   const [reason, setReason] = useState('');
+  const [pickedAssignee, setPickedAssignee] = useState('');
 
   const p = pin.phieu;
   const live = p.trangThai === 'MO' || p.trangThai === 'DA_SUA';
@@ -695,6 +713,35 @@ function PinTicketDetail({
       <p className="ui-chu-phu">
         Điểm chụp 360: {pin.diem} ({formatDate(pin.ngayAnh)}, góc ngang {pin.gocNgangDo}° · dọc {pin.gocDocDo}°) · vị trí: {p.viTri} · chịu trách nhiệm: {p.nguoiChiuTrachNhiem} · hạn khắc phục: {formatDate(p.hanSua)} · người lập: {p.nguoiMo ?? '—'}
       </p>
+      <p className="ui-chu-phu">{assigneeText(pin)}</p>
+      {p.trangThai === 'MO' && canAssign && (
+        // GY-0047: giao hoặc đổi tài khoản xử lý khi phiếu còn mở (máy chủ kiểm lại quyền và danh sách người được giao).
+        <div className="ui-thanh">
+          <SelectInput
+            label={pin.nguoiXuLyId ? 'Đổi người xử lý' : 'Giao người xử lý'}
+            value={pickedAssignee}
+            onChange={(e) => setPickedAssignee(e.target.value)}
+            hint="Người được chọn thấy phiếu ở Việc của tôi, nhóm Tôi làm."
+          >
+            <option value="">— Chọn tài khoản nội bộ —</option>
+            {assignees.filter((a) => a.id !== pin.nguoiXuLyId).map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.hoTen}
+              </option>
+            ))}
+          </SelectInput>
+          <ActionButton
+            action={async () => {
+              if (!pickedAssignee) throw new Error('Cần chọn người xử lý.');
+              await api.put(`/anh-360/ghim/${pin.id}`, { nguoiXuLyId: pickedAssignee });
+              setPickedAssignee('');
+              onChanged();
+            }}
+          >
+            Lưu người xử lý
+          </ActionButton>
+        </div>
+      )}
       {p.moTa && <p>{p.moTa}</p>}
       {pin.ghiChu && <p className="ui-chu-phu">Ghi chú ghim: {pin.ghiChu}</p>}
       {p.quaHan && (
@@ -836,4 +883,10 @@ function PinTicketDetail({
       </Dialog>
     </Card>
   );
+}
+
+/** GY-0047: dòng cho biết phiếu đã giao cho tài khoản nào (người đó thấy ở Việc của tôi) hay chưa giao ai. */
+export function assigneeText(pin: Pick<Photo360Pin, 'nguoiXuLyId' | 'nguoiXuLy'>): string {
+  if (!pin.nguoiXuLyId) return 'Chưa giao tài khoản nào: không ai thấy phiếu ở Việc của tôi.';
+  return `Giao tài khoản: ${pin.nguoiXuLy ?? 'người xử lý'} (thấy ở Việc của tôi).`;
 }
