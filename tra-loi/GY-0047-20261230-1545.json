@@ -1,0 +1,8 @@
+{
+  "ma": "GY-0047",
+  "maTraLoi": "GY-0047-20261230-1545",
+  "noiBo": false,
+  "trangThai": "CHO_XAC_NHAN",
+  "phienBanSua": "47dd03a",
+  "noiDung": "Anh đã đọc lại báo \"Chưa ổn\" lúc 13:50. Bản sửa cho lỗi này được gộp lúc 13:00 và bản demo cần khoảng 30 phút để lên, nên lần thử đó rất có thể vẫn chạy trên ghim tạo từ trước, hoặc trước khi bản mới lên. Ghim đã tạo mà chưa gắn tài khoản nào thì phần mềm không tự gắn lại, cần giao bổ sung một lần.\n\nLưu ý: nút \"Báo đã khắc phục\" hiện với mọi người có quyền khắc phục ở dự án (cán bộ an toàn có quyền này), nên thấy nút đó chưa chắc là ghim đã giao cho mình.\n\nCác em thử lại giúp anh theo đúng thứ tự:\n1. Đăng nhập cht.gialap, chọn dự án GL-CAU-01, mở mục Ảnh 360, bấm vào ghim lỗi cần thử.\n2. Xem phần chi tiết ghim: nếu ghi \"Chưa giao tài khoản nào\" thì chọn Trần Công Tùng ở ô \"Giao người xử lý\" rồi bấm \"Lưu người xử lý\". Phải thấy chữ \"Giao tài khoản: Trần Công Tùng (thấy ở Việc của tôi)\".\n3. Đăng xuất, đăng nhập antoan.tb.gialap, mở Việc của tôi, nhóm \"Tôi làm\": phải có phiếu TT-… ở mục \"Lỗi giao tôi khắc phục\" (nếu trang đã mở sẵn thì tải lại trang).\n\nNếu bước 2 đã ghi \"Giao tài khoản: Trần Công Tùng\" mà bước 3 vẫn trống, các em chụp giúp anh hai ảnh: phần chi tiết ghim (có dòng \"Giao tài khoản\") và trang Việc của tôi, gửi vào phiếu này, anh sẽ kiểm tiếp ngay.\n\nVề phần xoay đồng bộ hai ảnh 360 ở thẻ \"So cùng một điểm\": bên trợ lý đã sửa thêm (bản 47dd03a). Dưới mỗi ảnh nay có dòng \"Hướng nhìn: ngang …°, dọc …°\"; kéo xoay một ảnh thì hai dòng đổi cùng số. Bộ xem cũng giữ khung hình để bài thử tự động chụp và so được (trước đây khung 3D có thể bị chụp ra trắng nên bài thử luôn báo giống nhau)."
+}

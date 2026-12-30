@@ -1,0 +1,9 @@
+{
+  "ma": "GY-0051",
+  "maTraLoi": "GY-0051-20261230-1545",
+  "noiBo": false,
+  "trangThai": "CHO_XAC_NHAN",
+  "mucUuTien": "P3",
+  "phienBanSua": "32d254c",
+  "noiDung": "Anh đã kiểm kỹ: phần mềm đã chuyển bản v1 sang trạng thái bị thay thế khi v2 được phát hành (trên thẻ v1 có nhãn \"Vòng đời: Lưu trữ\" và không còn nhãn \"Bản hiện hành\", \"Được dùng thi công\"). Nhưng thẻ v1 vẫn để nhãn xanh \"Đã duyệt\" và không có chữ \"Bị thay thế\", nên dễ hiểu nhầm là bản cũ vẫn dùng được. Anh đã sửa: thẻ phiên bản cũ ghi thêm nhãn \"Bị thay thế bởi <ký hiệu bản mới> (duyệt <ngày>)\".\n\nBản demo cập nhật trong khoảng 30 phút. Các em thử lại giúp anh:\n1. Đăng nhập kt.na01, mở dự án, mục \"Hồ sơ hoàn thành\" → thẻ \"Bản vẽ\", bấm số hiệu bản vẽ đã thử.\n2. Thẻ phiên bản v1 phải có \"Vòng đời: Lưu trữ\" và \"Bị thay thế bởi …\"; thẻ v2 có \"Bản hiện hành\", \"Được dùng thi công\".\n\nHai trường hợp v1 vẫn là bản hiện hành, đúng theo thiết kế:\n- v2 chọn loại phiên bản \"Hoàn công\": bản hoàn công lưu hồ sơ, không thay bản dùng thi công. Muốn thay thì v2 phải là loại \"Thiết kế\" hoặc \"Điều chỉnh\".\n- Nếu các em thử ở mục \"Hồ sơ dự án\" (tài liệu loại Bản vẽ, nút \"Ban hành\"): tài liệu đã ban hành thì v2 là một tài liệu mới, tài liệu cũ chỉ sang Lưu trữ sau khi bấm \"Đánh dấu đã thay thế\" ở tài liệu cũ.\nNếu không rơi vào hai trường hợp trên mà v1 vẫn không đổi, các em chụp giúp anh thẻ v1 và v2 gửi vào phiếu này."
+}
