@@ -81,6 +81,27 @@ describe.skipIf(!hasDatabase)('GY-0041: thông báo kết quả duyệt trong �
     expect((await api(t.app, director).get('/thong-bao?chuaDoc=1&loai=KET_QUA_DUYET')).body.muc.filter((m: { doiTuongId: string }) => m.doiTuongId === r.id)).toHaveLength(0);
     expect((await api(t.app, chief).get('/thong-bao?loai=abc;drop')).status).toBe(400);
   });
+  it('GY-0050: không chọn loại thì "Kết quả duyệt" đứng đầu hộp thông báo dù có hơn 200 nhắc hạn mới hơn', async () => {
+    const r = await post(chief, `/du-an/${projectId}/de-xuat-vat-tu`, { ngay: '2026-12-05', dong: [{ vatTuId: cement, soLuong: '5' }] });
+    await post(chief, `/de-xuat-vat-tu/${r.id}/gui`);
+    await post(director, `/de-xuat-vat-tu/${r.id}/duyet`);
+    const id = await requestId(r.id);
+    const later = new Date(Date.now() + 60_000);
+    await t.prisma.reminderNotification.createMany({
+      data: Array.from({ length: 210 }, (_, i) => ({ userId: chief.id, projectId, key: uniq(`BAO_HIEM:gy0050:${i}`), kind: 'BAO_HIEM', entityId: r.id, message: `Nhắc giả lập ${i} (GY-0050)`, dueDate: new Date(), level: 'MOC', milestone: 7, channels: ['UNG_DUNG'], createdAt: later })),
+    });
+    const body = (await api(t.app, chief).get('/thong-bao?chuaDoc=1')).body as Inbox & { chuaDoc: number };
+    expect(body.chuaDoc).toBeGreaterThan(200);
+    expect(body.muc).toHaveLength(200);
+    expect(body.muc[0]!.loai).toBe('KET_QUA_DUYET');
+    expect(body.muc.some((m) => m.loai === 'KET_QUA_DUYET' && m.doiTuongId === id)).toBe(true);
+    expect(new Set(body.muc.map((m) => (m as unknown as { id: string }).id)).size).toBe(200);
+    // Chọn đúng một loại thì chỉ loại đó, như cũ.
+    const other = (await api(t.app, chief).get('/thong-bao?chuaDoc=1&loai=BAO_HIEM')).body as Inbox;
+    expect(other.muc.every((m) => m.loai === 'BAO_HIEM')).toBe(true);
+    // Người khác không thấy thông báo của người lập.
+    expect(((await api(t.app, director).get('/thong-bao')).body as Inbox).muc.some((m) => m.doiTuongId === id && m.loai === 'KET_QUA_DUYET')).toBe(false);
+  });
   it('GY-0048, GY-0049 (mở lại): thông báo kết quả duyệt trả kèm loại, mã chứng từ để mở trang chứng từ; nhắc hạn loại khác không có', async () => {
     const r = await post(chief, `/du-an/${projectId}/de-xuat-vat-tu`, { ngay: '2026-12-04', dong: [{ vatTuId: cement, soLuong: '4' }] });
     await post(chief, `/de-xuat-vat-tu/${r.id}/gui`);

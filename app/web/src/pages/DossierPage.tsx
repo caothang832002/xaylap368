@@ -10,7 +10,7 @@ import { api, downloadFile } from '../api';
 import { ActionButton, canDo, Status, useLoad, type Me } from '../components/common';
 import { Breadcrumb, Button, Card, CheckInput, Collapsible, DataTable, DateInput, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, Tabs, TextArea, TextInput, type Column } from '../components/ui';
 import {
-  CDE_STATE_TONE, cdeCountText, cdeLabel, cdeTotals, currentText, DOC_KIND_ATTACHMENT, DOC_KIND_LABELS, DOSSIER_HISTORY_LABELS, DOSSIER_TABS, DRAWING_KIND_LABELS, drawingToForm, EMPTY_APPROVE_FORM, EMPTY_DRAWING_FORM, EMPTY_ITEM_FORM, EMPTY_LOT_FORM, EMPTY_REVISION_FORM,
+  CDE_STATE_TONE, cdeCountText, cdeLabel, supersededText, cdeTotals, currentText, DOC_KIND_ATTACHMENT, DOC_KIND_LABELS, DOSSIER_HISTORY_LABELS, DOSSIER_TABS, DRAWING_KIND_LABELS, drawingToForm, EMPTY_APPROVE_FORM, EMPTY_DRAWING_FORM, EMPTY_ITEM_FORM, EMPTY_LOT_FORM, EMPTY_REVISION_FORM,
   isShared, ITEM_STATUS_LABELS, ITEM_STATUS_TONE, itemToForm, lotDocText, lotToForm, PARTY_LABELS, ratioText, REVISION_STATUS_LABELS, REVISION_STATUS_TONE, SOURCE_LABELS, TEST_RESULT_LABELS, toApprovePayload, toDrawingPayload,
   toItemCreatePayload, toItemUpdatePayload, toLotPayload, toRevisionPayload, toStatusPayload,
   type ApproveForm, type DossierItem, type DossierItemDetail, type DossierTab, type DossierTree, type Drawing, type DrawingForm, type DrawingHeader, type ItemForm, type Lot, type LotDetail, type LotForm, type Revision, type RevisionForm,
@@ -746,6 +746,8 @@ function RevisionCard({ projectId, rev, approvers, canEdit, canApprove, canMark,
         <>
           <StatusBadge tone={REVISION_STATUS_TONE[rev.trangThai] ?? 'nhap'}>{REVISION_STATUS_LABELS[rev.trangThai] ?? rev.trangThai}</StatusBadge>
           {rev.laBanHienHanh && <StatusBadge tone="tin">Bản hiện hành</StatusBadge>}
+          {/* GY-0051: bản cũ sau khi bản mới phát hành ghi rõ "Bị thay thế bởi …" (máy chủ suy ra), không chỉ "Đã duyệt" và nhãn vòng đời. */}
+          {supersededText(rev) && <StatusBadge tone="nhap">{supersededText(rev)}</StatusBadge>}
           {rev.laBanHoanCongHienHanh && <StatusBadge tone="tin">Bản hoàn công hiện hành</StatusBadge>}
           {vongDoi && rev.trangThaiVongDoi && <StatusBadge tone={CDE_STATE_TONE[rev.trangThaiVongDoi] ?? 'nhap'}>Vòng đời: {vongDoi}</StatusBadge>}
           {rev.duocDungThiCong && <StatusBadge tone="dat">Được dùng thi công</StatusBadge>}

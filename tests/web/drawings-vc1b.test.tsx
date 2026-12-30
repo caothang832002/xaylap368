@@ -6,7 +6,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setToken } from '../../app/web/src/api';
 import { visibleAdminTabs } from '../../app/web/src/admin/model';
-import { cdeCountText, cdeLabel, cdeTotals, isShared } from '../../app/web/src/dossier/model';
+import { cdeCountText, cdeLabel, cdeTotals, isShared, supersededText } from '../../app/web/src/dossier/model';
 import { DrawingCdeAdminTab } from '../../app/web/src/pages/DrawingCdeAdmin';
 import { DrawingsTab } from '../../app/web/src/pages/DossierPage';
 import { mockServer } from './helpers';
@@ -84,6 +84,25 @@ describe('VC-1b: danh sách và thẻ phiên bản', () => {
     expect(within(c).getByText('Vòng đời: Chia sẻ')).toBeInTheDocument();
     expect(within(c).getByText(/Gửi tư vấn xem \(giả lập\)/)).toBeInTheDocument();
     expect(screen.getAllByText('Được dùng thi công')).toHaveLength(1);
+  });
+
+  it('GY-0051: bản cũ sau khi bản mới phát hành ghi "Bị thay thế bởi …" (theo máy chủ), bản hiện hành không có nhãn này', async () => {
+    expect(supersededText({ trangThaiSuDung: 'BI_THAY_THE', thayBoi: { id: 'r2', kyHieu: 'B', ngayDuyet: '2026-12-20T00:00:00.000Z' } })).toBe('Bị thay thế bởi B (duyệt 20/12/2026)');
+    expect(supersededText({ trangThaiSuDung: 'BI_THAY_THE', thayBoi: null })).toBe('Bị thay thế');
+    expect(supersededText({ trangThaiSuDung: 'DANG_THI_CONG', thayBoi: null })).toBeNull();
+    expect(supersededText({})).toBeNull();
+    mockServer(base(ENGINEER, [
+      rev('r1', 'A', 1, { trangThaiVongDoi: 'LUU_TRU', nhanTrangThaiVongDoi: 'Lưu trữ', trangThaiSuDung: 'BI_THAY_THE', thayBoi: { id: 'r2', kyHieu: 'B', ngayDuyet: '2026-12-20T00:00:00.000Z' } }),
+      rev('r2', 'B', 2, { laBanHienHanh: true, duocDungThiCong: true, trangThaiSuDung: 'DANG_THI_CONG', thayBoi: null }),
+    ]));
+    render(<DrawingsTab projectId="p1" itemId="bv1" />);
+    const a = await card('Phiên bản A — thiết kế');
+    expect(within(a).getByText('Bị thay thế bởi B (duyệt 20/12/2026)')).toBeInTheDocument();
+    expect(within(a).getByText('Vòng đời: Lưu trữ')).toBeInTheDocument();
+    expect(within(a).queryByText('Bản hiện hành')).toBeNull();
+    const b = await card('Phiên bản B — thiết kế');
+    expect(within(b).queryByText(/Bị thay thế/)).toBeNull();
+    expect(within(b).getByText('Bản hiện hành')).toBeInTheDocument();
   });
 
   it('người lập bản Đang soạn: chia sẻ kèm ghi chú gửi đúng API', async () => {

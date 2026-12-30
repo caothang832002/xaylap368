@@ -3,6 +3,7 @@
 // "người lập không tự ghi nhận duyệt" đều do máy chủ trả về; ở đây chỉ kiểm tra người dùng đã điền đủ trước khi gửi.
 import type { Tone } from '../components/ui';
 import type { HistoryRow } from '../fieldwork/model';
+import { formatDate } from '../format';
 
 export const DOSSIER_TABS = [
   ['hoan-thanh', 'Hồ sơ hoàn thành'],
@@ -254,6 +255,16 @@ export interface Revision extends RevisionBrief {
   laBanHoanCongHienHanh: boolean;
   nguoiLapKhongTuDuyet: boolean;
   nguoiChiaSe?: string | null;
+  /** M28-5: trạng thái sử dụng do máy chủ suy ra (NHAP, DANG_THI_CONG, BI_THAY_THE, HOAN_CONG, HUY) và bản thay thế; máy chủ cũ không gửi. */
+  trangThaiSuDung?: string;
+  thayBoi?: { id: string; kyHieu: string | null; ngayDuyet: string | null } | null;
+}
+/** GY-0051: chữ nhãn "Bị thay thế" của một phiên bản (theo máy chủ), kèm ký hiệu bản thay và ngày duyệt bản đó; không bị thay thì null. */
+export function supersededText(rev: Pick<Revision, 'trangThaiSuDung' | 'thayBoi'>): string | null {
+  if (rev.trangThaiSuDung !== 'BI_THAY_THE') return null;
+  const by = rev.thayBoi?.kyHieu;
+  if (!by) return 'Bị thay thế';
+  return `Bị thay thế bởi ${by}${rev.thayBoi?.ngayDuyet ? ` (duyệt ${formatDate(rev.thayBoi.ngayDuyet)})` : ''}`;
 }
 export interface DrawingHeader {
   id: string;

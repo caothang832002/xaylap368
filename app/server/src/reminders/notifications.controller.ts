@@ -19,6 +19,9 @@ const KindQuery = z.object({ loai: z.string().regex(/^[A-Z_]{2,40}$/, 'Loại th
 
 /** GY-0048, GY-0049: loại thông báo có mã đối tượng là phiên duyệt (M32-15 đội tự quyết, GY-0041 kết quả duyệt). */
 const APPROVAL_SESSION_KINDS = new Set(['TU_QUYET', 'KET_QUA_DUYET']);
+/** Số dòng hộp thông báo trả về; GY-0050: số thông báo duyệt, tự quyết đứng đầu tối đa. */
+const INBOX_LIMIT = 200;
+const PINNED_LIMIT = 50;
 
 /** Điều kiện "thông báo của tôi": của chính mình VÀ (dự án mình còn được xem HOẶC không thuộc dự án) — thay cho lớp lọc phạm vi, vốn bỏ dòng không có dự án. */
 function mine(me: UserContext, extra: Record<string, unknown> = {}) {
@@ -45,11 +48,23 @@ export class NotificationsController {
     const at = today();
     const moi = await this.service.dispatchFor(me, at);
     const kind = parseInput(KindQuery, { loai: rawKind || undefined }).loai;
-    const rows = await this.prisma.reminderNotification.findMany({
-      where: mine(me, { ...(unreadOnly === '1' || unreadOnly === 'true' ? { readAt: null } : {}), ...(kind ? { kind } : {}) }),
-      orderBy: [{ createdAt: 'desc' }, { dueDate: 'asc' }],
-      take: 200,
+    const readFilter = unreadOnly === '1' || unreadOnly === 'true' ? { readAt: null } : {};
+    const order = [{ createdAt: 'desc' as const }, { dueDate: 'asc' as const }];
+    // GY-0050 (phiếu góp ý 30/12): không chọn loại thì thông báo "Kết quả duyệt", "Đội tự quyết" đứng đầu danh sách (tối đa 50), rồi mới tới
+    // nhắc hạn. Trước đây mỗi lần mở hộp lại ghi thêm nhắc hạn mới, người có hàng trăm nhắc (374 mục) thấy kết quả duyệt bị đẩy xuống trang sau
+    // hoặc ra ngoài 200 dòng trả về. Chỉ đổi thứ tự; vẫn đúng các thông báo của chính mình, không đổi người nhận, cách gửi, quyền.
+    const pinned = kind ? [] : await this.prisma.reminderNotification.findMany({
+      where: mine(me, { ...readFilter, kind: { in: [...APPROVAL_SESSION_KINDS] } }),
+      orderBy: order,
+      take: PINNED_LIMIT,
     });
+    const pinnedIds = pinned.map((n) => n.id);
+    const rest = await this.prisma.reminderNotification.findMany({
+      where: mine(me, { ...readFilter, ...(kind ? { kind } : {}), ...(pinnedIds.length ? { id: { notIn: pinnedIds } } : {}) }),
+      orderBy: order,
+      take: INBOX_LIMIT - pinned.length,
+    });
+    const rows = [...pinned, ...rest];
     const chuaDoc = await this.prisma.reminderNotification.count({ where: mine(me, { readAt: null }) });
     const groups = await this.prisma.reminderNotification.groupBy({ by: ['kind'], where: mine(me, { readAt: null }), _count: { _all: true } });
     const theoLoai: Record<string, number> = Object.fromEntries(groups.map((g) => [g.kind, g._count._all]));
