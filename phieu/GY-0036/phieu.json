@@ -4,14 +4,14 @@
   "loai": "LOI",
   "tieuDe": "Bài 10. Báo cáo tuần nhanh trên điện thoại",
   "noiDung": "Chỗ  nhập khối lượng\r\ntuần này  thì ko cho nhập",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "DA_DONG",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": "3412020",
   "soLanMoLai": 6,
   "lyDoMoLai": "Gửi lại full các bước chi tiết ( từng bước một) test bài 10 này( Bài 10. Báo cáo tuần nhanh trên điện thoại ) từ đầu đến cuối",
-  "haiLong": null,
+  "haiLong": 5,
   "nguoiGui": {
     "hoTen": "Pháp chế giả lập",
     "vaiTro": [

@@ -1,6 +1,6 @@
 {
   "ma": "GY-0047",
-  "canTraLoi": false,
+  "canTraLoi": true,
   "loai": "LOI",
   "tieuDe": "(Bài 8 mới — Ghim lỗi Ảnh 360 GL-CAU-01)",
   "noiDung": "Kiểm tra kỹ đây có phải là lỗi ko?\r\n\r\nE2E-14 (Bài 8 mới — Ghim lỗi Ảnh 360 GL-CAU-01) — Lỗi thật chưa sửa: Đã tạo ghim lỗi mới giao cho antoan.tb.gialap (chưa đóng phiếu), nhưng đăng nhập antoan.tb.gialap mở Việc của tôi (#/cong-viec) → Tôi làm vẫn trống hoàn toàn (ViecCuaToi=false, bộ lọc dự án chỉ hiện \"Mọi dự án\"); bước xoay đồng bộ 2 ảnh 360 vẫn báo SyncV2Diff=false.",
@@ -75,6 +75,14 @@
       "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
       "noiBo": false,
       "noiDung": "Anh đã xem ảnh các em gửi: tài khoản Trần Công Tùng (antoan.tb.gialap) mở Việc của tôi → Tôi làm vẫn trống, ô Dự án chỉ có \"Mọi dự án\". Anh xác nhận đây là lỗi cần sửa, không phải do các em thao tác sai.\n\nAnh đã đọc lại mã: việc \"Lỗi giao tôi khắc phục\" có viết sẵn cho người được giao ghim lỗi Ảnh 360, nhưng trên bản demo vẫn không hiện với tài khoản cán bộ an toàn cấp công ty. Chỗ lệch chỉ thấy được khi chạy lại đúng các bước trên dữ liệu giống bản demo (tạo ghim, chọn người xử lý cấp công ty, rồi mở Việc của tôi). Việc này đã được xếp vào hàng sửa (mã GY-0047), cùng với phần xoay đồng bộ hai ảnh 360 ở nút \"So cùng một điểm\". Sửa xong anh sẽ báo ngay trong phiếu này, kèm cách thử lại.\n\nTrong lúc chờ, các em tạm dùng cách sau để người được giao vẫn biết việc:\n1. Đăng nhập antoan.tb.gialap, chọn dự án GL-CAU-01 ở ô trên cùng.\n2. Bấm mục \"Đề trình, tồn tại\" ở menu, chọn thẻ \"Tồn tại hiện trường\".\n3. Tìm phiếu TT-… vừa tạo từ ghim (trạng thái Mở) để xử lý.",
+      "tep": []
+    },
+    {
+      "luc": "2026-12-30T03:44:03.265Z",
+      "tu": "NGUOI_GUI",
+      "nguoiViet": "Pháp chế giả lập",
+      "noiBo": false,
+      "noiDung": "Bao giờ có kết quả a ơi",
       "tep": []
     }
   ]
