@@ -1,0 +1,6 @@
+{
+  "ma": "GY-0047",
+  "maTraLoi": "GY-0047-20261230-1310-noibo",
+  "noiDung": "Ghi chú cho anh Cao Thắng: GY-0047 đã sửa ở commit b6d0e88 (toàn bộ 4953 bài kiểm thử đạt). Trên dữ liệu giả lập, chọn người ở ô Giao người xử lý thì cán bộ an toàn cấp công ty vẫn thấy việc, nên em đoán nguyên nhân trên demo là người thử (hoặc bài thử tự động) chỉ gõ tên vào ô chịu trách nhiệm. Em không đọc được dữ liệu máy demo để xác nhận. Đã sửa: gõ đúng tên đăng nhập hoặc họ tên của một người được giao thì nhận người đó; bảng và chi tiết ghim ghi rõ đã giao tài khoản nào; giao bổ sung ở chi tiết ghim. Không đổi quyền. Phần xoay đồng bộ chưa thấy lỗi trong mã, đang nhờ người thử kéo tay.",
+  "noiBo": true
+}
