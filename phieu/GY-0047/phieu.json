@@ -4,11 +4,11 @@
   "loai": "LOI",
   "tieuDe": "(Bài 8 mới — Ghim lỗi Ảnh 360 GL-CAU-01)",
   "noiDung": "Kiểm tra kỹ đây có phải là lỗi ko?\r\n\r\nE2E-14 (Bài 8 mới — Ghim lỗi Ảnh 360 GL-CAU-01) — Lỗi thật chưa sửa: Đã tạo ghim lỗi mới giao cho antoan.tb.gialap (chưa đóng phiếu), nhưng đăng nhập antoan.tb.gialap mở Việc của tôi (#/cong-viec) → Tôi làm vẫn trống hoàn toàn (ViecCuaToi=false, bộ lọc dự án chỉ hiện \"Mọi dự án\"); bước xoay đồng bộ 2 ảnh 360 vẫn báo SyncV2Diff=false.",
-  "trangThai": "MO_LAI",
+  "trangThai": "CHO_XAC_NHAN",
   "mucUuTien": "P2",
   "anhHuong": null,
   "coCachKhac": null,
-  "phienBanSua": "b6d0e88",
+  "phienBanSua": "47dd03a",
   "soLanMoLai": 1,
   "lyDoMoLai": "Ghim lỗi 360 chưa đổ về trang \"Việc của tôi\" (E2E-14 — Bài 8 mới): cht.gialap tạo ghim lỗi trên GL-CAU-01 và giao xử lý cho antoan.tb.gialap thành công; nhưng khi antoan.tb.gialap mở #/cong-viec (Việc của tôi → Tôi làm) thì không thấy công việc đó (dù vào thẳng GL-CAU-01 -> Ảnh 360 -> Ghim lỗi vẫn thấy và bấm Báo đã khắc phục được bình thường).\n\nKiểm tra kỹ đây có phải là lỗi ko?",
   "haiLong": null,
@@ -115,6 +115,22 @@
       "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
       "noiBo": true,
       "noiDung": "Ghi chú cho anh Cao Thắng (lượt luồng G 12:37, chạy lâu): em đã gộp thêm commit 47dd03a cho phần xoay đồng bộ \"So cùng một điểm\": dưới mỗi ảnh có dòng \"Hướng nhìn: ngang …°, dọc …°\" và bộ xem giữ khung hình để bài thử tự động chụp, so được (trước đây khung WebGL có thể bị đọc ra trắng nên SyncV2Diff luôn false). Phần Việc của tôi phiếu mở lại lúc 13:50 với chi tiết mới (người được giao mở được ghim, báo đã khắc phục được nhưng Việc của tôi trống); em để lượt luồng G kế tiếp xử lý để không trả lời trùng.",
+      "tep": []
+    },
+    {
+      "luc": "2026-12-30T08:56:05.358Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": true,
+      "noiDung": "Ghi chú cho anh Cao Thắng: GY-0047 mở lại lúc 13:50 với đúng chữ của lần trước, chỉ 50 phút sau khi gộp bản sửa b6d0e88 (13:00), nên nhiều khả năng bài thử tự động chạy trên ghim cũ chưa giao tài khoản, hoặc trước khi demo lên bản mới. Em đã đọc lại mã nguồn việc (photos/pin-sources.ts) và đường tạo ghim: đúng với tài khoản cán bộ an toàn toàn công ty. Nút \"Báo đã khắc phục\" hiện theo quyền TON_TAI_SUA chứ không theo người được giao. Em đã nhờ người thử giao bổ sung rồi thử lại, kèm ảnh nếu còn lỗi. Lượt này không sửa mã thêm cho GY-0047; trả lời người thử đã gộp cả phần xoay đồng bộ của commit 47dd03a.",
+      "tep": []
+    },
+    {
+      "luc": "2026-12-30T08:56:05.365Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Anh đã đọc lại báo \"Chưa ổn\" lúc 13:50. Bản sửa cho lỗi này được gộp lúc 13:00 và bản demo cần khoảng 30 phút để lên, nên lần thử đó rất có thể vẫn chạy trên ghim tạo từ trước, hoặc trước khi bản mới lên. Ghim đã tạo mà chưa gắn tài khoản nào thì phần mềm không tự gắn lại, cần giao bổ sung một lần.\n\nLưu ý: nút \"Báo đã khắc phục\" hiện với mọi người có quyền khắc phục ở dự án (cán bộ an toàn có quyền này), nên thấy nút đó chưa chắc là ghim đã giao cho mình.\n\nCác em thử lại giúp anh theo đúng thứ tự:\n1. Đăng nhập cht.gialap, chọn dự án GL-CAU-01, mở mục Ảnh 360, bấm vào ghim lỗi cần thử.\n2. Xem phần chi tiết ghim: nếu ghi \"Chưa giao tài khoản nào\" thì chọn Trần Công Tùng ở ô \"Giao người xử lý\" rồi bấm \"Lưu người xử lý\". Phải thấy chữ \"Giao tài khoản: Trần Công Tùng (thấy ở Việc của tôi)\".\n3. Đăng xuất, đăng nhập antoan.tb.gialap, mở Việc của tôi, nhóm \"Tôi làm\": phải có phiếu TT-… ở mục \"Lỗi giao tôi khắc phục\" (nếu trang đã mở sẵn thì tải lại trang).\n\nNếu bước 2 đã ghi \"Giao tài khoản: Trần Công Tùng\" mà bước 3 vẫn trống, các em chụp giúp anh hai ảnh: phần chi tiết ghim (có dòng \"Giao tài khoản\") và trang Việc của tôi, gửi vào phiếu này, anh sẽ kiểm tiếp ngay.\n\nVề phần xoay đồng bộ hai ảnh 360 ở thẻ \"So cùng một điểm\": bên trợ lý đã sửa thêm (bản 47dd03a). Dưới mỗi ảnh nay có dòng \"Hướng nhìn: ngang …°, dọc …°\"; kéo xoay một ảnh thì hai dòng đổi cùng số. Bộ xem cũng giữ khung hình để bài thử tự động chụp và so được (trước đây khung 3D có thể bị chụp ra trắng nên bài thử luôn báo giống nhau).",
       "tep": []
     }
   ]

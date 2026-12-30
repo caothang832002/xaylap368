@@ -1,6 +1,0 @@
-{
-  "ma": "GY-0047",
-  "maTraLoi": "GY-0047-20261230-1545-noibo",
-  "noiBo": true,
-  "noiDung": "Ghi chú cho anh Cao Thắng: GY-0047 mở lại lúc 13:50 với đúng chữ của lần trước, chỉ 50 phút sau khi gộp bản sửa b6d0e88 (13:00), nên nhiều khả năng bài thử tự động chạy trên ghim cũ chưa giao tài khoản, hoặc trước khi demo lên bản mới. Em đã đọc lại mã nguồn việc (photos/pin-sources.ts) và đường tạo ghim: đúng với tài khoản cán bộ an toàn toàn công ty. Nút \"Báo đã khắc phục\" hiện theo quyền TON_TAI_SUA chứ không theo người được giao. Em đã nhờ người thử giao bổ sung rồi thử lại, kèm ảnh nếu còn lỗi. Lượt này không sửa mã thêm cho GY-0047; trả lời người thử đã gộp cả phần xoay đồng bộ của commit 47dd03a."
-}

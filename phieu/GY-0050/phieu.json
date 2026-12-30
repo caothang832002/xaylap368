@@ -1,14 +1,14 @@
 {
   "ma": "GY-0050",
-  "canTraLoi": true,
+  "canTraLoi": false,
   "loai": "LOI",
   "tieuDe": "Chuông \"Kết quả duyệt\" không hiện thông báo đơn mua vừa duyệt xong (E2E-20 — Cải tiến 23/12)",
   "noiDung": "Chuông \"Kết quả duyệt\" không hiện thông báo đơn mua vừa duyệt xong (E2E-20 — Cải tiến 23/12): Đơn DM-0067 (12 triệu) do vattu.tp.gialap lập đã được bdh.khuvuc.gialap duyệt xong cấp cuối, nhưng khi vattu.tp.gialap bấm chuông #/nhac-han (đang có 374 mục) thì không tìm thấy dòng \"Kết quả duyệt\" của DM-0067 (trong khi thông báo tự quyết 10 triệu ở E2E-04 vẫn hiện đúng trên #/nhac-han). Cần kiểm xem thông báo kết quả duyệt đang bị trôi xuống dưới 374 nhắc hạn hay chưa bật cho luồng duyệt 1 cấp.\r\n\r\nKiểm tra kỹ đây có phải là lỗi ko?",
-  "trangThai": "MOI",
+  "trangThai": "CHO_XAC_NHAN",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
-  "phienBanSua": null,
+  "phienBanSua": "32d254c",
   "soLanMoLai": 0,
   "lyDoMoLai": null,
   "haiLong": null,
@@ -29,5 +29,14 @@
   "hanTraLoi": "2026-12-31T06:51:00.000Z",
   "hanSua": "2027-01-11T06:51:00.000Z",
   "tep": [],
-  "tin": []
+  "tin": [
+    {
+      "luc": "2026-12-30T08:56:05.373Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Anh đã kiểm kỹ: phần mềm có ghi thông báo \"Kết quả duyệt\" cho người lập và người trình khi đơn mua duyệt xong cấp cuối, kể cả luồng duyệt 1 cấp. Chỗ lỗi là thứ tự hiển thị: mỗi lần mở trang Nhắc hạn, phần mềm lại ghi thêm các nhắc hạn mới và xếp mới nhất lên trước, nên với 374 mục chưa xem, dòng \"Kết quả duyệt\" bị đẩy xuống các trang sau (hoặc ra ngoài 200 dòng hiện trên trang). Đây là lỗi của phần mềm, anh đã sửa: khi không chọn loại, các thông báo \"Kết quả duyệt\" và \"Đội tự quyết\" luôn đứng đầu khối \"Thông báo mới\".\n\nBản demo cập nhật trong khoảng 30 phút. Các em thử lại giúp anh:\n1. Đăng nhập vattu.tp.gialap, bấm chuông (trang Nhắc hạn).\n2. Ở khối \"Thông báo mới\", các dòng \"Kết quả duyệt\" đứng trên cùng, trong đó có đơn DM-0067. Bấm \"Xem đơn\" để mở đơn và xem khung Luồng duyệt.\n3. Ngay bây giờ (chưa cần chờ bản mới) các em cũng tìm được bằng ô \"Loại thông báo\" → chọn \"Kết quả duyệt\".\n\nNếu chọn \"Kết quả duyệt\" mà vẫn không có DM-0067, thì đơn đó không do tài khoản vattu.tp.gialap lập hoặc trình (phần mềm chỉ báo người lập, người trình). Khi đó các em chụp giúp anh khung Luồng duyệt của DM-0067 gửi vào phiếu này.",
+      "tep": []
+    }
+  ]
 }

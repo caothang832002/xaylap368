@@ -1,10 +1,7 @@
 {
-  "xuatLuc": "2026-12-30T08:41:03.859Z",
+  "xuatLuc": "2026-12-30T08:56:06.517Z",
   "soPhieu": 15,
-  "canTraLoi": [
-    "GY-0050",
-    "GY-0051"
-  ],
+  "canTraLoi": [],
   "phieu": [
     {
       "ma": "GY-0001",
@@ -68,7 +65,7 @@
     },
     {
       "ma": "GY-0047",
-      "trangThai": "MO_LAI",
+      "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "(Bài 8 mới — Ghim lỗi Ảnh 360 GL-CAU-01)"
     },
@@ -86,13 +83,13 @@
     },
     {
       "ma": "GY-0050",
-      "trangThai": "MOI",
+      "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "Chuông \"Kết quả duyệt\" không hiện thông báo đơn mua vừa duyệt xong (E2E-20 — Cải tiến 23/12)"
     },
     {
       "ma": "GY-0051",
-      "trangThai": "MOI",
+      "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "Trạng thái bản vẽ v1 cũ sau khi phát hành v2 (E2E-18 — Bài 14 mới)"
     }
