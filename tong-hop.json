@@ -1,9 +1,7 @@
 {
-  "xuatLuc": "2026-12-30T05:56:04.157Z",
+  "xuatLuc": "2026-12-30T06:11:05.114Z",
   "soPhieu": 13,
-  "canTraLoi": [
-    "GY-0047"
-  ],
+  "canTraLoi": [],
   "phieu": [
     {
       "ma": "GY-0001",
@@ -67,7 +65,7 @@
     },
     {
       "ma": "GY-0047",
-      "trangThai": "DANG_XU_LY",
+      "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "(Bài 8 mới — Ghim lỗi Ảnh 360 GL-CAU-01)"
     },
