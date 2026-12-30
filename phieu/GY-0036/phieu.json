@@ -1,10 +1,10 @@
 {
   "ma": "GY-0036",
-  "canTraLoi": true,
+  "canTraLoi": false,
   "loai": "LOI",
   "tieuDe": "Bài 10. Báo cáo tuần nhanh trên điện thoại",
   "noiDung": "Chỗ  nhập khối lượng\r\ntuần này  thì ko cho nhập",
-  "trangThai": "MO_LAI",
+  "trangThai": "CHO_XAC_NHAN",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
@@ -262,6 +262,22 @@
       "nguoiViet": "Pháp chế giả lập",
       "noiBo": false,
       "noiDung": "Chưa ổn: Gửi lại full các bước chi tiết ( từng bước một) test bài 10 này( Bài 10. Báo cáo tuần nhanh trên điện thoại ) từ đầu đến cuối",
+      "tep": []
+    },
+    {
+      "luc": "2026-12-30T01:41:03.940Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": true,
+      "noiDung": "Ghi chú cho anh Cao Thắng: lần mở lại thứ 6 của GY-0036 chỉ xin gửi lại kịch bản bài 10 đầy đủ từ đầu đến cuối, không báo lỗi mới. Em gộp các lần hướng dẫn trước thành một kịch bản 26 bước (phần A–F), đối chiếu tên nút với mã hiện tại (bản 3412020). Không sửa mã. Phiếu đã mở lại 6 lần; nếu người thử vẫn vướng, anh cân nhắc thêm kịch bản bài 10 này vào tài liệu hướng dẫn thử để khỏi phải hỏi lại.",
+      "tep": []
+    },
+    {
+      "luc": "2026-12-30T01:41:03.947Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Anh gửi các em kịch bản đầy đủ bài 10 từ đầu đến cuối, làm lần lượt từng bước trên điện thoại. Mỗi bước có \"Kết quả đúng\" để các em so.\n\nPHẦN A. Chuẩn bị: mở đúng trang và chọn tuần trống (kt.na01.gialap)\n1. Mở trang 368.bonben.us trên điện thoại, kéo trang xuống để tải lại bản mới.\n2. Đăng nhập tài khoản kt.na01.gialap.\n3. Ở đầu trang, ô chọn dự án, chọn GLC-NA-01.\n4. Bấm nút \"Thêm\" ở góc phải thanh dưới cùng. Trong nhóm \"Thi công\", bấm \"Báo cáo tuần nhanh\".\n   Kết quả đúng: tiêu đề trang là \"Báo cáo tuần nhanh\", ngay dưới có dòng tên tuần với hai mũi tên ‹ ›.\n   (Lưu ý: không vào mục Báo cáo → \"Báo cáo tuần của dự án\", trang đó chỉ để xem, không có ô nhập.)\n5. Nếu đầu trang có hộp vàng báo tuần \"đã gửi\" hoặc \"đã được xác nhận\", bấm nút \"Mở tuần còn nhập được (từ ngày …)\" trong hộp vàng.\n   Kết quả đúng: hộp vàng biến mất, các ô khối lượng gõ được.\n6. Ghi lại tên tuần đang mở (ví dụ \"2027-W05\"). Các bước sau đều làm trên đúng tuần này.\n\nPHẦN B. Kỹ thuật nhập khối lượng và lưu nháp (kt.na01.gialap)\n7. Ô \"Tìm hạng mục / công việc\" gõ \"Cọc khoan\".\n8. Ở thẻ hạng mục hiện ra, ô \"Khối lượng tuần này\" nhập 20.\n9. Bấm \"Lưu nháp\" ở thanh nút dính đáy màn hình.\n   Kết quả đúng: số \"Hạng mục đã điền tuần này\" tăng lên; thẻ hạng mục cập nhật lũy kế và dự báo ngày xong (ước tính).\n\nPHẦN C. Kỹ thuật gửi báo cáo (kt.na01.gialap)\n10. Ô \"Ghi chú hạng mục\" của thẻ Cọc khoan ghi \"mưa 2 ngày\".\n11. Bấm \"Gửi báo cáo tuần\" ở thanh đáy.\n   Kết quả đúng: hiện chữ \"Đã gửi báo cáo tuần nhanh.\"; đầu trang có hộp vàng \"Báo cáo tuần này đã gửi…\"; ô khối lượng có viền đứt, khóa lại; thanh đáy ghi \"Tuần này đang khóa, chỉ xem.\"\n12. Bấm \"Đăng xuất\".\n\nPHẦN D. Chỉ huy trưởng trả lại (cht.na01.gialap)\n13. Đăng nhập cht.na01.gialap, chọn dự án GLC-NA-01.\n14. Bấm \"Thêm\" → nhóm \"Thi công\" → \"Báo cáo tuần nhanh\".\n15. Bấm thẻ \"Lịch sử các tuần\". Ở cột \"Tuần\", bấm vào đúng tuần đã ghi ở bước 6 (cột \"Trạng thái\" ghi \"Đã gửi\"). Trang tự quay về thẻ \"Báo cáo tuần\" của tuần đó.\n   Lưu ý: không bấm vào tuần \"Đã xác nhận\" của các lượt thử cũ.\n16. Ở thanh đáy bấm \"Trả về nháp để sửa\".\n17. Hộp \"Trả lại báo cáo tuần về nháp\" hiện ra. Ô \"Lý do trả lại\" ghi \"thiếu khối lượng cọc\", bấm \"Xác nhận trả lại\".\n   Kết quả đúng: hiện \"Đã trả lại báo cáo tuần về trạng thái nháp.\"; hộp vàng biến mất. (Nếu để trống lý do, phần mềm báo phải ghi lý do, đó là đúng.)\n18. Bấm \"Đăng xuất\".\n\nPHẦN E. Kỹ thuật sửa và gửi lại (kt.na01.gialap)\n19. Đăng nhập kt.na01.gialap, chọn GLC-NA-01, mở \"Báo cáo tuần nhanh\" như bước 4.\n20. Bấm thẻ \"Lịch sử các tuần\", bấm vào đúng tuần đó (nay trạng thái \"Nháp\").\n   Kết quả đúng: đầu trang có hộp đỏ \"Lý do trả lại lần trước: thiếu khối lượng cọc\"; ô khối lượng gõ được lại.\n21. Sửa ô \"Khối lượng tuần này\" của Cọc khoan từ 20 thành 25, bấm \"Lưu nháp\".\n22. Bấm \"Gửi báo cáo tuần\".\n   Kết quả đúng: lại có hộp vàng \"Báo cáo tuần này đã gửi…\", ô khóa.\n23. Bấm \"Đăng xuất\".\n\nPHẦN F. Chỉ huy trưởng xác nhận (cht.na01.gialap)\n24. Đăng nhập cht.na01.gialap, chọn GLC-NA-01, mở \"Báo cáo tuần nhanh\".\n25. Bấm thẻ \"Lịch sử các tuần\", bấm vào đúng tuần đó (trạng thái \"Đã gửi\").\n26. Ở thanh đáy bấm \"Xác nhận\".\n   Kết quả đúng: hiện \"Đã xác nhận báo cáo tuần nhanh.\"; hộp vàng \"Báo cáo tuần này đã được xác nhận (Tạ Văn Phúc)\"; trong \"Lịch sử các tuần\" tuần đó ghi \"Đã xác nhận\".\nĐến đây là xong bài 10.\n\nGhi nhớ:\n- Nút \"Xác nhận\" chỉ chỉ huy trưởng thấy, và chỉ khi người đó không phải người gửi. Kỹ thuật không thấy nút này là đúng.\n- Tuần đã xác nhận thì khóa hẳn. Lần thử sau các em quay lại bước 5 để mở tuần trống mới.\n\nNếu bước nào ra khác \"Kết quả đúng\", các em bấm \"Chưa ổn\", ghi số bước (ví dụ \"bước 16\") và chụp màn hình chỗ đó (ảnh hoặc video dưới 25 MB) giúp anh.",
       "tep": []
     }
   ]
