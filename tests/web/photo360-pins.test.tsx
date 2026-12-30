@@ -7,6 +7,7 @@ import { Photo360Page } from '../../app/web/src/pages/Photo360Page';
 import {
   bpToSpherePoint,
   bpToSphericalDeg,
+  directionText,
   EMPTY_PIN_360_FORM,
   PIN_360_KIND_LABELS,
   pinMarkerClass,
@@ -321,5 +322,13 @@ describe('SX-1 màn hình Ảnh 360 & ghim lỗi hiện trường', () => {
     expect(await screen.findByText('TT-0001')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Ghim lỗi & tạo phiếu' })).toBeNull();
     expect(screen.getByText(/chỉ có quyền xem ghim lỗi trên ảnh 360/i)).toBeInTheDocument();
+  });
+});
+
+describe('GY-0047 (GY-0028): hướng nhìn hai ảnh so cùng một điểm ghi bằng chữ', () => {
+  it('ghi bằng độ, cùng hướng thì cùng chữ (hai bộ xem dùng chung một hướng)', () => {
+    expect(directionText({ yaw: 0, pitch: 0 })).toBe('Hướng nhìn: ngang 0°, dọc 0°');
+    expect(directionText({ yaw: Math.PI / 2, pitch: -Math.PI / 6 })).toBe('Hướng nhìn: ngang 90°, dọc -30°');
+    expect(directionText({ yaw: (3 * Math.PI) / 2 + 2 * Math.PI, pitch: 0 })).toBe('Hướng nhìn: ngang -90°, dọc 0°');
   });
 });

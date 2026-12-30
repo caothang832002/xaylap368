@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { getToken } from '../api';
-import { bpToSpherePoint, clampBp, PIN_360_KIND_LABELS, PIN_360_SHORT_LABELS, pinMarkerClass, type Photo360Pin } from './pin-model';
+import { bpToSpherePoint, clampBp, directionText, PIN_360_KIND_LABELS, PIN_360_SHORT_LABELS, pinMarkerClass, type Photo360Pin } from './pin-model';
 
 /** GY-0028: hướng nhìn dùng chung của các ảnh đang so. Kéo xoay một ảnh thì ảnh kia xoay cùng hướng. */
 export interface SharedLook {
@@ -48,6 +48,7 @@ export function Photo360View({
   const [message, setMessage] = useState(`Đang mở ${label}…`);
   const [projected, setProjected] = useState<ProjectedPin[]>([]);
   const lookTargetRef = useRef<{ yaw: number; pitch: number } | null>(null);
+  const readout = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {
     if (!selectedPinId) return;
@@ -67,7 +68,8 @@ export function Photo360View({
     let url: string | null = null;
     const width = node.clientWidth || 480;
     const height = 320;
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    // GY-0047: giữ khung hình đã vẽ để chụp, so ảnh (công cụ kiểm thử tự động đọc được hai bộ xem có xoay theo nhau không).
+    const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
     renderer.setSize(width, height);
     node.appendChild(renderer.domElement);
     const scene = new THREE.Scene();
@@ -125,6 +127,15 @@ export function Photo360View({
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
 
+    // GY-0047 (GY-0028): ghi hướng nhìn đang xem bằng chữ, để người dùng và bài kiểm thử thấy hai ảnh so cùng một điểm xoay theo nhau.
+    let lastDirection = '';
+    const showDirection = () => {
+      const text = directionText(view);
+      if (text === lastDirection || !readout.current) return;
+      lastDirection = text;
+      readout.current.textContent = text;
+    };
+
     let lastOverlay = '';
     const updateOverlay = () => {
       const currentPins = pinsRef.current;
@@ -160,6 +171,7 @@ export function Photo360View({
       camera.rotation.y = view.yaw;
       camera.rotation.x = view.pitch;
       renderer.render(scene, camera);
+      showDirection();
       updateOverlay();
       frame = requestAnimationFrame(spin);
     };
@@ -200,6 +212,9 @@ export function Photo360View({
   return (
     <div>
       <p className="ui-chu-phu">{message}</p>
+      <p ref={readout} className="ui-chu-phu ui-chu-nho" data-huong-nhin aria-live="off">
+        {directionText(look ?? { yaw: 0, pitch: 0 })}
+      </p>
       <div className="p360-xem-3d">
         <div ref={host} />
         {projected.length > 0 && (

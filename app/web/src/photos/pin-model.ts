@@ -201,3 +201,13 @@ export function pinMarkerClass(pin: Pick<Photo360Pin, 'loai' | 'phieu'>, selecte
           : 'p360-ghim-chat-luong';
   return `p360-ghim ${base}${selected ? ' p360-ghim-chon' : ''}`;
 }
+
+/** GY-0047 (GY-0028): hướng nhìn ra độ (ngang -180..180, dọc -90..90), làm tròn độ. Cùng một hướng thì cùng chữ ở cả hai bộ xem. */
+export function directionText(view: { yaw: number; pitch: number }): string {
+  const deg = (rad: number) => Math.round((rad * 180) / Math.PI);
+  let yaw = deg(view.yaw) % 360;
+  if (yaw > 180) yaw -= 360;
+  if (yaw <= -180) yaw += 360;
+  const pitch = deg(view.pitch);
+  return `Hướng nhìn: ngang ${yaw === 0 ? 0 : yaw}°, dọc ${pitch === 0 ? 0 : pitch}°`;
+}
