@@ -178,6 +178,9 @@ describe.skipIf(!hasDatabase)('M13-9: ghi sổ chi phí khi duyệt thẻ chấm
     }, 201);
     await approve(khoan.id);
     expect(await ledgerOf(khoan.id)).toEqual([]);
+    // GY-0053: chi tiết thẻ trả cách ghi chi phí của tổ để giao diện báo "không ghi vào Sổ chi phí"; tổ khoán không vào "Chưa có đơn giá".
+    expect((await call('get', chief, `/cham-cong/${khoan.id}`, undefined, 200)).cheDoChiPhiToDoi).toBe('KHONG_GHI');
+    expect((await call('get', accountant, `/du-an/${projectId}/chi-phi/thieu-don-gia`, undefined, 200)).some((r: { theChamCongId: string }) => r.theChamCongId === khoan.id)).toBe(false);
 
     // Đơn giá hiệu lực tại ngày thẻ: từ 15/11 A là 450.000.
     const later = await call('post', engineer, `/du-an/${projectId}/cham-cong`, {

@@ -731,6 +731,9 @@ export class TimesheetsController {
       loi: editable ? await this.problemsOf(sheet) : [],
       canhBao: [...warnings, ...(await this.locationWarnings(scoped, sheet)), ...overtime.vuot.map((v) => `${v.hoTen}: ${v.noiDung.join('; ')} (PL-52, chỉ cảnh báo)`)],
       gioLamThem: { coNguong: overtime.coNguong, thongBao: overtime.thongBao },
+      // GY-0053: cách ghi chi phí của tổ (M13-9, docs/49 mục 4.9). KHONG_GHI (tổ khoán, tổ thầu phụ) thì thẻ duyệt xong không sinh bút
+      // toán nhân công — giao diện ghi rõ để người dùng không chờ Sổ chi phí tăng. Chỉ để hiện, không đổi cách ghi sổ.
+      cheDoChiPhiToDoi: (await this.prisma.crew.findUnique({ where: { id: sheet.crewId }, select: { costMode: true } }))?.costMode ?? null,
       kiemTraPhapLy: legal.map((r) => ({ maQuyTac: r.ruleCode, phienBan: r.ruleVersion, ketQua: r.outcome, noiDung: r.message, luc: r.checkedAt })),
     };
   }

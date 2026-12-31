@@ -258,6 +258,8 @@ export interface SheetDetail {
   loi: string[];
   canhBao: string[];
   gioLamThem: { coNguong: boolean; thongBao: string | null };
+  /** GY-0053: cách ghi chi phí của tổ (THEO_CONG, KHONG_GHI); thẻ cũ có thể không có. */
+  cheDoChiPhiToDoi?: string | null;
   kiemTraPhapLy: { maQuyTac: string; ketQua: string; noiDung: string }[];
 }
 
@@ -318,4 +320,14 @@ export function groupByCrew<T extends { toDoiId: string; tenToDoi: string | null
     g.rows.push(r);
   }
   return out;
+}
+
+/**
+ * GY-0053 (M13-9, docs/49 mục 4.9): tổ không ghi chi phí theo công (tổ khoán, tổ thầu phụ) thì thẻ duyệt xong không vào Sổ chi phí
+ * phần nhân công và không vào mục "Chưa có đơn giá" — chi phí đi qua hợp đồng khoán, hợp đồng giao thầu. Giờ máy của 368 vẫn ghi.
+ * Trả câu báo cho trang thẻ chấm công; tổ ghi theo công hoặc chưa biết thì không báo.
+ */
+export function crewCostNotice(costMode: string | null | undefined): string | null {
+  if (costMode !== 'KHONG_GHI') return null;
+  return 'Tổ này không ghi chi phí nhân công theo công (tổ khoán, tổ thầu phụ): chi phí của tổ đi qua hợp đồng khoán hoặc hợp đồng giao thầu. Thẻ duyệt xong không thêm bút toán nhân công vào Sổ chi phí và không vào mục "Chưa có đơn giá". Giờ máy của 368 trên thẻ (nếu có) vẫn ghi ca máy.';
 }

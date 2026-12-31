@@ -20,7 +20,7 @@ import { formatDate } from '../format';
 import { href } from '../router';
 import { boqLineLabel, defaultBoqContract, uniqueBoqLines, type BoqLineOption } from '../stock/model';
 import {
-  ATTENDANCE_LABELS, contentFromSheet, currentMonth, emptyMachineLine, emptyQuantity, MACHINE_STATUS_LABELS, machinesOf, usableMachines, emptyTimesheetContent, groupByCrew, hoursText, isBalanced, newAllocation, SHEET_STATUS_LABELS, SHEET_STATUS_TONE, sheetShiftName, STEP_MINUTES, stepMinutes,
+  ATTENDANCE_LABELS, contentFromSheet, crewCostNotice, currentMonth, emptyMachineLine, emptyQuantity, MACHINE_STATUS_LABELS, machinesOf, usableMachines, emptyTimesheetContent, groupByCrew, hoursText, isBalanced, newAllocation, SHEET_STATUS_LABELS, SHEET_STATUS_TONE, sheetShiftName, STEP_MINUTES, stepMinutes,
   TIMESHEET_TABS, toggleAttendance, toTimesheetPayload, unallocated, workdayText, workerEntryOf,
   type AllocationRow, type Attendance, type MachineLineRow, type MachineOption, type MonthReport, type SheetDetail, type SheetSummary, type TimesheetContent, type TimesheetTab, type WorkerEntry,
 } from '../timesheet/model';
@@ -887,6 +887,7 @@ export function TimesheetDetailPage({ id, queue = timesheetQueue }: { id: string
                   </ul>
                 </Notice>
               )}
+              {crewCostNotice(s.cheDoChiPhiToDoi) && <Notice tone="tin" title="Sổ chi phí">{crewCostNotice(s.cheDoChiPhiToDoi)}</Notice>}
               <p className="ui-chu-phu ui-chu-nho">Giờ làm thêm (PL-52): {s.gioLamThem.coNguong ? 'đã có ngưỡng, phần mềm cảnh báo người vượt (chỉ cảnh báo, vẫn duyệt được).' : 'chưa có ngưỡng.'}</p>
               <Card title="Công nhân">
                 <DataTable
