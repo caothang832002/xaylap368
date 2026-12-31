@@ -4,14 +4,14 @@
   "loai": "LOI",
   "tieuDe": "Chuông \"Kết quả duyệt\" không hiện thông báo đơn mua vừa duyệt xong (E2E-20 — Cải tiến 23/12)",
   "noiDung": "Chuông \"Kết quả duyệt\" không hiện thông báo đơn mua vừa duyệt xong (E2E-20 — Cải tiến 23/12): Đơn DM-0067 (12 triệu) do vattu.tp.gialap lập đã được bdh.khuvuc.gialap duyệt xong cấp cuối, nhưng khi vattu.tp.gialap bấm chuông #/nhac-han (đang có 374 mục) thì không tìm thấy dòng \"Kết quả duyệt\" của DM-0067 (trong khi thông báo tự quyết 10 triệu ở E2E-04 vẫn hiện đúng trên #/nhac-han). Cần kiểm xem thông báo kết quả duyệt đang bị trôi xuống dưới 374 nhắc hạn hay chưa bật cho luồng duyệt 1 cấp.\r\n\r\nKiểm tra kỹ đây có phải là lỗi ko?",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "DA_DONG",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": "32d254c",
   "soLanMoLai": 0,
   "lyDoMoLai": null,
-  "haiLong": null,
+  "haiLong": 5,
   "nguoiGui": {
     "hoTen": "Pháp chế giả lập",
     "vaiTro": [

@@ -4,14 +4,14 @@
   "loai": "LOI",
   "tieuDe": "(Bài 8 mới — Ghim lỗi Ảnh 360 GL-CAU-01)",
   "noiDung": "Kiểm tra kỹ đây có phải là lỗi ko?\r\n\r\nE2E-14 (Bài 8 mới — Ghim lỗi Ảnh 360 GL-CAU-01) — Lỗi thật chưa sửa: Đã tạo ghim lỗi mới giao cho antoan.tb.gialap (chưa đóng phiếu), nhưng đăng nhập antoan.tb.gialap mở Việc của tôi (#/cong-viec) → Tôi làm vẫn trống hoàn toàn (ViecCuaToi=false, bộ lọc dự án chỉ hiện \"Mọi dự án\"); bước xoay đồng bộ 2 ảnh 360 vẫn báo SyncV2Diff=false.",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "DA_DONG",
   "mucUuTien": "P2",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": "47dd03a",
   "soLanMoLai": 1,
   "lyDoMoLai": "Ghim lỗi 360 chưa đổ về trang \"Việc của tôi\" (E2E-14 — Bài 8 mới): cht.gialap tạo ghim lỗi trên GL-CAU-01 và giao xử lý cho antoan.tb.gialap thành công; nhưng khi antoan.tb.gialap mở #/cong-viec (Việc của tôi → Tôi làm) thì không thấy công việc đó (dù vào thẳng GL-CAU-01 -> Ảnh 360 -> Ghim lỗi vẫn thấy và bấm Báo đã khắc phục được bình thường).\n\nKiểm tra kỹ đây có phải là lỗi ko?",
-  "haiLong": null,
+  "haiLong": 5,
   "nguoiGui": {
     "hoTen": "Pháp chế giả lập",
     "vaiTro": [

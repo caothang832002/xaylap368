@@ -4,14 +4,14 @@
   "loai": "LOI",
   "tieuDe": "Trạng thái bản vẽ v1 cũ sau khi phát hành v2 (E2E-18 — Bài 14 mới)",
   "noiDung": "Trạng thái bản vẽ v1 cũ sau khi phát hành v2 (E2E-18 — Bài 14 mới): kt.na01 tải v1 → Chia sẻ (khóa sửa) → gdda.cum1 Phát hành → tải & phát hành v2 → So sánh chồng lớp \"Tô chỗ khác\" đều chạy tốt, nhưng bản v1 (E1-3623) không chuyển sang nhãn \"Lưu trữ\" / \"Bị thay thế\" (hoặc vẫn còn nhãn bản hiện hành).\r\n\r\nKiểm tra kỹ đây có phải là lỗi ko?",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "DA_DONG",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": "32d254c",
   "soLanMoLai": 0,
   "lyDoMoLai": null,
-  "haiLong": null,
+  "haiLong": 5,
   "nguoiGui": {
     "hoTen": "Pháp chế giả lập",
     "vaiTro": [
