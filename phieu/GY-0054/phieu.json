@@ -44,6 +44,14 @@
       "noiBo": false,
       "noiDung": "Anh đã kiểm: đây không phải lỗi phần mềm, cả hai chỗ đều đúng theo cách cài hiện nay.\n\n1. Sự cố SC-0009 là loại \"Suýt xảy ra\", mức \"Nhẹ\". Chuông chỉ \"Báo ngay\" khi có tai nạn lao động, hoặc sự cố từ mức Nghiêm trọng trở lên (ngưỡng này là cấu hình của công ty). Sự cố nhẹ vẫn nằm đủ ở \"An toàn\" → thẻ \"Sự cố\" để người phụ trách tiếp nhận, nhưng không đẩy lên chuông.\n2. Thông báo \"Kết quả duyệt\" của đơn mua chỉ gửi cho người lập và người trình đơn đó. Tài khoản cán bộ an toàn không lập, không trình đơn mua nên không nhận dòng này.\n\nMuốn thử chuông sự cố, các em làm như sau:\n1. Vào \"An toàn\", bấm \"Báo sự cố\".\n2. Chọn loại \"Tai nạn lao động\" (hoặc chọn mức Nghiêm trọng), ghi mô tả rồi gửi.\n3. Đăng nhập chỉ huy trưởng hoặc cán bộ an toàn của dự án, bấm chuông: có dòng \"Báo ngay: …\" kèm số sự cố.\n\nMuốn thấy \"Kết quả duyệt\" thì đăng nhập đúng tài khoản đã lập hoặc trình đơn mua, bấm chuông, ô \"Loại thông báo\" chọn \"Kết quả duyệt\".",
       "tep": []
+    },
+    {
+      "luc": "2026-12-31T08:56:04.592Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Anh đã kiểm cả hai ý, phần mềm đang chạy đúng thiết kế:\n\n1. Sự cố SC-0009 là loại \"Suýt xảy ra\", mức \"Nhẹ\". Phần mềm chỉ gửi thông báo \"Báo ngay\" vào chuông khi sự cố là \"Tai nạn lao động\" hoặc mức từ \"Nghiêm trọng\" trở lên (mức này đặt trong cấu hình An toàn). Sự cố nhẹ thì không báo ngay; nếu báo quá 24 giờ mà chưa ai tiếp nhận, chuông mới có dòng loại \"An toàn\": \"Sự cố SC-0009 đã báo quá 24 giờ mà chưa tiếp nhận\" (với SC-0009 là sau 10:33 ngày 01/01/2027, gửi người có quyền xử lý sự cố của dự án, có cán bộ an toàn).\n2. Thông báo \"Kết quả duyệt\" chỉ gửi cho người lập và người trình đơn mua. Tài khoản Cán bộ an toàn không lập đơn mua nên không có dòng này. Muốn thử, các em đăng nhập tài khoản đã lập đơn (ví dụ vattu.tp.gialap như phiếu GY-0050).\n\nĐể thử chuông sự cố ngay:\n1. Vào An toàn → bấm \"Báo sự cố\", chọn loại \"Tai nạn lao động\" (hoặc mức \"Nghiêm trọng\"), lưu.\n2. Đăng nhập chỉ huy trưởng hoặc cán bộ an toàn của dự án đó, bấm chuông (trang Nhắc hạn).\n3. Ở khối \"Thông báo mới\" (không phải bảng nhắc hạn bên dưới), ô \"Loại thông báo\" chọn \"An toàn\": có dòng \"Báo ngay: tai nạn lao động SC-… \".\n\nNếu làm đúng các bước trên mà vẫn không thấy, các em chụp màn hình khối \"Thông báo mới\" gửi vào phiếu này giúp anh.",
+      "tep": []
     }
   ]
 }

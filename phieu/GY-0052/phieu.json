@@ -52,6 +52,22 @@
       "noiBo": false,
       "noiDung": "Anh đã kiểm: đây không phải lỗi phần mềm. Khung \"Chưa cấu hình máy chủ gọi.\" hiện ra vì trên bản demo, phần gọi của công ty đang ở chế độ Tắt (chưa chọn máy chủ gọi). Khi phần gọi tắt, phần mềm không tạo cuộc gọi nên phía cht.na01 không đổ chuông là đúng.\n\nMuốn thử gọi trên bản demo, người có quyền cấu hình Liên lạc (thường là quản trị) làm như sau:\n1. Vào menu \"Quản trị\", chọn thẻ \"Liên lạc\".\n2. Ở mục \"Bật tắt\", đánh dấu \"Bật gọi\".\n3. Ở mục \"Máy chủ gọi\", ô \"Nhà cung cấp gọi\" chọn \"Giả lập\" (không chọn \"Nhà cung cấp bên ngoài\").\n4. Bấm \"Lưu cấu hình\".\n5. Đăng nhập kt.na01 và cht.na01 ở hai trình duyệt, vào \"Tin nhắn\", mở cuộc trò chuyện chung, bấm \"Gọi thoại\". Phía cht.na01 sẽ hiện chuông để Nghe hoặc Từ chối.\n\nLưu ý: chế độ \"Giả lập\" chỉ để kiểm giao diện (chuông, khung người tham gia), chưa có tiếng và hình thật. Gọi thật cần máy chủ gọi riêng của công ty, việc này anh đã báo chủ dự án quyết.",
       "tep": []
+    },
+    {
+      "luc": "2026-12-31T08:56:04.571Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": true,
+      "noiDung": "Ghi chú cho anh Cao Thắng: GY-0052 không phải lỗi. Cấu hình lienLac mặc định batGoi=false, nhà cung cấp TAT nên máy chủ từ chối gọi. Đã hướng dẫn người thử nhờ qt.cty.gialap bật \"Giả lập\" ở Quản trị → Liên lạc. Em không tự đổi cấu hình trên máy chủ. Gọi thật (máy chủ công ty tự đặt hoặc nhà cung cấp ngoài, cần văn bản đồng ý) chờ anh quyết.",
+      "tep": []
+    },
+    {
+      "luc": "2026-12-31T08:56:04.581Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Anh đã kiểm: đây không phải lỗi phần mềm. Chức năng gọi thoại, gọi video đang TẮT trong cấu hình Liên lạc (mặc định khi cài là tắt, vì công ty chưa chọn máy chủ gọi). Khi tắt, bấm \"Gọi thoại\" sẽ hiện \"Chưa cấu hình máy chủ gọi.\" và không có cuộc gọi nào được tạo, nên phía cht.na01 không đổ chuông.\n\nĐể thử trên bản demo, nhờ tài khoản Quản trị (qt.cty.gialap) bật chế độ gọi giả lập:\n1. Đăng nhập qt.cty.gialap, vào Quản trị → thẻ \"Liên lạc\".\n2. Ở phần \"Bật tắt\", đánh dấu ô \"Bật gọi\".\n3. Ở phần \"Máy chủ gọi\", ô \"Nhà cung cấp gọi\" chọn \"Giả lập\" (không cần địa chỉ máy chủ).\n4. Bấm \"Lưu cấu hình\".\n5. Mở hai trình duyệt: một bên kt.na01, một bên cht.na01, cùng vào Tin nhắn → cuộc trò chuyện của hai người. Bên kt.na01 bấm \"Gọi thoại\"; bên cht.na01 sẽ thấy cuộc gọi đến.\n\nLưu ý: chế độ \"Giả lập\" chỉ để thử luồng đổ chuông, vào, rời cuộc gọi; không truyền tiếng, hình thật. Gọi thật cần công ty đặt máy chủ gọi, việc này anh Cao Thắng quyết. Nếu đã bật mà vẫn không đổ chuông, các em chụp màn hình hai bên gửi vào phiếu này giúp anh.",
+      "tep": []
     }
   ]
 }

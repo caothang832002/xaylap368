@@ -1,6 +1,0 @@
-{
-  "ma": "GY-0052",
-  "maTraLoi": "GY-0052-20261231-1500-noibo",
-  "noiBo": true,
-  "noiDung": "Ghi chú cho anh Cao Thắng: GY-0052 không phải lỗi. Cấu hình lienLac mặc định batGoi=false, nhà cung cấp TAT nên máy chủ từ chối gọi. Đã hướng dẫn người thử nhờ qt.cty.gialap bật \"Giả lập\" ở Quản trị → Liên lạc. Em không tự đổi cấu hình trên máy chủ. Gọi thật (máy chủ công ty tự đặt hoặc nhà cung cấp ngoài, cần văn bản đồng ý) chờ anh quyết."
-}

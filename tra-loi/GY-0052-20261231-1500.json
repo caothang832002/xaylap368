@@ -1,8 +1,0 @@
-{
-  "ma": "GY-0052",
-  "maTraLoi": "GY-0052-20261231-1500",
-  "noiBo": false,
-  "trangThai": "CHO_XAC_NHAN",
-  "mucUuTien": "P3",
-  "noiDung": "Anh đã kiểm: đây không phải lỗi phần mềm. Chức năng gọi thoại, gọi video đang TẮT trong cấu hình Liên lạc (mặc định khi cài là tắt, vì công ty chưa chọn máy chủ gọi). Khi tắt, bấm \"Gọi thoại\" sẽ hiện \"Chưa cấu hình máy chủ gọi.\" và không có cuộc gọi nào được tạo, nên phía cht.na01 không đổ chuông.\n\nĐể thử trên bản demo, nhờ tài khoản Quản trị (qt.cty.gialap) bật chế độ gọi giả lập:\n1. Đăng nhập qt.cty.gialap, vào Quản trị → thẻ \"Liên lạc\".\n2. Ở phần \"Bật tắt\", đánh dấu ô \"Bật gọi\".\n3. Ở phần \"Máy chủ gọi\", ô \"Nhà cung cấp gọi\" chọn \"Giả lập\" (không cần địa chỉ máy chủ).\n4. Bấm \"Lưu cấu hình\".\n5. Mở hai trình duyệt: một bên kt.na01, một bên cht.na01, cùng vào Tin nhắn → cuộc trò chuyện của hai người. Bên kt.na01 bấm \"Gọi thoại\"; bên cht.na01 sẽ thấy cuộc gọi đến.\n\nLưu ý: chế độ \"Giả lập\" chỉ để thử luồng đổ chuông, vào, rời cuộc gọi; không truyền tiếng, hình thật. Gọi thật cần công ty đặt máy chủ gọi, việc này anh Cao Thắng quyết. Nếu đã bật mà vẫn không đổ chuông, các em chụp màn hình hai bên gửi vào phiếu này giúp anh."
-}

@@ -1,8 +1,0 @@
-{
-  "ma": "GY-0054",
-  "maTraLoi": "GY-0054-20261231-1500",
-  "noiBo": false,
-  "trangThai": "CHO_XAC_NHAN",
-  "mucUuTien": "P3",
-  "noiDung": "Anh đã kiểm cả hai ý, phần mềm đang chạy đúng thiết kế:\n\n1. Sự cố SC-0009 là loại \"Suýt xảy ra\", mức \"Nhẹ\". Phần mềm chỉ gửi thông báo \"Báo ngay\" vào chuông khi sự cố là \"Tai nạn lao động\" hoặc mức từ \"Nghiêm trọng\" trở lên (mức này đặt trong cấu hình An toàn). Sự cố nhẹ thì không báo ngay; nếu báo quá 24 giờ mà chưa ai tiếp nhận, chuông mới có dòng loại \"An toàn\": \"Sự cố SC-0009 đã báo quá 24 giờ mà chưa tiếp nhận\" (với SC-0009 là sau 10:33 ngày 01/01/2027, gửi người có quyền xử lý sự cố của dự án, có cán bộ an toàn).\n2. Thông báo \"Kết quả duyệt\" chỉ gửi cho người lập và người trình đơn mua. Tài khoản Cán bộ an toàn không lập đơn mua nên không có dòng này. Muốn thử, các em đăng nhập tài khoản đã lập đơn (ví dụ vattu.tp.gialap như phiếu GY-0050).\n\nĐể thử chuông sự cố ngay:\n1. Vào An toàn → bấm \"Báo sự cố\", chọn loại \"Tai nạn lao động\" (hoặc mức \"Nghiêm trọng\"), lưu.\n2. Đăng nhập chỉ huy trưởng hoặc cán bộ an toàn của dự án đó, bấm chuông (trang Nhắc hạn).\n3. Ở khối \"Thông báo mới\" (không phải bảng nhắc hạn bên dưới), ô \"Loại thông báo\" chọn \"An toàn\": có dòng \"Báo ngay: tai nạn lao động SC-… \".\n\nNếu làm đúng các bước trên mà vẫn không thấy, các em chụp màn hình khối \"Thông báo mới\" gửi vào phiếu này giúp anh."
-}
