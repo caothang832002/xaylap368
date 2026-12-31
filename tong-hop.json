@@ -1,7 +1,11 @@
 {
-  "xuatLuc": "2026-12-31T06:41:04.813Z",
-  "soPhieu": 11,
-  "canTraLoi": [],
+  "xuatLuc": "2026-12-31T06:56:04.730Z",
+  "soPhieu": 14,
+  "canTraLoi": [
+    "GY-0052",
+    "GY-0053",
+    "GY-0054"
+  ],
   "phieu": [
     {
       "ma": "GY-0001",
@@ -68,6 +72,24 @@
       "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "Trạng thái bản vẽ v1 cũ sau khi phát hành v2 (E2E-18 — Bài 14 mới)"
+    },
+    {
+      "ma": "GY-0052",
+      "trangThai": "MOI",
+      "loai": "LOI",
+      "tieuDe": "1. Gọi thoại / video (GAP-06)"
+    },
+    {
+      "ma": "GY-0053",
+      "trangThai": "MOI",
+      "loai": "LOI",
+      "tieuDe": "2. Chấm công GLC-TH-01 (E2E-13)"
+    },
+    {
+      "ma": "GY-0054",
+      "trangThai": "MOI",
+      "loai": "LOI",
+      "tieuDe": "3. Chuông thông báo (GAP-03 & E2E-20)"
     }
   ]
 }
