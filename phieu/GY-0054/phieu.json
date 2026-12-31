@@ -4,14 +4,14 @@
   "loai": "LOI",
   "tieuDe": "3. Chuông thông báo (GAP-03 & E2E-20)",
   "noiDung": "Trong An toàn → Sự cố đã hiện đủ SC-0009 ([AUTOTEST-GAP-3112-103150], 10:33:24 31/12/2026, Mới báo). Tuy nhiên trong bảng Chuông (#/nhac-han) ngày 31/12/2026 chỉ hiện toàn Tiến độ, Bảo hiểm, Mốc hợp đồng — hoàn toàn không có dòng thông báo Sự cố (SC-0009) và không thấy dòng Kết quả duyệt đơn mua.",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "DA_DONG",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": null,
   "soLanMoLai": 0,
   "lyDoMoLai": null,
-  "haiLong": null,
+  "haiLong": 5,
   "nguoiGui": {
     "hoTen": "Pháp chế giả lập",
     "vaiTro": [
