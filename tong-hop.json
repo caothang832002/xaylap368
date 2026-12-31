@@ -1,6 +1,6 @@
 {
-  "xuatLuc": "2026-12-31T02:41:04.511Z",
-  "soPhieu": 15,
+  "xuatLuc": "2026-12-31T02:56:04.242Z",
+  "soPhieu": 11,
   "canTraLoi": [],
   "phieu": [
     {
@@ -32,30 +32,6 @@
       "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "Giờ không lập đc đơn mua"
-    },
-    {
-      "ma": "GY-0042",
-      "trangThai": "DA_DONG",
-      "loai": "LOI",
-      "tieuDe": "Không duyệt được đề xuất vật tư"
-    },
-    {
-      "ma": "GY-0043",
-      "trangThai": "DA_DONG",
-      "loai": "LOI",
-      "tieuDe": "Không truy xuất được thông tin vật tư"
-    },
-    {
-      "ma": "GY-0044",
-      "trangThai": "DA_DONG",
-      "loai": "LOI",
-      "tieuDe": "Không thấy nhật kí cần duyệt"
-    },
-    {
-      "ma": "GY-0045",
-      "trangThai": "DA_DONG",
-      "loai": "LOI",
-      "tieuDe": "Nếu CĐT chấp nhận thanh toán ít hơn"
     },
     {
       "ma": "GY-0046",
