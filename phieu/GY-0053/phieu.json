@@ -4,14 +4,14 @@
   "loai": "LOI",
   "tieuDe": "2. Chấm công GLC-TH-01 (E2E-13)",
   "noiDung": "Thẻ Tổ khoán nề số 13 — 26/11/2026, ca 2 đã ở trạng thái Đã duyệt, có đủ 3 công nhân × 8 giờ thường = 3 công và phân bổ rõ 2 đầu việc (Tưới nhựa thấm bám, Bê tông nhựa chặt), nhưng duyệt xong Sổ chi phí không tăng 1 đồng nào (153 → 153 dòng) và Chưa có đơn giá vẫn 0.",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "DA_DONG",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": "fc2c6b6",
   "soLanMoLai": 0,
   "lyDoMoLai": null,
-  "haiLong": null,
+  "haiLong": 5,
   "nguoiGui": {
     "hoTen": "Pháp chế giả lập",
     "vaiTro": [

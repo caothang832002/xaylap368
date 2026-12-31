@@ -4,14 +4,14 @@
   "loai": "LOI",
   "tieuDe": "1. Gọi thoại / video (GAP-06)",
   "noiDung": "Bấm Gọi thoại từ kt.na01 hiện thẳng khung cảnh báo Chưa cấu hình máy chủ gọi. và phía cht.na01 không đổ chuông.",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "DA_DONG",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": null,
   "soLanMoLai": 0,
   "lyDoMoLai": null,
-  "haiLong": null,
+  "haiLong": 5,
   "nguoiGui": {
     "hoTen": "Pháp chế giả lập",
     "vaiTro": [
