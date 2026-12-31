@@ -1,6 +1,0 @@
-{
-  "ma": "GY-0052",
-  "maTraLoi": "GY-0052-20261231-1540-noibo",
-  "noiDung": "Ghi chú cho anh Cao Thắng: bản demo đang để phần gọi ở chế độ Tắt nên tài khoản thử báo lỗi. Có bật chế độ \"Giả lập\" trên demo cho người thử hay không (Quản trị → Liên lạc) là anh quyết; trợ lý không tự đổi cấu hình. Ngoài ra docs/62 mục 4.7 ghi \"cấu hình TAT → nút gọi ẩn\", còn phần mềm hiện vẫn hiện nút và báo \"Chưa cấu hình máy chủ gọi.\" khi bấm (đã có kiểm thử giữ cách này). Nếu anh muốn ẩn nút đúng đặc tả thì báo để thêm việc.",
-  "noiBo": true
-}

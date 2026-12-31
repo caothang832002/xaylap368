@@ -1,8 +1,0 @@
-{
-  "ma": "GY-0052",
-  "maTraLoi": "GY-0052-20261231-1540",
-  "noiDung": "Anh đã kiểm: đây không phải lỗi phần mềm. Khung \"Chưa cấu hình máy chủ gọi.\" hiện ra vì trên bản demo, phần gọi của công ty đang ở chế độ Tắt (chưa chọn máy chủ gọi). Khi phần gọi tắt, phần mềm không tạo cuộc gọi nên phía cht.na01 không đổ chuông là đúng.\n\nMuốn thử gọi trên bản demo, người có quyền cấu hình Liên lạc (thường là quản trị) làm như sau:\n1. Vào menu \"Quản trị\", chọn thẻ \"Liên lạc\".\n2. Ở mục \"Bật tắt\", đánh dấu \"Bật gọi\".\n3. Ở mục \"Máy chủ gọi\", ô \"Nhà cung cấp gọi\" chọn \"Giả lập\" (không chọn \"Nhà cung cấp bên ngoài\").\n4. Bấm \"Lưu cấu hình\".\n5. Đăng nhập kt.na01 và cht.na01 ở hai trình duyệt, vào \"Tin nhắn\", mở cuộc trò chuyện chung, bấm \"Gọi thoại\". Phía cht.na01 sẽ hiện chuông để Nghe hoặc Từ chối.\n\nLưu ý: chế độ \"Giả lập\" chỉ để kiểm giao diện (chuông, khung người tham gia), chưa có tiếng và hình thật. Gọi thật cần máy chủ gọi riêng của công ty, việc này anh đã báo chủ dự án quyết.",
-  "noiBo": false,
-  "trangThai": "CHO_XAC_NHAN",
-  "mucUuTien": "P3"
-}

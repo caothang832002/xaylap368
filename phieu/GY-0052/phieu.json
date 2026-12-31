@@ -1,10 +1,10 @@
 {
   "ma": "GY-0052",
-  "canTraLoi": true,
+  "canTraLoi": false,
   "loai": "LOI",
   "tieuDe": "1. Gọi thoại / video (GAP-06)",
   "noiDung": "Bấm Gọi thoại từ kt.na01 hiện thẳng khung cảnh báo Chưa cấu hình máy chủ gọi. và phía cht.na01 không đổ chuông.",
-  "trangThai": "MOI",
+  "trangThai": "CHO_XAC_NHAN",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
@@ -36,5 +36,22 @@
       "tep": "tep/08dac139-5a2a12b2-2ae0-43c2-9da4-bb44b04096b3.jpg"
     }
   ],
-  "tin": []
+  "tin": [
+    {
+      "luc": "2026-12-31T08:41:03.884Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": true,
+      "noiDung": "Ghi chú cho anh Cao Thắng: bản demo đang để phần gọi ở chế độ Tắt nên tài khoản thử báo lỗi. Có bật chế độ \"Giả lập\" trên demo cho người thử hay không (Quản trị → Liên lạc) là anh quyết; trợ lý không tự đổi cấu hình. Ngoài ra docs/62 mục 4.7 ghi \"cấu hình TAT → nút gọi ẩn\", còn phần mềm hiện vẫn hiện nút và báo \"Chưa cấu hình máy chủ gọi.\" khi bấm (đã có kiểm thử giữ cách này). Nếu anh muốn ẩn nút đúng đặc tả thì báo để thêm việc.",
+      "tep": []
+    },
+    {
+      "luc": "2026-12-31T08:41:03.895Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Anh đã kiểm: đây không phải lỗi phần mềm. Khung \"Chưa cấu hình máy chủ gọi.\" hiện ra vì trên bản demo, phần gọi của công ty đang ở chế độ Tắt (chưa chọn máy chủ gọi). Khi phần gọi tắt, phần mềm không tạo cuộc gọi nên phía cht.na01 không đổ chuông là đúng.\n\nMuốn thử gọi trên bản demo, người có quyền cấu hình Liên lạc (thường là quản trị) làm như sau:\n1. Vào menu \"Quản trị\", chọn thẻ \"Liên lạc\".\n2. Ở mục \"Bật tắt\", đánh dấu \"Bật gọi\".\n3. Ở mục \"Máy chủ gọi\", ô \"Nhà cung cấp gọi\" chọn \"Giả lập\" (không chọn \"Nhà cung cấp bên ngoài\").\n4. Bấm \"Lưu cấu hình\".\n5. Đăng nhập kt.na01 và cht.na01 ở hai trình duyệt, vào \"Tin nhắn\", mở cuộc trò chuyện chung, bấm \"Gọi thoại\". Phía cht.na01 sẽ hiện chuông để Nghe hoặc Từ chối.\n\nLưu ý: chế độ \"Giả lập\" chỉ để kiểm giao diện (chuông, khung người tham gia), chưa có tiếng và hình thật. Gọi thật cần máy chủ gọi riêng của công ty, việc này anh đã báo chủ dự án quyết.",
+      "tep": []
+    }
+  ]
 }

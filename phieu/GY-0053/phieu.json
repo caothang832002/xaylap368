@@ -1,10 +1,10 @@
 {
   "ma": "GY-0053",
-  "canTraLoi": true,
+  "canTraLoi": false,
   "loai": "LOI",
   "tieuDe": "2. Chấm công GLC-TH-01 (E2E-13)",
   "noiDung": "Thẻ Tổ khoán nề số 13 — 26/11/2026, ca 2 đã ở trạng thái Đã duyệt, có đủ 3 công nhân × 8 giờ thường = 3 công và phân bổ rõ 2 đầu việc (Tưới nhựa thấm bám, Bê tông nhựa chặt), nhưng duyệt xong Sổ chi phí không tăng 1 đồng nào (153 → 153 dòng) và Chưa có đơn giá vẫn 0.",
-  "trangThai": "MOI",
+  "trangThai": "CHO_XAC_NHAN",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
@@ -36,5 +36,14 @@
       "tep": "tep/78c3eebc-3d162fff-f538-4c18-b9f9-f75f6e0d54f2.png"
     }
   ],
-  "tin": []
+  "tin": [
+    {
+      "luc": "2026-12-31T08:41:03.903Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Anh đã kiểm: đây không phải lỗi phần mềm. \"Tổ khoán nề số 13\" (GLC-TO-13) là tổ khoán, được cài là không ghi chi phí từ thẻ chấm công. Tiền của tổ khoán và tổ thầu phụ vào Sổ chi phí qua hợp đồng khoán hoặc hợp đồng giao thầu; nếu ghi thêm từ thẻ chấm công thì chi phí bị tính hai lần. Vì vậy duyệt thẻ của tổ này xong, Sổ chi phí không tăng và mục \"Chưa có đơn giá\" cũng không có dòng nào của tổ là đúng.\n\nMuốn thử chấm công vào Sổ chi phí, các em làm như sau:\n1. Ở dự án GLC-TH-01, vào \"Chấm công\", lập thẻ cho một tổ của 368 tính theo công, ví dụ \"Tổ nề số 4\" hoặc \"Tổ bê tông số 1\" (không chọn tổ có chữ \"khoán\" hay \"thầu phụ\").\n2. Nhập giờ, phân bổ đầu việc, trình và duyệt thẻ.\n3. Mở Sổ chi phí của dự án: nếu công nhân đã có đơn giá công thì có thêm dòng nhân công; nếu chưa có đơn giá thì công nhân đó hiện ở mục \"Chưa có đơn giá\".\n4. Bổ sung đơn giá công (mục Nhân công) rồi người có quyền ghi chi phí bấm \"Ghi bù\" để đưa phần còn thiếu vào sổ.",
+      "tep": []
+    }
+  ]
 }

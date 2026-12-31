@@ -1,11 +1,7 @@
 {
-  "xuatLuc": "2026-12-31T08:26:04.336Z",
+  "xuatLuc": "2026-12-31T08:41:04.972Z",
   "soPhieu": 14,
-  "canTraLoi": [
-    "GY-0052",
-    "GY-0053",
-    "GY-0054"
-  ],
+  "canTraLoi": [],
   "phieu": [
     {
       "ma": "GY-0001",
@@ -75,19 +71,19 @@
     },
     {
       "ma": "GY-0052",
-      "trangThai": "MOI",
+      "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "1. Gọi thoại / video (GAP-06)"
     },
     {
       "ma": "GY-0053",
-      "trangThai": "MOI",
+      "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "2. Chấm công GLC-TH-01 (E2E-13)"
     },
     {
       "ma": "GY-0054",
-      "trangThai": "MOI",
+      "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "3. Chuông thông báo (GAP-03 & E2E-20)"
     }

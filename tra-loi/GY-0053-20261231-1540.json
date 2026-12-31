@@ -1,8 +1,0 @@
-{
-  "ma": "GY-0053",
-  "maTraLoi": "GY-0053-20261231-1540",
-  "noiDung": "Anh đã kiểm: đây không phải lỗi phần mềm. \"Tổ khoán nề số 13\" (GLC-TO-13) là tổ khoán, được cài là không ghi chi phí từ thẻ chấm công. Tiền của tổ khoán và tổ thầu phụ vào Sổ chi phí qua hợp đồng khoán hoặc hợp đồng giao thầu; nếu ghi thêm từ thẻ chấm công thì chi phí bị tính hai lần. Vì vậy duyệt thẻ của tổ này xong, Sổ chi phí không tăng và mục \"Chưa có đơn giá\" cũng không có dòng nào của tổ là đúng.\n\nMuốn thử chấm công vào Sổ chi phí, các em làm như sau:\n1. Ở dự án GLC-TH-01, vào \"Chấm công\", lập thẻ cho một tổ của 368 tính theo công, ví dụ \"Tổ nề số 4\" hoặc \"Tổ bê tông số 1\" (không chọn tổ có chữ \"khoán\" hay \"thầu phụ\").\n2. Nhập giờ, phân bổ đầu việc, trình và duyệt thẻ.\n3. Mở Sổ chi phí của dự án: nếu công nhân đã có đơn giá công thì có thêm dòng nhân công; nếu chưa có đơn giá thì công nhân đó hiện ở mục \"Chưa có đơn giá\".\n4. Bổ sung đơn giá công (mục Nhân công) rồi người có quyền ghi chi phí bấm \"Ghi bù\" để đưa phần còn thiếu vào sổ.",
-  "noiBo": false,
-  "trangThai": "CHO_XAC_NHAN",
-  "mucUuTien": "P3"
-}
