@@ -1,6 +1,6 @@
 {
-  "xuatLuc": "2027-01-01T07:56:04.507Z",
-  "soPhieu": 13,
+  "xuatLuc": "2027-01-01T08:11:04.086Z",
+  "soPhieu": 12,
   "canTraLoi": [],
   "phieu": [
     {
@@ -26,12 +26,6 @@
       "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "mục gửi cho chủ đầu tư"
-    },
-    {
-      "ma": "GY-0046",
-      "trangThai": "DA_DONG",
-      "loai": "LOI",
-      "tieuDe": "Bài 3. Vật tư: đề xuất, mua, nhập, xuất, trả tiền- Bước 2"
     },
     {
       "ma": "GY-0047",
