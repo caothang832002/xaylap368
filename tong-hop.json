@@ -1,6 +1,6 @@
 {
-  "xuatLuc": "2027-01-01T01:11:03.969Z",
-  "soPhieu": 14,
+  "xuatLuc": "2027-01-01T01:26:03.810Z",
+  "soPhieu": 13,
   "canTraLoi": [],
   "phieu": [
     {
@@ -26,12 +26,6 @@
       "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "mục gửi cho chủ đầu tư"
-    },
-    {
-      "ma": "GY-0040",
-      "trangThai": "DA_DONG",
-      "loai": "LOI",
-      "tieuDe": "Giờ không lập đc đơn mua"
     },
     {
       "ma": "GY-0046",
