@@ -1,6 +1,6 @@
 {
-  "xuatLuc": "2027-01-02T00:56:03.581Z",
-  "soPhieu": 12,
+  "xuatLuc": "2027-01-02T01:11:03.545Z",
+  "soPhieu": 10,
   "canTraLoi": [],
   "phieu": [
     {
@@ -32,18 +32,6 @@
       "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "(Bài 8 mới — Ghim lỗi Ảnh 360 GL-CAU-01)"
-    },
-    {
-      "ma": "GY-0048",
-      "trangThai": "DA_DONG",
-      "loai": "LOI",
-      "tieuDe": "Cải tiến 23/12 — Chuông thông báo \"Kết quả duyệt\""
-    },
-    {
-      "ma": "GY-0049",
-      "trangThai": "DA_DONG",
-      "loai": "LOI",
-      "tieuDe": "Bài 7i — Thông báo sau khi Đội trưởng tự quyết 10 triệu DM-0045"
     },
     {
       "ma": "GY-0050",
