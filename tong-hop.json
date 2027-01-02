@@ -1,6 +1,6 @@
 {
-  "xuatLuc": "2027-01-02T03:41:07.478Z",
-  "soPhieu": 10,
+  "xuatLuc": "2027-01-02T03:56:03.758Z",
+  "soPhieu": 9,
   "canTraLoi": [],
   "phieu": [
     {
@@ -14,12 +14,6 @@
       "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "Một số lỗi khi giao việc"
-    },
-    {
-      "ma": "GY-0036",
-      "trangThai": "DA_DONG",
-      "loai": "LOI",
-      "tieuDe": "Bài 10. Báo cáo tuần nhanh trên điện thoại"
     },
     {
       "ma": "GY-0038",
